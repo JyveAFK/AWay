@@ -1,0 +1,155 @@
+class_name WayTowns
+extends Node3D
+## Towns and farmsteads. Put it under a WayWorld. Where towns are, and how big, is in the
+## WaySettings (Towns), because the ground is levelled for them; this node draws the buildings near
+## the camera, one town site at a time, laid out by WayTownPlan on a worker thread.
+
+## Your own buildings. Empty = the built-in placeholders.
+@export var prop_set: WayPropSet
+## Farmhouses and barns among the fields.
+@export var farmsteads: bool = true
+## Buildings are drawn up to this many metres away; the ground takes over their colour beyond.
+@export_range(500.0, 20000.0, 100.0) var draw_distance: float = 5000.0
+## Shadows from buildings (the light has to have shadows on as well).
+@export var building_shadows: bool = false
+## Replaces the built-in material of all buildings.
+@export var building_material: Material
+
+const _MOVE: float = 150.0 # Metres flown before looking again at which sites are near.
+
+var _way: WayWorld
+var _library: Array[Array] = [] # Meshes for each WayTownPlan.Kind.
+var _kinds: Array[int] = []
+var _sites: Dictionary = {} # Vector2i -> Node3D, or null for one with nothing on it.
+var _waiting: Array[Vector2i] = [] # Nearest last.
+var _task: int = -1
+var _plan: WayTownPlan
+var _plan_site: Vector2i
+var _looked_from: Vector3 = Vector3(INF, INF, INF)
+var _building_count: int = 0
+
+
+func _ready() -> void:
+	_way = get_parent() as WayWorld
+	if _way == null:
+		push_warning("WayTowns: put this node under a WayWorld.")
+		set_process(false)
+		return
+	_library = (prop_set if prop_set != null else WayPropSet.new()).library()
+	for meshes: Array in _library:
+		_kinds.append(meshes.size())
+	if building_material == null and (prop_set == null or not prop_set.use_mesh_materials):
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = load("res://addons/way/shaders/way_building.gdshader")
+		building_material = m
+	if building_material is ShaderMaterial:
+		_way.add_material(building_material)
+	for m: Material in [building_material, _way.ground_material]:
+		if m is ShaderMaterial:
+			m.set_shader_parameter("town_fade_start", draw_distance * 0.8)
+			m.set_shader_parameter("town_fade_end", draw_distance * 0.95)
+	_way.origin_shifted.connect(_on_origin_shifted)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+## Buildings laid out near the camera.
+func get_building_count() -> int:
+	return _building_count
+
+
+## True while sites near the camera are still to be laid out.
+func is_loading() -> bool:
+	return is_processing() and (_task >= 0 or not _waiting.is_empty() or _looked_from.x == INF)
+
+
+func _process(_delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var p: Vector3 = camera.global_position
+	if p.distance_to(_looked_from) > _MOVE:
+		_looked_from = p
+		_look_around(p)
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_add_site()
+	if _task < 0 and not _waiting.is_empty():
+		_plan_site = _waiting.pop_back()
+		_plan = WayTownPlan.new()
+		_plan.kinds = _kinds
+		_plan.farms = farmsteads
+		_task = WorkerThreadPool.add_task(_plan.build.bind(_way.settings, _plan_site), false, "Way town")
+
+
+func _on_origin_shifted(offset: Vector3) -> void:
+	_looked_from -= offset
+	for site: Vector2i in _sites:
+		if _sites[site] != null:
+			_sites[site].position -= offset
+
+
+func _site_middle(site: Vector2i) -> Vector3:
+	var size: float = _way.settings.town_site_size()
+	return WayFrame.point((float(site.x) + 0.5) * size / _way.get_radius(), _way.get_radius(), (float(site.y) + 0.5) * size - _way.get_origin())
+
+
+## Finds the sites near enough to show, and drops those well out of range.
+func _look_around(p: Vector3) -> void:
+	var size: float = _way.settings.town_site_size()
+	var reach: float = draw_distance + size * 0.71
+	var along: float = _way.get_along(p)
+	_waiting.clear()
+	var distances: Dictionary = {}
+	for l: int in range(maxi(floori((along - reach) / size), 0), floori((along + reach) / size) + 1):
+		for a: int in _way.settings.town_sites_around():
+			var site: Vector2i = Vector2i(a, l)
+			var distance: float = _site_middle(site).distance_to(p)
+			if distance < reach and not _sites.has(site) and not (_task >= 0 and site == _plan_site):
+				distances[site] = distance
+				_waiting.append(site)
+	_waiting.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return distances[a] > distances[b])
+	for site: Vector2i in _sites.keys():
+		var far: float = _site_middle(site).distance_to(p)
+		var node: Node3D = _sites[site]
+		if node != null:
+			node.visible = far < reach
+		if far > reach + size:
+			if node != null:
+				_building_count -= node.get_meta("buildings")
+				node.queue_free()
+			_sites.erase(site)
+
+
+func _add_site() -> void:
+	if _plan.buffers.is_empty():
+		_sites[_plan_site] = null
+		return
+	var middle: Vector3 = _site_middle(_plan_site)
+	var node: Node3D = Node3D.new()
+	node.transform = Transform3D(WayFrame.basis_at(WayFrame.angle_of(middle)), middle)
+	var total: int = 0
+	for key: Vector2i in _plan.buffers:
+		var buffer: PackedFloat32Array = _plan.buffers[key]
+		var multi: MultiMesh = MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_colors = true
+		multi.mesh = _library[key.x][key.y]
+		multi.instance_count = buffer.size() / WayTownPlan.FLOATS
+		multi.buffer = buffer
+		total += multi.instance_count
+		var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		instance.multimesh = multi
+		instance.material_override = building_material
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if building_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(instance)
+	node.set_meta("buildings", total)
+	_building_count += total
+	add_child(node)
+	_sites[_plan_site] = node
+	_plan = null

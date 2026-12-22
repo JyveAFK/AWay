@@ -33,6 +33,18 @@ func _init() -> void:
 	cap.name = "EndCap"
 	way.add_child(cap)
 
+	var water: WayWater = WayWater.new()
+	water.name = "Water"
+	way.add_child(water)
+
+	var trees: WayTrees = WayTrees.new()
+	trees.name = "Trees"
+	way.add_child(trees)
+
+	var towns: WayTowns = WayTowns.new()
+	towns.name = "Towns"
+	way.add_child(towns)
+
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -73,7 +85,7 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	for node: Node in [way, line, cap, sun, world, camera, layer, label]:
+	for node: Node in [way, line, cap, water, trees, towns, sun, world, camera, layer, label]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

@@ -73,9 +73,11 @@ signal progress(done: int, total: int)
 
 ## How far from the start keep_inside() stops things, in metres. The rock end cap sets it.
 var start_margin: float = 0.0
+## Set by a WayTrees node under this one.
+var trees: WayTrees
 
 const _SHADERS: String = "res://addons/way/shaders/"
-const _WRAP: float = 1024.0 # Ground textures repeat within this many metres.
+const TEXTURE_WRAP: float = 1024.0 # Ground and water textures repeat within this many metres.
 
 var _nodes: Dictionary = {} # Vector3i(level, around, along) -> MeshInstance3D, built and in the scene
 var _desired: Dictionary = {} # Vector3i -> distance, the cells we want on screen
@@ -85,7 +87,7 @@ var _stand_in_roots: Dictionary = {} # The big cells those are in.
 var _active: Dictionary = {} # Big cells currently shown because finer cells are late.
 var _cache: Dictionary = {} # Vector3i -> MeshInstance3D: cells no longer wanted, kept hidden for reuse.
 var _cache_bytes: int = 0
-var _cell_bytes: int = 0
+var _cell_bytes: int = 0 # One cell's ground, without its trees.
 var _was_split: Dictionary = {} # Cells split on the last selection (for the merge margin).
 var _build_count: int = 0
 var _eye: Vector3 = Vector3.ZERO # At the last selection: angle, distance from the centre line, along.
@@ -94,6 +96,7 @@ var _queue: Array[Vector3i] = []
 var _view_at: Array = [Vector3.ZERO, Vector3.ZERO] # Camera position and direction at the last sort.
 var _running: Dictionary = {} # Cells handed to the builders and not collected yet.
 var _handoff: Array[Vector3i] = [] # The ones no builder has picked up yet, most urgent first (_mutex).
+var _placer: WayTreePlacer # Where trees go, for the builders. Null = no trees.
 var _tasks: Array[int] = [] # WorkerThreadPool ids of the builders at work.
 var _builders: int = 0 # Builders at work and how many may be: the extra ones stop after their cell (_mutex).
 var _builders_allowed: int = 1
@@ -129,14 +132,14 @@ func _enter_tree() -> void:
 	_radius = settings.radius()
 	_size = settings.cell_size()
 	_around = settings.cells_around()
+	_make_materials()
 
 
 func _ready() -> void:
-	_make_materials()
 	_make_far_ends()
 	_indices = WayCellBuilder.make_indices(cell_resolution)
 	var vertex_count: int = (cell_resolution + 1) * (cell_resolution + 5)
-	_cell_bytes = vertex_count * 52 + _indices.size() * 2
+	_cell_bytes = vertex_count * 64 + _indices.size() * 2
 	print("[Way] %.1f km across, %d big cells of %.0f m around, smallest cell %.0f m, view %.0f km" % [
 		settings.width / 1000.0, _around, _size, _size / float(1 << max_lod), view_distance / 1000.0])
 
@@ -180,11 +183,17 @@ func get_radius() -> float:
 	return _radius
 
 
-## Moves a scene position back inside: at least clearance metres above the ground, and not
-## behind the start.
+## Height above the tube wall of whatever is on top under a scene position: ground or water.
+func get_surface_height(p: Vector3) -> float:
+	var h: float = get_height(p)
+	return maxf(h, settings.water_level) if settings.lakes else h
+
+
+## Moves a scene position back inside: at least clearance metres above the ground and the water,
+## and not behind the start.
 func keep_inside(p: Vector3, clearance: float) -> Vector3:
 	p.z = maxf(p.z, start_margin + clearance - _origin)
-	var most: float = _radius - get_height(p) - clearance
+	var most: float = _radius - get_surface_height(p) - clearance
 	var r: float = WayFrame.radius_of(p)
 	if r > most:
 		p.x *= most / r
@@ -266,11 +275,12 @@ func get_late_frame_count() -> int:
 func _process(_delta: float) -> void:
 	_pace()
 	var follow: Node3D = target if target != null else get_viewport().get_camera_3d()
-	if follow == null:
+	if follow == null or (trees != null and not trees.is_ready):
 		return
 	if shift_distance > 0.0 and absf(follow.global_position.z) > shift_distance:
 		_shift_origin(follow)
 	var p: Vector3 = follow.global_position
+	_push_eye(p)
 	for i: int in 2:
 		var end: float = p.z + view_distance * (1.0 if i == 1 else -1.0)
 		_far_ends[i].position.z = end
@@ -316,6 +326,17 @@ func _find_display_fps() -> float:
 	return most
 
 
+## Tells the ground and the trees where the target is, for fades that match the choice of cells.
+func _push_eye(p: Vector3) -> void:
+	var ground: float = maxf(_radius - get_height(p), WayFrame.radius_of(p))
+	var wanted: Array[ShaderMaterial] = trees.get_materials().duplicate() if trees != null else ([] as Array[ShaderMaterial])
+	if ground_material is ShaderMaterial:
+		wanted.append(ground_material)
+	for m: ShaderMaterial in wanted:
+		m.set_shader_parameter("tree_eye", p)
+		m.set_shader_parameter("tree_eye_ground", ground)
+
+
 ## Moves the world back along the Way, by whole big cells.
 func _shift_origin(follow: Node3D) -> void:
 	var offset: Vector3 = Vector3(0.0, 0.0, snappedf(follow.global_position.z, _size))
@@ -337,7 +358,7 @@ func _push_origin() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_start", -_origin)
 	if ground_material is ShaderMaterial:
-		ground_material.set_shader_parameter("along_wrap", fposmod(_origin, _WRAP))
+		ground_material.set_shader_parameter("along_wrap", fposmod(_origin, TEXTURE_WRAP))
 
 
 # ---------------------------------------------------------------- choosing cells
@@ -434,7 +455,7 @@ func _reuse_cached() -> void:
 				continue
 			_nodes[key] = _cache[key]
 			_cache.erase(key)
-			_cache_bytes -= _cell_bytes
+			_cache_bytes -= _nodes[key].get_meta("bytes")
 
 
 ## Hides a cell that is no longer wanted and keeps it for reuse.
@@ -444,7 +465,7 @@ func _retire(key: Vector3i) -> void:
 	_active.erase(key)
 	cell.visible = false
 	_cache[key] = cell
-	_cache_bytes += _cell_bytes
+	_cache_bytes += cell.get_meta("bytes")
 
 
 ## Drops kept cells once you are far enough away (keep_distance_factor times the distance at
@@ -474,7 +495,7 @@ func _trim_cache() -> void:
 func _drop_cached(key: Vector3i) -> void:
 	var cell: MeshInstance3D = _cache[key]
 	_cache.erase(key)
-	_cache_bytes -= _cell_bytes
+	_cache_bytes -= cell.get_meta("bytes")
 	cell.queue_free()
 
 
@@ -644,7 +665,13 @@ func _resolve() -> void:
 					show = false
 					break
 			_nodes[key].visible = show
+			if trees != null:
+				trees.update_models(_nodes[key], _desired[key])
 	_update_edge_drops()
+	if trees != null:
+		for key: Vector3i in _nodes:
+			if _nodes[key].visible and _nodes[key].has_meta("fresh_rank"):
+				trees.first_shown(_nodes[key])
 
 
 ## Tells each shown cell how many levels coarser the shown cell across each of its edges is
@@ -673,6 +700,7 @@ func _update_edge_drops() -> void:
 
 func _start_jobs() -> void:
 	var limit: int = get_builder_count()
+	_placer = trees.get_placer() if trees != null else null
 	for i: int in range(_tasks.size() - 1, -1, -1):
 		if WorkerThreadPool.is_task_completed(_tasks[i]):
 			WorkerThreadPool.wait_for_task_completion(_tasks[i])
@@ -706,7 +734,7 @@ func _build_waiting() -> void:
 		_mutex.unlock()
 		if not waiting:
 			return
-		var result: Dictionary = WayCellBuilder.build(settings, key, cell_resolution, _indices, ground_material)
+		var result: Dictionary = WayCellBuilder.build(settings, key, cell_resolution, _indices, ground_material, _placer)
 		_mutex.lock()
 		_results.append(result)
 		_mutex.unlock()
@@ -733,7 +761,7 @@ func _collect(show_now: bool) -> void:
 		_build_count += 1
 		if _nodes.has(key) or _cache.has(key):
 			continue
-		_add_cell(key, r.mesh)
+		_add_cell(key, r.mesh, r.trees)
 		if not (_desired.has(key) or _base.has(key) or _stand_ins.has(key)):
 			_retire(key) # Arrived after it stopped being wanted: keep it for later.
 	if show_now:
@@ -742,7 +770,7 @@ func _collect(show_now: bool) -> void:
 	progress.emit(_batch_done, _batch_total)
 
 
-func _add_cell(key: Vector3i, mesh: Mesh) -> void:
+func _add_cell(key: Vector3i, mesh: Mesh, planted: Array[PackedFloat32Array]) -> void:
 	var size: float = _size / float(1 << key.x)
 	var angle: float = (float(key.y) + 0.5) * size / _radius
 	var cell: MeshInstance3D = MeshInstance3D.new()
@@ -752,8 +780,28 @@ func _add_cell(key: Vector3i, mesh: Mesh) -> void:
 	# Light comes from straight overhead everywhere, so the ground never shades itself, and the
 	# ground overhead must not shade the ground below.
 	cell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bytes: int = _cell_bytes
+	if trees != null and not planted.is_empty():
+		bytes += trees.attach(cell, key.x, planted, _fresh_rank(key))
+	cell.set_meta("bytes", bytes)
 	add_child(cell)
 	_nodes[key] = cell
+
+
+## Which of a new cell's trees are new compared with what is on screen now: trees ranked at or
+## above the returned value. Splitting from a bigger cell: the ones that cell lacked. Merging
+## from smaller cells: none (2.0). Nothing there before: all of them (0.0).
+func _fresh_rank(key: Vector3i) -> float:
+	var k: Vector3i = key
+	while k.x > 0:
+		k = _parent(k)
+		if _nodes.has(k) and _nodes[k].visible:
+			return trees.rank_missing_from(k.x)
+	for other: Vector3i in _nodes:
+		var finer: int = other.x - key.x
+		if finer > 0 and _nodes[other].visible and Vector3i(key.x, other.y >> finer, other.z >> finer) == key:
+			return 2.0
+	return 0.0
 
 
 # ---------------------------------------------------------------- one-off setup
@@ -779,9 +827,12 @@ func _make_materials() -> void:
 		ground_material = m
 	if ground_material is ShaderMaterial:
 		# Stretch the textures a touch so a whole number of them fits around the tube.
-		var fit: float = maxf(roundf(TAU * _radius / _WRAP), 1.0) * _WRAP / (TAU * _radius)
+		var fit: float = maxf(roundf(TAU * _radius / TEXTURE_WRAP), 1.0) * TEXTURE_WRAP / (TAU * _radius)
 		ground_material.set_shader_parameter("around_fit", fit)
 		add_material(ground_material)
+		WayFields.new(settings).apply(ground_material)
+		ground_material.set_shader_parameter("water_height", settings.water_level if settings.lakes else -10000.0)
+		ground_material.set_shader_parameter("town_grid", Vector3(settings.town_block.x, settings.town_block.y, settings.street_width))
 	_push_origin()
 
 

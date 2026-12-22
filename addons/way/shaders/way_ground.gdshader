@@ -1,15 +1,19 @@
 shader_type spatial;
-// Colours the ground from height, slope and the climate values stored per vertex
-// (COLOR.r = moisture, COLOR.g = forest cover), lit from the centre line. From NoisyTerrain's
+// Colours the ground from height, slope and the values WayCellBuilder stores per vertex
+// (COLOR = moisture, forest cover, farmland, temperature; CUSTOM1 = place in a town), lit from the centre line. From NoisyTerrain's
 // terrain.gdshader. Up is towards the centre line, height is measured from the tube wall, and
 // textures lie on (metres around, metres along).
 
 #include "way_light.gdshaderinc"
+#include "way_fields.gdshaderinc"
+#include "way_tree_fade.gdshaderinc"
 
 uniform sampler2D detail_noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float around_fit = 1.0; // Makes a whole number of textures fit around the tube.
 uniform float along_wrap = 0.0; // How far the world has been moved back, within one texture.
+uniform float water_height = -10000.0; // Metres above the tube wall; far below it with lakes off.
+uniform vec3 town_grid = vec3(66.0, 46.0, 7.0); // Street to street, both ways, and street width.
 // Above 1 makes slopes darker than they would really be, to bring out the shape of the land:
 // light from straight overhead is flat.
 uniform float relief : hint_range(1.0, 6.0) = 2.5;
@@ -18,18 +22,39 @@ uniform vec3 sand_color_a : source_color = vec3(0.70, 0.52, 0.34);
 uniform vec3 sand_color_b : source_color = vec3(0.80, 0.66, 0.45);
 uniform vec3 grass_dry_color : source_color = vec3(0.50, 0.47, 0.25);
 uniform vec3 grass_lush_color : source_color = vec3(0.24, 0.40, 0.13);
-uniform vec3 forest_color : source_color = vec3(0.10, 0.20, 0.07); // Canopy seen from afar.
+uniform vec3 beach_color : source_color = vec3(0.74, 0.66, 0.48);
+uniform vec3 lake_bed_color : source_color = vec3(0.30, 0.31, 0.24);
+uniform vec3 snow_color : source_color = vec3(0.76, 0.80, 0.86);
+uniform vec3 tundra_color : source_color = vec3(0.40, 0.38, 0.27);
+uniform vec3 jungle_color : source_color = vec3(0.20, 0.42, 0.10); // Grass where it is hot and wet.
+// Canopy seen from afar, cold to hot. WayTrees reads the first three from its trees.
+uniform vec3 conifer_color : source_color = vec3(0.10, 0.20, 0.09);
+uniform vec3 broadleaf_color : source_color = vec3(0.13, 0.23, 0.07);
+uniform vec3 palm_color : source_color = vec3(0.13, 0.27, 0.08);
+uniform vec3 autumn_color : source_color = vec3(0.42, 0.22, 0.06);
 uniform vec3 rock_color : source_color = vec3(0.36, 0.33, 0.30);
 uniform vec3 rock_dry_color : source_color = vec3(0.55, 0.36, 0.25);
+uniform vec3 street_color : source_color = vec3(0.52, 0.49, 0.45);
+uniform vec3 garden_color : source_color = vec3(0.33, 0.47, 0.19);
+uniform vec3 roofs_color : source_color = vec3(0.60, 0.38, 0.29); // Buildings too far away to be drawn.
 
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec3 light_from; // View space.
+varying vec3 town_spot; // Metres from the town's middle along its streets, and town or not.
 
 // How many levels coarser the shown cell across each edge is (start, far end, two sides); set per
 // cell by WayWorld. Edge points move onto the coarser cell's edge (CUSTOM0 holds the moves for
 // 1 to 4 levels, UV.x which edge the point is on), so no crack or skirt shows.
 instance uniform vec4 edge_drop = vec4(0.0);
+
+// 1 = the buildings here are too far away to be drawn.
+uniform float town_fade_start = 0.0;
+uniform float town_fade_end = 1.0;
+
+float town_far(vec3 world) {
+	return smoothstep(town_fade_start, town_fade_end, distance(world, tree_eye));
+}
 
 void vertex() {
 	int edge = int(UV.x + 0.5);
@@ -40,6 +65,7 @@ void vertex() {
 			VERTEX.xy += normalize(vec2(0.0, way_radius) - VERTEX.xy) * CUSTOM0[drop - 1];
 		}
 	}
+	town_spot = CUSTOM1.xyz;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
 }
@@ -61,14 +87,62 @@ void fragment() {
 	float slope = 1.0 - dot(n, up);
 	float moist = COLOR.r + (n_big - 0.5) * 0.25 + (n_mid - 0.5) * 0.1;
 
+	float height = way_radius - length(world_pos.xy);
+	float above = height - water_height; // Metres above the water.
+	float warm = COLOR.a + (n_big - 0.5) * 0.06 + (n_mid - 0.5) * 0.03;
+	float hot = smoothstep(0.52, 0.64, warm);
+
 	vec3 sand = mix(sand_color_a, sand_color_b, n_big);
-	vec3 grass = mix(grass_dry_color, grass_lush_color, smoothstep(0.35, 0.65, moist)) * (0.6 + 0.4 * n_mid + 0.4 * n_big);
-	vec3 colour = mix(sand, grass, smoothstep(0.17, 0.29, moist));
+	vec3 lush = mix(grass_lush_color, jungle_color, hot);
+	vec3 grass = mix(grass_dry_color, lush, smoothstep(0.35, 0.65, moist));
+	grass = mix(tundra_color, grass, smoothstep(0.30, 0.42, warm)) * (0.6 + 0.4 * n_mid + 0.4 * n_big);
+	// Real desert only where it is hot: elsewhere dry land keeps some thin grass.
+	float bare = 1.0 - smoothstep(0.17, 0.29, moist - hot * 0.12);
+	vec3 colour = mix(grass, sand, bare * mix(0.55, 1.0, hot));
+
+	// Forest: the floor under trees that are drawn, the canopy of those that are not.
+	float tree_far = 1.0 - tree_drawn_share(tree_metric(world_pos));
+	vec3 canopy = mix(conifer_color, broadleaf_color, smoothstep(0.36, 0.41, warm));
+	canopy = mix(canopy, autumn_color, tree_autumn(COLOR.a) * 0.75);
+	canopy = mix(canopy, palm_color, smoothstep(0.58, 0.63, warm)) * (0.4 + 0.7 * n_mid + 0.5 * n_big);
 	// Broken forest edges and clearings, rather than a smooth blend.
 	float trees_here = smoothstep(0.35, 0.6, COLOR.g + (n_big - 0.5) * 0.7 + (n_mid - 0.5) * 0.6);
-	colour = mix(colour, forest_color * (0.4 + 0.7 * n_mid + 0.5 * n_big), trees_here * 0.9);
+	vec3 wood_floor = forest_floor_color * (0.7 + 0.6 * n_mid);
+	colour = mix(colour, mix(wood_floor, canopy, tree_far), trees_here * mix(0.75, 0.9, tree_far));
+
+	float farm = smoothstep(0.42, 0.52, COLOR.b + (n_mid - 0.5) * 0.12);
+	if (farm > 0.0) {
+		vec2 field_at = vec2(UV.y, world_pos.z - way_start);
+		colour = mix(colour, farm_ground(field_at, ground, n_fine, n_mid, canopy, tree_far), farm);
+	}
+
 	vec3 rock = mix(rock_dry_color, rock_color, smoothstep(0.3, 0.5, moist)) * (0.65 + 0.7 * n_fine * n_mid * 2.0);
 	colour = mix(colour, rock, smoothstep(0.14, 0.26, slope + (n_mid - 0.5) * 0.1));
+
+	// Snow in the cold, and lower down the colder it is. It slides off the steepest rock.
+	float frost = smoothstep(0.29, 0.22, warm - max(height - 150.0, 0.0) * 0.00035);
+	colour = mix(colour, snow_color * (0.88 + 0.2 * n_mid), frost * smoothstep(0.34, 0.2, slope) * (1.0 - trees_here * 0.75));
+
+	// Shores: a strip of beach, then the lake bed.
+	float shore = above + (n_mid - 0.5) * 2.5;
+	colour = mix(beach_color * (0.85 + 0.3 * n_fine), colour, smoothstep(1.2, 3.0, shore + slope * 20.0));
+	colour = mix(lake_bed_color, colour, smoothstep(-4.0, 0.0, shore));
+
+	if (town_spot.z > 0.01) {
+		// Distance to the middle of the nearest street, both ways.
+		vec2 cell = town_spot.xy / town_grid.xy;
+		vec2 off = (0.5 - abs(fract(cell + 0.5) - 0.5)) * town_grid.xy;
+		float px = max(fwidth(town_spot.x) + fwidth(town_spot.y), 0.05);
+		float street = 1.0 - smoothstep(-px, px, min(off.x, off.y) - town_grid.z * 0.5);
+		street = mix(street, 0.28, smoothstep(6.0, 25.0, px)); // Too small to see: their share of the ground.
+		vec3 town = garden_color * (0.75 + 0.5 * n_fine);
+		town = mix(town, roofs_color * (0.7 + 0.6 * n_fine), town_far(world_pos) * 0.5);
+		if (max(abs(cell.x), abs(cell.y)) < 0.5) {
+			street = 1.0; // The square in the middle.
+		}
+		town = mix(town, street_color * (0.85 + 0.3 * n_fine), street);
+		colour = mix(colour, town, smoothstep(0.35, 0.65, town_spot.z + (n_mid - 0.5) * 0.5 + (n_big - 0.5) * 0.6));
+	}
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = colour * (1.0 - haze);

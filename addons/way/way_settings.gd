@@ -8,7 +8,13 @@ extends Resource
 ## Layers:
 ##  1. Biome noise (very large) -> height_curve gives the base land height, roughness_curve says how hilly.
 ##  2. Detail noise (smaller, fractal) adds hills and ridges on top.
-##  3. height_limit squeezes the tallest hills, so a narrow tube never fills up.
+##  3. Settled land (farms and towns) smooths the hills out.
+##  4. Lake noise sinks low ground below water_level. Dunes rise in hot, dry places.
+##  5. height_limit squeezes the tallest hills, so a narrow tube never fills up.
+##  6. Each town stands on ground levelled for it.
+##
+## Biomes come from three slow noises that vary both along and around the tube: wet or dry
+## (moisture_at()), cold or hot (temperature_at()) and wild or settled (settled_at()).
 
 @export var seed: int = 1
 ## Metres across the tube, from ground to ground.
@@ -37,20 +43,73 @@ extends Resource
 ## Tallest the land can get, as a share of the distance from ground to centre line.
 @export_range(0.01, 0.6) var height_limit: float = 0.16
 
+@export_group("Lakes")
+## OFF = no lakes dug and no water drawn.
+@export var lakes: bool = true
+## Metres from the tube wall up to the water. It is the same all the way round, so raising it floods
+## the low ground everywhere.
+@export_range(-100.0, 1000.0, 0.5) var water_level: float = 10.0
+## Metres across one lake.
+@export var lake_scale: float = 4200.0
+## Lake noise (0 to 1) -> how far the ground sinks (0 none, 1 fully below water). Edit to set how
+## common lakes are and how steep the shores.
+@export var lake_curve: Curve
+@export var lake_depth: float = 22.0
+## Lakes are only dug in ground that starts out lower than this.
+@export var lake_max_altitude: float = 130.0
+
 @export_group("Climate")
 ## Metres across one wet or dry region. Dry = bare and sandy, wet = grass and forest.
 @export var moisture_scale: float = 8000.0
+## Metres across one cold or hot region. Cold = snow and conifers, hot = desert or palms.
+@export var temperature_scale: float = 15000.0
 ## Forest thins out around this height.
 @export var tree_line: float = 480.0
+## Sand dunes in hot, dry places: height and length in metres. 0 = none.
+@export var dune_height: float = 24.0
+@export var dune_scale: float = 420.0
+
+@export_group("Farmland")
+@export var farmland: bool = true
+## Metres across one settled region (farms and towns) or wild one.
+@export var settled_scale: float = 6500.0
+## Share of the land that is settled, roughly. Farms still keep off water, sand, snow and steep ground.
+@export_range(0.0, 1.0) var settled_share: float = 0.5
+## How much the hills are smoothed out in settled land.
+@export_range(0.0, 1.0) var settled_smoothing: float = 0.8
+## About how wide a field is, in metres around the tube. A whole number of them fits.
+@export_range(30.0, 1000.0) var field_width: float = 190.0
+## Shortest and longest field, in metres along the Way.
+@export var field_length: Vector2 = Vector2(230.0, 500.0)
+
+@export_group("Towns")
+@export var towns: bool = true
+## About how far apart town sites are, in metres. A whole number of them fits around the tube.
+@export_range(1500.0, 20000.0) var town_spacing: float = 3500.0
+## Share of the sites used, where the land suits a town.
+@export_range(0.0, 1.0) var town_chance: float = 0.85
+## Smallest and largest town, in metres from the middle to the edge.
+@export var town_radius: Vector2 = Vector2(150.0, 320.0)
+## Metres from one street to the next, both ways.
+@export var town_block: Vector2 = Vector2(66.0, 46.0)
+@export var street_width: float = 7.0
 
 const _LUT: int = 256
+const _TOWN_START: float = 1800.0 # No town nearer the start than this.
 
 var _biome: FastNoiseLite = FastNoiseLite.new()
 var _detail: FastNoiseLite = FastNoiseLite.new()
 var _ridge: FastNoiseLite = FastNoiseLite.new()
 var _moist: FastNoiseLite = FastNoiseLite.new()
+var _warmth: FastNoiseLite = FastNoiseLite.new()
+var _settled: FastNoiseLite = FastNoiseLite.new()
+var _lake: FastNoiseLite = FastNoiseLite.new()
+var _dune: FastNoiseLite = FastNoiseLite.new()
 var _height_lut: PackedFloat32Array = PackedFloat32Array()
 var _rough_lut: PackedFloat32Array = PackedFloat32Array()
+var _lake_lut: PackedFloat32Array = PackedFloat32Array()
+var _townless: bool = false # Set by keep_towns_near().
+var _towns: Dictionary = {} # Vector2i(around, along) of each site looked at -> WayTown or null.
 
 
 ## Distance from the centre line to the ground (before hills).
@@ -74,6 +133,8 @@ func ensure_defaults() -> void:
 		height_curve = _curve([[0.0, 0.0], [0.35, 0.05], [0.5, 0.14], [0.7, 0.6], [1.0, 1.0]])
 	if roughness_curve == null:
 		roughness_curve = _curve([[0.0, 0.05], [0.35, 0.12], [0.5, 0.4], [0.65, 0.9], [1.0, 1.0]])
+	if lake_curve == null:
+		lake_curve = _curve([[0.0, 0.0], [0.52, 0.0], [0.7, 1.0], [1.0, 1.0]])
 
 
 static func _curve(points: Array) -> Curve:
@@ -91,8 +152,14 @@ func prepare() -> void:
 	_setup(_detail, 1, 1.0 / detail_scale, detail_octaves, FastNoiseLite.FRACTAL_FBM)
 	_setup(_ridge, 2, 1.0 / (detail_scale * 1.7), maxi(detail_octaves - 1, 1), FastNoiseLite.FRACTAL_RIDGED)
 	_setup(_moist, 3, 1.0 / moisture_scale, 6, FastNoiseLite.FRACTAL_FBM)
+	_setup(_warmth, 4, 1.0 / temperature_scale, 2, FastNoiseLite.FRACTAL_FBM)
+	_setup(_settled, 5, 1.0 / settled_scale, 4, FastNoiseLite.FRACTAL_FBM)
+	_setup(_lake, 6, 1.0 / lake_scale, 3, FastNoiseLite.FRACTAL_FBM)
+	_setup(_dune, 7, 1.0 / dune_scale, 2, FastNoiseLite.FRACTAL_RIDGED)
 	_height_lut = _bake(height_curve)
 	_rough_lut = _bake(roughness_curve)
+	_lake_lut = _bake(lake_curve)
+	_towns = {}
 
 
 ## A copy for one thread to use alone: threads sharing one settings object queue up to change
@@ -105,6 +172,8 @@ func thread_copy() -> WaySettings:
 		var value: Variant = get(property.name)
 		if value is FastNoiseLite or value is PackedFloat32Array:
 			value = value.duplicate()
+		elif value is Dictionary:
+			value = {} # Each thread finds the towns it needs for itself.
 		copy.set(property.name, value)
 	return copy
 
@@ -139,15 +208,43 @@ func height(angle: float, along: float) -> float:
 	return height_at(sin(angle) * r, -cos(angle) * r, along)
 
 
-## The same, from a point on the tube wall (WayFrame.point() at radius()). This is the land recipe:
-## override it in a subclass for your own. Safe on any thread after prepare(). Never use a hard
-## `if` on height in here: it leaves a cliff along that contour. Fade instead.
+## The same, from a point on the tube wall (WayFrame.point() at radius()): the land, levelled
+## where a town stands. Safe on any thread after prepare(), as long as no other thread is using
+## this same object: give each thread its own thread_copy().
 func height_at(x: float, y: float, along: float) -> float:
+	var h: float = land_at(x, y, along)
+	if has_towns():
+		var around: float = around_of(x, y)
+		var town: WayTown = town_near(around, along)
+		if town != null:
+			h = lerpf(h, town.height, town.levelling(around, along))
+	return h
+
+
+## The land recipe: override it in a subclass for your own. Never use a hard `if` on height in
+## here: it leaves a cliff along that contour. Fade instead.
+func land_at(x: float, y: float, along: float) -> float:
 	var b: float = _biome.get_noise_3d(x, y, along) * 0.9 + 0.5
 	var rough: float = _lut(_rough_lut, b)
+	if farmland or towns:
+		rough *= 1.0 - settled_smoothing * smoothstep(0.42, 0.58, settled_at(x, y, along))
 	var d: float = _detail.get_noise_3d(x, y, along)
 	var r: float = _ridge.get_noise_3d(x, y, along) * 0.5 + 0.5
-	var h: float = _lut(_height_lut, b) * max_height + rough * detail_height * (d * 0.4 + ridge_amount * r * r) + d * 10.0
+	var base: float = _lut(_height_lut, b) * max_height
+	var h: float = base + rough * detail_height * (d * 0.4 + ridge_amount * r * r) + d * 10.0
+	if lakes and h < lake_max_altitude * 2.0:
+		var sink: float = _lut(_lake_lut, _lake.get_noise_3d(x, y, along) * 0.9 + 0.5)
+		if sink > 0.0:
+			sink *= smoothstep(lake_max_altitude * 2.0, lake_max_altitude * 0.6, h)
+			sink = sink * sink * (3.0 - 2.0 * sink) # Ease in and out for gentle shores.
+			h = lerpf(h, minf(h, water_level - lake_depth), sink)
+	if dune_height > 0.0:
+		var hot: float = smoothstep(0.52, 0.62, temperature_at(x, y, along))
+		if hot > 0.0:
+			var dry: float = hot * smoothstep(0.38, 0.28, moisture_at(x, y, along))
+			if dry > 0.0:
+				var shore: float = smoothstep(water_level + 2.0, water_level + 30.0, h) if lakes else 1.0
+				h += dry * shore * dune_height * (_dune.get_noise_3d(x, y, along * 0.5) * 0.5 + 0.5)
 	# Squeeze smoothly towards the limit from half of it upwards.
 	var limit: float = height_limit * radius()
 	var over: float = h - limit * 0.5
@@ -156,12 +253,131 @@ func height_at(x: float, y: float, along: float) -> float:
 	return h
 
 
-## 0 = dry, 1 = wet (forest above about 0.46), at a point on the tube wall. Safe on any thread
-## after prepare().
+# ---------------------------------------------------------------- biomes
+
+## 0 = dry, 1 = wet (forest above about 0.46), at a point on the tube wall. This and the two below
+## are safe on any thread after prepare().
 func moisture_at(x: float, y: float, along: float) -> float:
 	return clampf(_moist.get_noise_3d(x, y, along) * 0.9 + 0.5, 0.0, 1.0)
 
 
-## Forest cover from 0 to 1. Only colours the ground so far; forests should be placed with it too.
+## 0 = cold (snow below about 0.3), 1 = hot (desert or palms above about 0.62). Before height is
+## counted: high ground is colder (see way_ground.gdshader and WayTreePlacer).
+func temperature_at(x: float, y: float, along: float) -> float:
+	return clampf(_warmth.get_noise_3d(x, y, along) + 0.55, 0.0, 1.0)
+
+
+## 0 = wild, 1 = settled: farms and towns from about 0.5.
+func settled_at(x: float, y: float, along: float) -> float:
+	return clampf(_settled.get_noise_3d(x, y, along) * 0.9 + settled_share + 0.05, 0.0, 1.0)
+
+
+## Height above the water, or above the tube wall with lakes off.
+func above_water(h: float) -> float:
+	return h - water_level if lakes else h + 100.0
+
+
+## Forest cover from 0 to 1. Colours the ground and places the trees.
 func forest_cover(moist: float, h: float, steep: float) -> float:
-	return smoothstep(0.46, 0.6, moist) * smoothstep(tree_line * 1.2, tree_line * 0.8, h) * smoothstep(0.74, 0.88, steep)
+	return smoothstep(0.46, 0.6, moist) * smoothstep(1.0, 5.0, above_water(h)) \
+			* smoothstep(tree_line * 1.2, tree_line * 0.8, h) * smoothstep(0.74, 0.88, steep)
+
+
+## Farmland from 0 to 1 (fields show from about 0.5): settled, neither desert nor snow, off the
+## shore and the steep ground.
+func farm_cover(settled: float, moist: float, warm: float, h: float, steep: float) -> float:
+	if not farmland:
+		return 0.0
+	return smoothstep(0.46, 0.56, settled) * smoothstep(0.27, 0.35, moist) \
+			* smoothstep(0.3, 0.36, warm) * smoothstep(0.78, 0.7, warm) \
+			* smoothstep(2.0, 6.0, above_water(h)) * smoothstep(320.0, 220.0, h) * smoothstep(0.93, 0.975, steep)
+
+
+# ---------------------------------------------------------------- towns
+
+## Metres around the tube of a point on its wall, from 0 at the bottom.
+func around_of(x: float, y: float) -> float:
+	return fposmod(atan2(x, -y), TAU) * radius()
+
+
+## The point on the tube wall this many metres around.
+func wall_point(around: float) -> Vector2:
+	var angle: float = around / radius()
+	return Vector2(sin(angle), -cos(angle)) * radius()
+
+
+## How many town sites fit around the tube.
+func town_sites_around() -> int:
+	return maxi(1, roundi(PI * width / town_spacing))
+
+
+## Metres from one town site to the next, both ways.
+func town_site_size() -> float:
+	return PI * width / float(town_sites_around())
+
+
+## The town whose site this place is in, or null.
+func town_near(around: float, along: float) -> WayTown:
+	var size: float = town_site_size()
+	return town_on(Vector2i(posmod(floori(around / size), town_sites_around()), floori(along / size)))
+
+
+## For a thread_copy() that only looks at one patch of land (metres around and along): if no town
+## reaches it, stops looking for them at every point, which is a good part of the cost of the land.
+func keep_towns_near(patch: Rect2) -> void:
+	var size: float = town_site_size()
+	_townless = true
+	for l: int in range(floori(patch.position.y / size), floori(patch.end.y / size) + 1):
+		for a: int in range(floori(patch.position.x / size), floori(patch.end.x / size) + 1):
+			if town_on(Vector2i(posmod(a, town_sites_around()), l)) != null:
+				_townless = false
+
+
+## False where there is no town to look for.
+func has_towns() -> bool:
+	return towns and not _townless
+
+
+## The town on a site (numbers around and along), or null if there is none.
+func town_on(site: Vector2i) -> WayTown:
+	var found: Variant = _towns.get(site, false)
+	if found is bool:
+		if _towns.size() > 4000:
+			_towns.clear() # A very long flight: start again rather than grow for ever.
+		found = _find_town(site)
+		_towns[site] = found
+	return found
+
+
+func _find_town(site: Vector2i) -> WayTown:
+	if not towns or site.y < 0 or WayHash.unit(site.x, site.y, seed + 40) >= town_chance:
+		return null
+	var size: float = town_site_size()
+	var town: WayTown = WayTown.new()
+	town.site = site
+	town.around = (float(site.x) + 0.35 + 0.3 * WayHash.unit(site.x, site.y, seed + 41)) * size
+	town.along = (float(site.y) + 0.35 + 0.3 * WayHash.unit(site.x, site.y, seed + 42)) * size
+	# Room for the levelled edge inside the site, so neighbouring sites never meet.
+	town.radius = minf(lerpf(town_radius.x, town_radius.y, WayHash.unit(site.x, site.y, seed + 43)), size * 0.33 / WayTown.LEVEL_END)
+	town.turn = WayHash.unit(site.x, site.y, seed + 44) * PI
+	if town.along < _TOWN_START + town.radius * WayTown.LEVEL_END:
+		return null
+	# The land has to suit: settled, not too hot, cold, steep or wet, over the whole town.
+	var middle: Vector2 = wall_point(town.around)
+	var warm: float = temperature_at(middle.x, middle.y, town.along)
+	if settled_at(middle.x, middle.y, town.along) < 0.48 or warm < 0.28 or warm > 0.78:
+		return null
+	var low: float = INF
+	var high: float = -INF
+	var total: float = 0.0
+	for k: int in 9:
+		var out: Vector2 = Vector2.from_angle(TAU * float(k) / 8.0) * town.radius * (1.0 if k < 8 else 0.0)
+		var p: Vector2 = wall_point(town.around + out.x)
+		var h: float = land_at(p.x, p.y, town.along + out.y)
+		low = minf(low, h)
+		high = maxf(high, h)
+		total += h / 9.0
+	if above_water(low) < 1.0 or high - low > town.radius * 0.25 or high > tree_line:
+		return null
+	town.height = maxf(total, water_level + 4.0) if lakes else total
+	return town

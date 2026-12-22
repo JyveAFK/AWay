@@ -5,14 +5,16 @@ extends RefCounted
 ##
 ## A cell's node stands on the tube wall at the cell's middle angle, turned so its own Y is up
 ## (WayFrame.basis_at()). The curve inside the cell is baked into the mesh, so plain materials work.
-## Vertex data: COLOR.r moisture, COLOR.g forest cover, UV.x which edge the point is on (1 to 4,
+## Vertex data: COLOR moisture, forest cover, farmland and temperature, CUSTOM1 the place in a town
+## (WayTown.spot()), UV.x which edge the point is on (1 to 4,
 ## 0 inside), UV.y metres around the tube, CUSTOM0 edge stitching (see build()).
+## Trees for the cell come from WayTreePlacer.
 
 const MAX_EDGE_DROP: int = 4 # Edges are stitched to neighbours up to this many levels coarser.
 
 
-## key = level, number around, number along. squares = squares along one side.
-static func build(shared: WaySettings, key: Vector3i, squares: int, indices: PackedInt32Array, material: Material) -> Dictionary:
+## key = level, number around, number along. squares = squares along one side. trees = null for none.
+static func build(shared: WaySettings, key: Vector3i, squares: int, indices: PackedInt32Array, material: Material, trees: WayTreePlacer = null) -> Dictionary:
 	# A private copy: threads calling into one shared settings object slow each other down a lot.
 	var s: WaySettings = shared.thread_copy()
 	var n: int = squares
@@ -23,6 +25,9 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	var start_angle: float = float(key.y) * size / radius
 	var start_along: float = float(key.z) * size
 	var half_angle: float = size / radius * 0.5
+
+	var start_around: float = float(key.y) * size
+	s.keep_towns_near(Rect2(start_around, start_along, size, size).grow(step * 2.0 + 20.0))
 
 	# Heights on a grid one square wider than the cell, so edge normals match the neighbours.
 	var gw: int = n + 3
@@ -49,12 +54,18 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	normals.resize(total)
 	colours.resize(total)
 	uvs.resize(total)
+	var spots: PackedFloat32Array = PackedFloat32Array() # Place in a town (CUSTOM1).
+	spots.resize(total * 3)
+	var climate: PackedVector3Array = _climate(s, key, n)
+	var has_towns: bool = s.has_towns()
+	var most_forest: float = 0.0
+	var most_farm: float = 0.0
 	for i: int in vw:
 		# Up and across at this column, seen from the cell's middle.
 		var angle: float = float(i) * turn - half_angle
 		var up: Vector3 = Vector3(-sin(angle), cos(angle), 0.0)
 		var across: Vector3 = Vector3(cos(angle), sin(angle), 0.0)
-		var around: float = float(key.y) * size + float(i) * step
+		var around: float = start_around + float(i) * step
 		for j: int in vw:
 			var g: int = (j + 1) * gw + i + 1
 			var h: float = heights[g]
@@ -63,12 +74,26 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			var climb_x: float = (heights[g + 1] - heights[g - 1]) / (2.0 * turn * r)
 			var climb_z: float = (heights[g + gw] - heights[g - gw]) / (2.0 * step)
 			var steep: float = 1.0 / sqrt(climb_x * climb_x + climb_z * climb_z + 1.0) # 1 = flat.
-			var moist: float = s.moisture_at(wall[i + 1].x, wall[i + 1].y, start_along + float(j) * step)
+			var along: float = start_along + float(j) * step
+			var here: Vector3 = climate[j * vw + i]
+			var moist: float = here.x
+			var warm: float = here.y
+			var forest: float = s.forest_cover(moist, h, steep)
+			var farm: float = s.farm_cover(here.z, moist, warm, h, steep)
+			var town: WayTown = s.town_near(around, along) if has_towns else null
+			var spot: Vector3 = town.spot(around, along) if town != null else Vector3.ZERO
+			forest *= (1.0 - farm) * (1.0 - spot.z)
+			farm *= 1.0 - spot.z
+			most_forest = maxf(most_forest, forest)
+			most_farm = maxf(most_farm, farm)
 			var v: int = j * vw + i
 			vertices[v] = Vector3(0.0, radius, float(j) * step) - up * r
 			normals[v] = (up - across * climb_x - Vector3(0.0, 0.0, climb_z)) * steep
-			colours[v] = Color(moist, s.forest_cover(moist, h, steep), 0.0, 1.0)
+			colours[v] = Color(moist, forest, farm, warm)
 			uvs[v] = Vector2(0.0, around)
+			spots[v * 3] = spot.x
+			spots[v * 3 + 1] = spot.y
+			spots[v * 3 + 2] = spot.z
 
 	# Skirts: a strip hanging away from the centre line along each edge hides any crack left
 	# between cells of different detail. The side ones lean out under the next cell: hanging
@@ -87,6 +112,8 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			normals[dst] = normals[src]
 			colours[dst] = colours[src]
 			uvs[dst] = uvs[src]
+			for c: int in 3:
+				spots[dst * 3 + c] = spots[src * 3 + c]
 
 	# Edge stitching: where the cell next door is coarser, its edge is a straight line between
 	# its own (wider spaced) points, so this cell's edge points in between sit above or below it
@@ -133,12 +160,52 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_CUSTOM0] = moves
+	arrays[Mesh.ARRAY_CUSTOM1] = spots
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var format: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	format |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	mesh.surface_set_material(0, material)
 	mesh.custom_aabb = mesh.get_aabb().grow(skirt) # Room for the stitching to move points.
-	return {"key": key, "mesh": mesh, "vertex_count": total}
+	var planted: Array[PackedFloat32Array] = []
+	if trees != null and trees.plants(key.x) and (most_forest > 0.0 or most_farm > 0.3):
+		planted = trees.place(s, key, n, heights, most_farm > 0.3)
+	return {"key": key, "mesh": mesh, "trees": planted}
+
+
+## Moisture, temperature and how settled each point is. They change slowly, so small cells only work
+## them out every 1/128 of a big cell (about 60 m) and blend in between: the same places in every
+## cell, so neighbours agree.
+static func _climate(s: WaySettings, key: Vector3i, n: int) -> PackedVector3Array:
+	var size: float = s.cell_size() / float(1 << key.x)
+	var step: float = size / float(n)
+	var stride: int = maxi((n << key.x) >> 7, 1)
+	if stride << 7 != n << key.x or n % stride != 0:
+		stride = 1
+	var vw: int = n + 1
+	var out: PackedVector3Array = PackedVector3Array()
+	out.resize(vw * vw)
+	for i: int in range(0, vw, stride):
+		var wall: Vector2 = s.wall_point(float(key.y) * size + float(i) * step)
+		for j: int in range(0, vw, stride):
+			var along: float = float(key.z) * size + float(j) * step
+			out[j * vw + i] = Vector3(s.moisture_at(wall.x, wall.y, along), s.temperature_at(wall.x, wall.y, along), s.settled_at(wall.x, wall.y, along))
+	if stride == 1:
+		return out
+	for j: int in range(0, vw, stride): # Fill in along the worked-out rows, then between them.
+		for i: int in vw:
+			var past: int = i % stride
+			if past > 0:
+				var at: int = j * vw + i - past
+				out[at + past] = out[at].lerp(out[at + stride], float(past) / float(stride))
+	for j: int in vw:
+		var past: int = j % stride
+		if past > 0:
+			var row: int = (j - past) * vw
+			for i: int in vw:
+				out[j * vw + i] = out[row + i].lerp(out[row + stride * vw + i], float(past) / float(stride))
+	return out
 
 
 ## Vertex index of point k along edge e (0: start, 1: far end, 2 and 3: the two sides).

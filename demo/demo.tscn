@@ -1,13 +1,16 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/way/way_world.gd" id="1_onu7k"]
-[ext_resource type="Resource" path="res://demo/way_settings.tres" id="2_s1s6j"]
-[ext_resource type="Script" path="res://addons/way/way_light.gd" id="3_onvmd"]
-[ext_resource type="Script" path="res://addons/way/way_end_cap.gd" id="4_oeqrt"]
-[ext_resource type="Script" path="res://demo/fly_camera.gd" id="5_ykvhj"]
-[ext_resource type="Script" path="res://demo/hud.gd" id="6_1rqa4"]
+[ext_resource type="Script" path="res://addons/way/way_world.gd" id="1_oeqrt"]
+[ext_resource type="Resource" path="res://demo/way_settings.tres" id="2_ykvhj"]
+[ext_resource type="Script" path="res://addons/way/way_light.gd" id="3_1rqa4"]
+[ext_resource type="Script" path="res://addons/way/way_end_cap.gd" id="4_xm42s"]
+[ext_resource type="Script" path="res://addons/way/way_water.gd" id="5_tdg64"]
+[ext_resource type="Script" path="res://addons/way/way_trees.gd" id="6_nk31j"]
+[ext_resource type="Script" path="res://addons/way/way_towns.gd" id="7_fy1p0"]
+[ext_resource type="Script" path="res://demo/fly_camera.gd" id="8_svvho"]
+[ext_resource type="Script" path="res://demo/hud.gd" id="9_x31ta"]
 
-[sub_resource type="Environment" id="Environment_xm42s"]
+[sub_resource type="Environment" id="Environment_d1m6b"]
 background_mode = 1
 background_color = Color(0.62, 0.74, 0.86, 1)
 ambient_light_source = 2
@@ -17,45 +20,54 @@ tonemap_mode = 2
 tonemap_white = 4.0
 glow_enabled = true
 
-[node name="Demo" type="Node3D" unique_id=335929120]
+[node name="Demo" type="Node3D" unique_id=292185327]
 
-[node name="Way" type="Node3D" parent="." unique_id=1473571128]
-script = ExtResource("1_onu7k")
-settings = ExtResource("2_s1s6j")
+[node name="Way" type="Node3D" parent="." unique_id=1696534997]
+script = ExtResource("1_oeqrt")
+settings = ExtResource("2_ykvhj")
 
-[node name="Light" type="Node3D" parent="Way" unique_id=95767012 node_paths=PackedStringArray("sun")]
-script = ExtResource("3_onvmd")
+[node name="Light" type="Node3D" parent="Way" unique_id=1850975630 node_paths=PackedStringArray("sun")]
+script = ExtResource("3_1rqa4")
 sun = NodePath("../../Sun")
 
-[node name="EndCap" type="Node3D" parent="Way" unique_id=611021187]
-script = ExtResource("4_oeqrt")
+[node name="EndCap" type="Node3D" parent="Way" unique_id=182236016]
+script = ExtResource("4_xm42s")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=693868671]
+[node name="Water" type="Node3D" parent="Way" unique_id=871775319]
+script = ExtResource("5_tdg64")
+
+[node name="Trees" type="Node3D" parent="Way" unique_id=1710892199]
+script = ExtResource("6_nk31j")
+
+[node name="Towns" type="Node3D" parent="Way" unique_id=169608391]
+script = ExtResource("7_fy1p0")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=480073293]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
 light_color = Color(1, 0.96, 0.88, 1)
 light_energy = 1.5
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2094412590]
-environment = SubResource("Environment_xm42s")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=904393450]
+environment = SubResource("Environment_d1m6b")
 
-[node name="FlyCamera" type="Camera3D" parent="." unique_id=2057705091 node_paths=PackedStringArray("way")]
+[node name="FlyCamera" type="Camera3D" parent="." unique_id=1478719579 node_paths=PackedStringArray("way")]
 transform = Transform3D(-1, -9.1381684e-09, -8.694387e-08, 0, 0.9945219, -0.104528464, 8.742278e-08, -0.104528464, -0.9945219, 0, -3700, 2500)
 current = true
 fov = 70.0
 near = 1.0
 far = 120000.0
-script = ExtResource("5_ykvhj")
+script = ExtResource("8_svvho")
 way = NodePath("../Way")
 
-[node name="HUD" type="CanvasLayer" parent="." unique_id=601523343]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=2068292590]
 
-[node name="Info" type="Label" parent="HUD" unique_id=933214587 node_paths=PackedStringArray("way", "camera")]
+[node name="Info" type="Label" parent="HUD" unique_id=1588098487 node_paths=PackedStringArray("way", "camera")]
 offset_left = 12.0
 offset_top = 8.0
 offset_right = 12.0
 offset_bottom = 8.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-script = ExtResource("6_1rqa4")
+script = ExtResource("9_x31ta")
 way = NodePath("../../Way")
 camera = NodePath("../../FlyCamera")
