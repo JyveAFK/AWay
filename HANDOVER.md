@@ -4,7 +4,8 @@ For a new Claude project starting this from nothing. Written 22 December 2026, b
 exists. It holds what Jyve has decided, how Jyve likes to work, what we suggest, and which existing
 code is worth reusing.
 
-**Status: planning only. Do not build anything until Jyve says "build".**
+**Status, 22 December 2026: step 1 of the suggested order is built, waiting for Jyve to judge the look.
+See [CODEMAP.md](CODEMAP.md) for the code. Do not build the later steps until Jyve says "build".**
 
 ## The idea
 

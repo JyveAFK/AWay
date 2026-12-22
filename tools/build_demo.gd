@@ -1,0 +1,81 @@
+extends SceneTree
+## Rebuilds demo/way_settings.tres and demo/demo.tscn, replacing any changes made to them.
+## Run: godot --headless --path . -s tools/build_demo.gd
+
+
+func _init() -> void:
+	var settings: WaySettings = WaySettings.new()
+	settings.ensure_defaults()
+	print("save settings: ", ResourceSaver.save(settings, "res://demo/way_settings.tres"))
+	settings = load("res://demo/way_settings.tres")
+
+	var root: Node3D = Node3D.new()
+	root.name = "Demo"
+
+	var way: WayWorld = WayWorld.new()
+	way.name = "Way"
+	way.settings = settings
+	root.add_child(way)
+
+	var sun: DirectionalLight3D = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	sun.light_energy = 1.5
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	root.add_child(sun)
+
+	var line: WayLight = WayLight.new()
+	line.name = "Light"
+	line.sun = sun
+	way.add_child(line)
+
+	var cap: WayEndCap = WayEndCap.new()
+	cap.name = "EndCap"
+	way.add_child(cap)
+
+	# The environment lives in the scene, so it can be edited in the inspector like any other.
+	var env: Environment = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.62, 0.74, 0.86)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.70, 0.80, 0.95)
+	env.ambient_light_energy = 0.35
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 4.0
+	env.glow_enabled = true
+	var world: WorldEnvironment = WorldEnvironment.new()
+	world.name = "WorldEnvironment"
+	world.environment = env
+	root.add_child(world)
+
+	var camera: Camera3D = Camera3D.new()
+	camera.name = "FlyCamera"
+	camera.set_script(load("res://demo/fly_camera.gd"))
+	camera.position = Vector3(0.0, -3700.0, 2500.0)
+	camera.rotation_degrees = Vector3(6.0, 180.0, 0.0)
+	camera.near = 1.0
+	camera.far = 120000.0
+	camera.fov = 70.0
+	root.add_child(camera)
+	camera.way = way
+	camera.current = true
+
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "HUD"
+	root.add_child(layer)
+	var label: Label = Label.new()
+	label.name = "Info"
+	label.set_script(load("res://demo/hud.gd"))
+	label.position = Vector2(12.0, 8.0)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 4)
+	layer.add_child(label)
+	label.way = way
+	label.camera = camera
+
+	for node: Node in [way, line, cap, sun, world, camera, layer, label]:
+		node.owner = root
+	var scene: PackedScene = PackedScene.new()
+	print("pack: ", scene.pack(root))
+	print("save scene: ", ResourceSaver.save(scene, "res://demo/demo.tscn"))
+	quit()
