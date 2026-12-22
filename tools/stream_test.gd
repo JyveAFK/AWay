@@ -1,5 +1,5 @@
 extends SceneTree
-## Flies a target down and around the Way with no display and checks the streaming rules: no cell
+## Flies a target, with water, trees and towns, down and around the Way with no display and checks the streaming rules: no cell
 ## is ever drawn on top of another, there is always ground under the target, nothing is built
 ## behind the start, and moving the world back keeps heights and distances in step.
 ## Run: godot --headless --path . -s tools/stream_test.gd
@@ -16,8 +16,11 @@ func _run() -> void:
 		if a.begins_with("--speed="):
 			speed = float(a.trim_prefix("--speed="))
 	var way: WayWorld = WayWorld.new()
-	var target: Node3D = Node3D.new()
+	var target: Camera3D = Camera3D.new() # The water and the towns follow the camera.
 	way.target = target
+	var towns: WayTowns = WayTowns.new()
+	for part: Node3D in [WayWater.new(), WayTrees.new(), towns]:
+		way.add_child(part)
 	target.position = WayFrame.point(0.0, 3800.0, 1000.0)
 	root.add_child(target)
 	root.add_child(way)
@@ -57,15 +60,23 @@ func _run() -> void:
 			covered = covered or key == _key_at(way, key.x, target.global_position)
 		if not covered:
 			gaps += 1
+	print("trees: %d cells planted   buildings near: %d" % [_planted(way), towns.get_building_count()])
 	var along: float = way.get_along(target.global_position)
 	print("flew to %.0f m along in 1200 frames at %.0f m/s, world moved back %d times, scene z %.0f" % [along, speed, shifts[0], target.global_position.z])
 	print("cells drawn twice: %d   frames with no ground under the target: %d   cells behind the start: %d" % [doubles, gaps, behind])
 	var here: Vector3 = WayFrame.point(0.7, 4000.0, 5000.0 - way.get_origin())
 	var height_error: float = absf(way.get_height(here) - fixed)
 	print("distance error: %.3f m   height error at a fixed point: %.3f m" % [absf(along - flown), height_error])
-	var passed: bool = doubles == 0 and gaps == 0 and behind == 0 and shifts[0] > 0 and absf(along - flown) < 1.0 and height_error < 0.05
+	var passed: bool = doubles == 0 and gaps == 0 and behind == 0 and shifts[0] > 0 and absf(along - flown) < 1.0 and height_error < 0.05 and _planted(way) > 0
 	print("STREAM TEST %s" % ("PASSED" if passed else "FAILED"))
 	quit(0 if passed else 1)
+
+
+func _planted(way: WayWorld) -> int:
+	var count: int = 0
+	for key: Vector3i in way._nodes:
+		count += int(way._nodes[key].get_child_count() > 0)
+	return count
 
 
 func _key_at(way: WayWorld, level: int, p: Vector3) -> Vector3i:

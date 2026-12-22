@@ -1,0 +1,159 @@
+class_name WayTreePlacer
+extends RefCounted
+## Decides where trees grow in a cell. Runs on worker threads: only reads. From the tree part of
+## NoisyTerrain's _build(), with up and distances following the tube.
+##
+## Trees live on one fixed grid at the finest level. Each square of a cell's tree grid stands for
+## 4^n finest squares and picks one of them (by hash, one level at a time), so a coarse cell holds
+## exactly a subset of the trees its smaller cells hold: same spot, size, turn and tint. Nothing
+## moves when cells split or merge.
+
+enum Kind { CONIFER, BROADLEAF, PALM }
+
+const FLOATS: int = 16 ## Per tree in a MultiMesh buffer: 12 for its place, then rank, tint, autumn, snow.
+
+var grid: int = 20 ## Squares along one side of a cell.
+var max_lod: int = 6
+var top_lod: int = 3 ## The coarsest cell level that gets trees.
+var top_level: int = 4 ## The tree level those cells hold.
+var boost: int = 1 ## Levels finer than its own that a cell's trees come from.
+var height: float = 18.0
+var forests: bool = true
+var hedgerows: bool = true
+var fields: WayFields
+
+
+## The tree level a cell holds: its own level plus the boost, at most the finest.
+func tree_level(cell_level: int) -> int:
+	return mini(cell_level + boost, max_lod)
+
+
+## Whether cells of this level have trees.
+func plants(level: int) -> bool:
+	return level >= top_lod and (forests or hedgerows)
+
+
+## Mirrors tree_autumn() in shaders/way_tree_fade.gdshaderinc.
+static func autumn(warm: float) -> float:
+	return smoothstep(0.36, 0.40, warm) * smoothstep(0.47, 0.43, warm)
+
+
+## One MultiMesh buffer per Kind, in the cell's own space. heights = the cell's grid from
+## WayCellBuilder.build(), so trees stand on the ground as this cell draws it.
+func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool) -> Array[PackedFloat32Array]:
+	var radius: float = s.radius()
+	var size: float = s.cell_size() / float(1 << key.x)
+	var step: float = size / float(n)
+	var gw: int = n + 3
+	var start_around: float = float(key.y) * size
+	var start_along: float = float(key.z) * size
+	var level: int = tree_level(key.x)
+	var t: int = grid << (level - key.x)
+	var fine: float = s.cell_size() / float(1 << max_lod) / float(grid)
+	var out: Array[PackedFloat32Array] = []
+	var counts: Array[int] = [0, 0, 0]
+	for kind: int in 3:
+		var buffer: PackedFloat32Array = PackedFloat32Array()
+		out.append(buffer)
+	for tj: int in t:
+		for ti: int in t:
+			var gx: int = key.y * t + ti
+			var gz: int = key.z * t + tj
+			var fx: int = gx
+			var fz: int = gz
+			for l: int in range(level, max_lod):
+				var q: int = int(WayHash.unit(fx, fz, 1000 + l) * 4.0)
+				fx = fx * 2 + (q & 1)
+				fz = fz * 2 + (q >> 1)
+			var around: float = (float(fx) + WayHash.unit(fx, fz, 11)) * fine
+			var along: float = (float(fz) + WayHash.unit(fx, fz, 12)) * fine
+			# Tested on the true ground, not this cell's mesh, so every level agrees. The dice
+			# roll that thins the forest edge comes before the height lookups (the slow part).
+			var roll: float = WayHash.unit(fx, fz, 13)
+			var wall: Vector2 = s.wall_point(around)
+			var moist: float = s.moisture_at(wall.x, wall.y, along)
+			var in_forest: bool = forests and roll <= pow(smoothstep(0.46, 0.6, moist), 0.6) and moist > 0.46
+			var in_field: bool = farmed and hedgerows and fields.has_tree(Vector2(around, along))
+			if not in_forest and not in_field:
+				continue
+			var town: WayTown = s.town_near(around, along) if s.has_towns() else null
+			if town != null and town.spot(around, along).z > 0.02:
+				continue
+			var ground: float = s.height_at(wall.x, wall.y, along)
+			if s.forest_cover(1.0, ground, 1.0) <= 0.02:
+				continue # In the water, or above the tree line.
+			# Slope across about 15 m, like a mid-detail cell sees it: small bumps don't stop trees.
+			var beside: Vector2 = s.wall_point(around + 15.0)
+			var climb_x: float = s.height_at(beside.x, beside.y, along) - ground
+			var climb_z: float = s.height_at(wall.x, wall.y, along + 15.0) - ground
+			var steep: float = 15.0 / sqrt(climb_x * climb_x + climb_z * climb_z + 225.0)
+			var warm: float = s.temperature_at(wall.x, wall.y, along)
+			var farm: float = 0.0
+			if farmed:
+				farm = s.farm_cover(s.settled_at(wall.x, wall.y, along), moist, warm, ground, steep)
+			if farm > 0.45:
+				if not in_field or roll > 0.8:
+					continue
+			else:
+				var cover: float = s.forest_cover(moist, ground, steep) if in_forest else 0.0
+				if cover <= 0.02 or roll > pow(cover, 0.6):
+					continue
+			# Rank: the coarsest level that still holds this tree sets its range, so the distance
+			# thinning drops trees in the same order the coarse cells do.
+			var c: int = level
+			var ux: int = gx
+			var uz: int = gz
+			while c > top_level:
+				var px: int = ux >> 1
+				var pz: int = uz >> 1
+				if int(WayHash.unit(px, pz, 1000 + c - 1) * 4.0) != ((ux & 1) | ((uz & 1) << 1)):
+					break
+				c -= 1
+				ux = px
+				uz = pz
+			var rank_top: float = pow(0.25, float(max_lod - c))
+			var rank_bottom: float = 0.0 if c == top_level else rank_top * 0.25
+			var rank: float = lerpf(rank_bottom, rank_top, WayHash.unit(fx, fz, 14))
+			# Sit on this cell's drawn ground.
+			var u: float = (around - start_around) / step
+			var w: float = (along - start_along) / step
+			var i0: int = clampi(int(u), 0, n - 1)
+			var j0: int = clampi(int(w), 0, n - 1)
+			var g: int = (j0 + 1) * gw + i0 + 1
+			var tx: float = u - float(i0)
+			var tz: float = w - float(j0)
+			var h: float = lerpf(lerpf(heights[g], heights[g + 1], tx), lerpf(heights[g + gw], heights[g + gw + 1], tx), tz) - 0.4
+			# Cold and hot places have their own trees, mixed where they meet.
+			var climate: float = warm - maxf(ground - 200.0, 0.0) * 0.0003 + (WayHash.unit(fx, fz, 18) - 0.5) * 0.04
+			var kind: int = Kind.CONIFER if climate < 0.385 else (Kind.PALM if climate > 0.605 else Kind.BROADLEAF)
+			var angle: float = (around - start_around - size * 0.5) / radius
+			var scale: float = height * (0.7 + 0.6 * WayHash.unit(fx, fz, 15))
+			var turn: float = TAU * WayHash.unit(fx, fz, 16)
+			var cs: float = cos(turn) * scale
+			var sn: float = sin(turn) * scale
+			var up_x: float = -sin(angle)
+			var up_y: float = cos(angle)
+			var b: int = counts[kind] * FLOATS
+			if out[kind].size() <= b:
+				out[kind].resize(b + 128 * FLOATS)
+			var buffer: PackedFloat32Array = out[kind]
+			buffer[b] = up_y * cs
+			buffer[b + 1] = up_x * scale
+			buffer[b + 2] = up_y * sn
+			buffer[b + 3] = -up_x * (radius - h)
+			buffer[b + 4] = -up_x * cs
+			buffer[b + 5] = up_y * scale
+			buffer[b + 6] = -up_x * sn
+			buffer[b + 7] = radius - up_y * (radius - h)
+			buffer[b + 8] = -sn
+			buffer[b + 9] = 0.0
+			buffer[b + 10] = cs
+			buffer[b + 11] = along - start_along
+			buffer[b + 12] = rank
+			buffer[b + 13] = WayHash.unit(fx, fz, 17) # Tint.
+			buffer[b + 14] = autumn(warm) * (1.0 if WayHash.unit(fx, fz, 19) > 0.3 else 0.3) if kind == Kind.BROADLEAF else 0.0
+			buffer[b + 15] = smoothstep(0.29, 0.22, warm - maxf(ground - 150.0, 0.0) * 0.00035)
+			counts[kind] += 1
+	for kind: int in 3:
+		out[kind].resize(counts[kind] * FLOATS)
+	return out

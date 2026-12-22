@@ -25,6 +25,7 @@ func _run() -> void:
 	root.add_child(scene)
 	var way: WayWorld = scene.get_node("Way")
 	var camera: Camera3D = scene.get_node("FlyCamera")
+	var towns: WayTowns = way.get_node("Towns")
 	way.target_fps = 0
 	scene.get_node("HUD").visible = OS.get_cmdline_user_args().has("--hud")
 	camera.set_process(false)
@@ -40,6 +41,10 @@ func _run() -> void:
 	if not custom.is_empty():
 		shots = custom
 	await process_frame
+	root.disable_3d = true # Nothing to see until the trees are baked.
+	while not way.trees.is_ready:
+		await process_frame
+	root.disable_3d = false
 	DirAccess.make_dir_recursive_absolute("user://shots")
 	for shot: Array in shots:
 		var angle: float = deg_to_rad(shot[1])
@@ -49,7 +54,7 @@ func _run() -> void:
 		for i: int in 4:
 			await process_frame
 		RenderingServer.render_loop_enabled = false # Nothing to see yet: leave the time to the builders.
-		while way.is_loading():
+		while way.is_loading() or towns.is_loading():
 			await process_frame
 		RenderingServer.render_loop_enabled = true
 		for i: int in 6:

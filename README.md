@@ -13,23 +13,43 @@ Open the project and press Play.
 | G | Feet to the wall on or off |
 | Z C | Roll (it levels itself again while feet to the wall is on) |
 
+Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
+run is slower while shaders compile, and each start spends a moment baking the distant trees.
+
 ## Settings worth trying
 
 | Where | Setting | What it does |
 | --- | --- | --- |
 | `Way` > settings | `width` | Metres across the tube |
 | | `max_height`, `detail_height`, `height_limit` | How tall the hills are |
+| | `lakes`, `water_level`, `lake_scale`, `lake_curve` | Lakes on or off, how high the water is, how big and how common lakes are |
+| | `moisture_scale`, `temperature_scale` | How big the wet, dry, cold and hot regions are |
+| | `farmland`, `settled_share`, `settled_smoothing` | Farms on or off, how much land is farmed, how flat it is |
+| | `field_width`, `field_length` | Size of the fields |
+| | `towns`, `town_spacing`, `town_chance`, `town_radius` | Towns on or off, how many, how big |
 | `Way` | `view_distance` | How far you see. The main speed setting, with `lod_distance` |
 | | `haze_distance`, `haze_curve`, `haze_color` | How soon the haze takes over, and its colour |
 | | `lod_distance`, `cell_resolution` | How detailed the ground is |
 | | `ground_material` | Your own ground material |
 | `Way/Light` | `line_radius`, `line_brightness`, `glow_strength` | The line and the glow round it |
+| `Way/Water` | `clear_depth`, `ripples`, colours, `water_material` | Look of the water, or your own material |
+| `Way/Trees` | `forests`, `hedgerows` | Trees on or off |
+| | `tree_grid`, `tree_max_cell_size`, `tree_detail_boost`, `model_distance` | Quality against speed: how many trees, how far out, and how far they are full models |
+| | `conifer_mesh`, `broadleaf_mesh`, `palm_mesh` | Your own trees, 1 unit tall |
+| `Way/Towns` | `prop_set` | Your own buildings: a `WayPropSet` with a list for each kind |
+| | `draw_distance`, `farmsteads` | How far away buildings are drawn, and farms among the fields |
+| `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |
 | `Way/EndCap` | `cap_scene` | Your own scene instead of the rock wall |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
 
 The rock wall's `cap_scene` is placed on the centre line at the very start with +Z pointing down the Way.
 If its root has `fit_way(radius: float)`, that is called with the distance to the ground.
+
+Most settings are read once, at the start: change them, then press Play. Deleting the `Water`, `Trees` or
+`Towns` node removes that part.
+
+If it runs slowly, try these first: `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
 
 ## Good to know
 
