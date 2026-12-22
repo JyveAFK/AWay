@@ -1,0 +1,64 @@
+extends SceneTree
+## Renders test shots of the demo to user://shots. Run with a display:
+## godot --path . -s tools/screenshot.gd
+## Add "-- --only=start,cap" to pick shots, or "--view=name:angle:height:along:pitch:yaw" for your
+## own (repeatable): degrees around the tube, metres above the tube wall, metres along, then
+## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
+
+var shots: Array = [
+	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
+	["low", 20.0, 500.0, 14000.0, 4.0, 25.0],
+	["centre", 0.0, 4700.0, 20000.0, 0.0, 0.0],
+	["across", 0.0, 900.0, 26000.0, 35.0, 90.0],
+	["overhead", 0.0, 900.0, 26000.0, 75.0, 0.0],
+	["cap", 0.0, 1500.0, 14000.0, 12.0, 180.0],
+	["far_away", 130.0, 1200.0, 900000.0, 6.0, 0.0],
+]
+
+
+func _init() -> void:
+	_run()
+
+
+func _run() -> void:
+	var scene: Node = load("res://demo/demo.tscn").instantiate()
+	root.add_child(scene)
+	var way: WayWorld = scene.get_node("Way")
+	var camera: Camera3D = scene.get_node("FlyCamera")
+	way.target_fps = 0
+	scene.get_node("HUD").visible = OS.get_cmdline_user_args().has("--hud")
+	camera.set_process(false)
+	camera.set_process_unhandled_input(false)
+	var custom: Array = []
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--view="):
+			var v: PackedStringArray = a.trim_prefix("--view=").split(":")
+			custom.append([v[0], float(v[1]), float(v[2]), float(v[3]), float(v[4]), float(v[5])])
+		elif a.begins_with("--only="):
+			var wanted: PackedStringArray = a.trim_prefix("--only=").split(",")
+			shots = shots.filter(func(shot: Array) -> bool: return shot[0] in wanted)
+	if not custom.is_empty():
+		shots = custom
+	await process_frame
+	DirAccess.make_dir_recursive_absolute("user://shots")
+	for shot: Array in shots:
+		var angle: float = deg_to_rad(shot[1])
+		camera.global_position = way.keep_inside(WayFrame.point(angle, way.get_radius() - shot[2], shot[3] - way.get_origin()), 12.0)
+		camera.global_basis = WayFrame.basis_at(angle) * Basis.from_euler(Vector3(deg_to_rad(shot[4]), PI + deg_to_rad(shot[5]), 0.0))
+		var t: int = Time.get_ticks_msec()
+		for i: int in 4:
+			await process_frame
+		RenderingServer.render_loop_enabled = false # Nothing to see yet: leave the time to the builders.
+		while way.is_loading():
+			await process_frame
+		RenderingServer.render_loop_enabled = true
+		for i: int in 6:
+			await process_frame
+		var image: Image = root.get_texture().get_image()
+		image.save_png("user://shots/%s.png" % shot[0])
+		print("shot %s: %d cells, %d triangles drawn, %d draw calls, loaded in %.1f s, origin %.0f" % [shot[0], way.get_cell_count(),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			(Time.get_ticks_msec() - t) / 1000.0, way.get_origin()])
+	print("saved to ", ProjectSettings.globalize_path("user://shots"))
+	quit()

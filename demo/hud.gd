@@ -1,0 +1,31 @@
+extends Label
+## On-screen read-out: frame rate, position, cells on screen and streaming progress.
+
+@export var way: WayWorld
+@export var camera: Camera3D
+
+var _done: int = 0
+var _total: int = 0
+
+
+func _ready() -> void:
+	if way != null:
+		way.progress.connect(func(done: int, total: int) -> void:
+			_done = done
+			_total = total)
+
+
+func _process(_delta: float) -> void:
+	if way == null or camera == null:
+		return
+	var p: Vector3 = camera.global_position
+	var state: String = "ready"
+	if way.is_loading():
+		state = "building cells %d / %d" % [_done, _total]
+	text = "%d fps   %s\nalong %.2f km   around %.0f°   height %.0f m   from centre line %.0f m   speed %.0f m/s\ncells %d   waiting %d   kept %d (%.0f MB)   built %d\nbuilding %d of %d at once (target %s)   late frames %d\nfeet to wall: %s\nRight mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall" % [
+		Engine.get_frames_per_second(), state,
+		way.get_along(p) / 1000.0, rad_to_deg(WayFrame.angle_of(p)), way.get_altitude(p), WayFrame.radius_of(p), camera.speed,
+		way.get_cell_count(), way.get_pending_count(), way.get_cached_count(), way.get_cache_mb(), way.get_build_count(),
+		way.get_builder_count(), way.get_max_builders(),
+		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(),
+		"on" if camera.feet_to_wall else "off"]

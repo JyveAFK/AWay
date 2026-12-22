@@ -1,0 +1,184 @@
+class_name WayCellBuilder
+extends RefCounted
+## Builds one ground cell as a mesh. Runs on worker threads: reads settings only, touches
+## nothing in the scene.
+##
+## A cell's node stands on the tube wall at the cell's middle angle, turned so its own Y is up
+## (WayFrame.basis_at()). The curve inside the cell is baked into the mesh, so plain materials work.
+## Vertex data: COLOR.r moisture, COLOR.g forest cover, UV.x which edge the point is on (1 to 4,
+## 0 inside), UV.y metres around the tube, CUSTOM0 edge stitching (see build()).
+
+const MAX_EDGE_DROP: int = 4 # Edges are stitched to neighbours up to this many levels coarser.
+
+
+## key = level, number around, number along. squares = squares along one side.
+static func build(shared: WaySettings, key: Vector3i, squares: int, indices: PackedInt32Array, material: Material) -> Dictionary:
+	# A private copy: threads calling into one shared settings object slow each other down a lot.
+	var s: WaySettings = shared.thread_copy()
+	var n: int = squares
+	var radius: float = s.radius()
+	var size: float = s.cell_size() / float(1 << key.x)
+	var step: float = size / float(n)
+	var turn: float = step / radius # Angle of one square.
+	var start_angle: float = float(key.y) * size / radius
+	var start_along: float = float(key.z) * size
+	var half_angle: float = size / radius * 0.5
+
+	# Heights on a grid one square wider than the cell, so edge normals match the neighbours.
+	var gw: int = n + 3
+	var wall: PackedVector2Array = PackedVector2Array() # Point on the tube wall for each column.
+	wall.resize(gw)
+	for i: int in gw:
+		var angle: float = start_angle + float(i - 1) * turn
+		wall[i] = Vector2(sin(angle), -cos(angle)) * radius
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(gw * gw)
+	for j: int in gw:
+		var along: float = start_along + float(j - 1) * step
+		for i: int in gw:
+			heights[j * gw + i] = s.height_at(wall[i].x, wall[i].y, along)
+
+	var vw: int = n + 1
+	var main: int = vw * vw
+	var total: int = main + 4 * vw
+	var vertices: PackedVector3Array = PackedVector3Array()
+	var normals: PackedVector3Array = PackedVector3Array()
+	var colours: PackedColorArray = PackedColorArray()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	vertices.resize(total)
+	normals.resize(total)
+	colours.resize(total)
+	uvs.resize(total)
+	for i: int in vw:
+		# Up and across at this column, seen from the cell's middle.
+		var angle: float = float(i) * turn - half_angle
+		var up: Vector3 = Vector3(-sin(angle), cos(angle), 0.0)
+		var across: Vector3 = Vector3(cos(angle), sin(angle), 0.0)
+		var around: float = float(key.y) * size + float(i) * step
+		for j: int in vw:
+			var g: int = (j + 1) * gw + i + 1
+			var h: float = heights[g]
+			var r: float = radius - h
+			# Ground gets narrower as it rises, so slopes around the tube get steeper.
+			var climb_x: float = (heights[g + 1] - heights[g - 1]) / (2.0 * turn * r)
+			var climb_z: float = (heights[g + gw] - heights[g - gw]) / (2.0 * step)
+			var steep: float = 1.0 / sqrt(climb_x * climb_x + climb_z * climb_z + 1.0) # 1 = flat.
+			var moist: float = s.moisture_at(wall[i + 1].x, wall[i + 1].y, start_along + float(j) * step)
+			var v: int = j * vw + i
+			vertices[v] = Vector3(0.0, radius, float(j) * step) - up * r
+			normals[v] = (up - across * climb_x - Vector3(0.0, 0.0, climb_z)) * steep
+			colours[v] = Color(moist, s.forest_cover(moist, h, steep), 0.0, 1.0)
+			uvs[v] = Vector2(0.0, around)
+
+	# Skirts: a strip hanging away from the centre line along each edge hides any crack left
+	# between cells of different detail. The side ones lean out under the next cell: hanging
+	# straight, every one of them would be exactly edge-on from the centre line, and slivers that
+	# thin give stray black pixels.
+	var skirt: float = size * 0.03 + 2.0
+	var centre: Vector2 = Vector2(0.0, radius)
+	for e: int in 4:
+		for k: int in vw:
+			var src: int = edge_vertex(e, k, n)
+			var dst: int = main + e * vw + k
+			var out: Vector2 = (Vector2(vertices[src].x, vertices[src].y) - centre).normalized() * skirt
+			vertices[dst] = vertices[src] + Vector3(out.x, out.y, 0.0)
+			if e >= 2:
+				vertices[dst] += Vector3(-out.y, out.x, 0.0) * (-0.1 if e == 2 else 0.1)
+			normals[dst] = normals[src]
+			colours[dst] = colours[src]
+			uvs[dst] = uvs[src]
+
+	# Edge stitching: where the cell next door is coarser, its edge is a straight line between
+	# its own (wider spaced) points, so this cell's edge points in between sit above or below it
+	# and leave a crack. For each edge point, store how far up it has to move to lie on that line
+	# when the neighbour is 1, 2, 3 or 4 levels coarser (CUSTOM0). The ground shader picks the
+	# right one from the cell's edge_drop, set by WayWorld.
+	var moves: PackedFloat32Array = PackedFloat32Array()
+	moves.resize(total * 4)
+	for e: int in 4:
+		var number: int = key.y if e < 2 else key.z
+		for k: int in range(1, n):
+			var src: int = edge_vertex(e, k, n)
+			var own: float = _edge_height(s, key, e, k, n, heights)
+			for v: int in [src, main + e * vw + k]: # The point and the skirt point under it.
+				uvs[v].x = float(e + 1)
+			for d: int in range(1, MAX_EDGE_DROP + 1):
+				var dd: int = mini(d, key.x) # Never coarser than a big cell.
+				if dd == 0:
+					break
+				var m: int = 1 << dd
+				var offset: int = (number - ((number >> dd) << dd)) * n # This cell's start on the coarse grid, in steps.
+				var k0: int = (((offset + k) >> dd) << dd) - offset
+				if k0 == k:
+					continue # On a point of the coarse edge already: nothing to move.
+				var r0: float = radius - _edge_height(s, key, e, k0, n, heights)
+				var r1: float = radius - _edge_height(s, key, e, k0 + m, n, heights)
+				var line: float
+				if e < 2:
+					# Around the tube the coarse edge cuts straight across the curve: find where
+					# this point's own up direction meets it.
+					var a0: float = float(k - k0) * turn
+					var a1: float = float(k0 + m - k) * turn
+					line = r0 * r1 * sin(a0 + a1) / (r0 * sin(a0) + r1 * sin(a1))
+				else:
+					line = lerpf(r0, r1, float(k - k0) / float(m))
+				var move: float = radius - line - own
+				moves[src * 4 + d - 1] = move
+				moves[(main + e * vw + k) * 4 + d - 1] = move
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_CUSTOM0] = moves
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.surface_set_material(0, material)
+	mesh.custom_aabb = mesh.get_aabb().grow(skirt) # Room for the stitching to move points.
+	return {"key": key, "mesh": mesh, "vertex_count": total}
+
+
+## Vertex index of point k along edge e (0: start, 1: far end, 2 and 3: the two sides).
+static func edge_vertex(e: int, k: int, n: int) -> int:
+	var vw: int = n + 1
+	match e:
+		0:
+			return k
+		1:
+			return n * vw + k
+		2:
+			return k * vw
+	return k * vw + n
+
+
+## Ground height at point k along edge e, which may lie past the cell's corners.
+static func _edge_height(s: WaySettings, key: Vector3i, e: int, k: int, n: int, heights: PackedFloat32Array) -> float:
+	var i: int = k if e < 2 else (0 if e == 2 else n)
+	var j: int = k if e >= 2 else (0 if e == 0 else n)
+	if i >= -1 and i <= n + 1 and j >= -1 and j <= n + 1:
+		return heights[(j + 1) * (n + 3) + i + 1]
+	var size: float = s.cell_size() / float(1 << key.x)
+	return s.height((float(key.y) + float(i) / float(n)) * size / s.radius(), (float(key.z) + float(j) / float(n)) * size)
+
+
+## Triangles for a cell: the same for all of them, so made once.
+static func make_indices(n: int) -> PackedInt32Array:
+	var vw: int = n + 1
+	var main: int = vw * vw
+	var out: PackedInt32Array = PackedInt32Array()
+	for j: int in n:
+		for i: int in n:
+			var a: int = j * vw + i
+			out.append_array([a, a + 1, a + vw, a + 1, a + vw + 1, a + vw])
+	# Skirt strips, drawn both ways round so they show from either side.
+	for e: int in 4:
+		for k: int in n:
+			var a: int = edge_vertex(e, k, n)
+			var b: int = edge_vertex(e, k + 1, n)
+			var c: int = main + e * vw + k
+			var d: int = c + 1
+			out.append_array([a, b, c, b, d, c, a, c, b, b, c, d])
+	return out

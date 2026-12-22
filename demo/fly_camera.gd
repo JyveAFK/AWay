@@ -1,0 +1,110 @@
+extends Camera3D
+## Free-flight camera for the demo. Right mouse button (or Tab) to look, WASD to fly,
+## Q/E down/up, Z/C roll, Shift to go fast, mouse wheel to change speed, G for feet to the wall.
+
+@export var way: WayWorld
+@export var speed: float = 300.0
+@export var boost: float = 8.0
+@export var min_clearance: float = 3.0
+## Keep the camera's feet towards the nearest wall: it levels itself, and flying round the tube
+## follows the curve of the land. Off = nothing turns the camera but you.
+@export var feet_to_wall: bool = true
+## Metres from the centre line where that has no effect, so nothing spins as you cross it. It
+## comes in gradually, and is at full strength three times as far out.
+@export var calm_radius: float = 500.0
+## How quickly the camera levels itself. Higher = quicker.
+@export var level_rate: float = 1.6
+
+const _LOOK: float = 0.0025
+const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down, in radians.
+
+var _looking: bool = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_set_looking(event.pressed)
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			speed *= 1.25
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			speed /= 1.25
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_TAB:
+			_set_looking(not _looking)
+		elif event.keycode == KEY_G:
+			feet_to_wall = not feet_to_wall
+	elif event is InputEventMouseMotion and _looking:
+		look(event.relative)
+
+
+func _set_looking(on: bool) -> void:
+	_looking = on
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+## How strongly the feet are held towards the wall here: 0 near the centre line, 1 well away.
+func hold() -> float:
+	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position)) if feet_to_wall else 0.0
+
+
+## Turns the view by a mouse movement.
+func look(by: Vector2) -> void:
+	var held: float = hold()
+	var up: Vector3 = WayFrame.up_at(global_position, global_basis.y)
+	# Turn about the ground's up where the feet are held, and about the camera's own where not.
+	# Hanging upside down, its own counts the other way.
+	var axis: Vector3 = global_basis.y.lerp(up * (1.0 if global_basis.y.dot(up) >= 0.0 else -1.0), held).normalized()
+	global_basis = Basis(axis, -by.x * _LOOK) * global_basis
+	var tilt: float = -by.y * _LOOK
+	if held > 0.5 and global_basis.y.dot(up) > 0.0:
+		var pitch: float = (-global_basis.z).angle_to(up) # 0 = looking straight up.
+		tilt = clampf(tilt, minf(pitch - PI + _STEEPEST, 0.0), maxf(pitch - _STEEPEST, 0.0))
+	global_basis = (Basis(global_basis.x, tilt) * global_basis).orthonormalized()
+
+
+## Moves by an offset in scene space, turning with the land where the feet are held.
+func fly(offset: Vector3, delta: float) -> void:
+	var before: Vector3 = global_position
+	var held: float = hold()
+	var after: Vector3 = before + offset
+	if held > 0.0:
+		# The part of the move that goes around the tube follows the curve, so level flight keeps
+		# its height instead of running into the rising land.
+		var above: Vector3 = WayFrame.up_at(before)
+		var r: float = WayFrame.radius_of(before)
+		var around: float = offset.dot(Vector3(above.y, -above.x, 0.0))
+		after = after.lerp(WayFrame.point(WayFrame.angle_of(before) + around / r, r - offset.dot(above), after.z), held)
+	global_position = way.keep_inside(after, min_clearance) if way != null else after
+	held = hold()
+	if held <= 0.0:
+		return
+	var turned: float = angle_difference(WayFrame.angle_of(before), WayFrame.angle_of(global_position))
+	global_basis = Basis(Vector3.BACK, turned * held) * global_basis
+	# Level out: roll about the view until the camera's right-hand side is level with the ground.
+	# Looking straight up or down there is no level, so it eases off.
+	var up: Vector3 = WayFrame.up_at(global_position)
+	var ahead: Vector3 = -global_basis.z
+	var wanted: Vector3 = up - ahead * up.dot(ahead)
+	var clear: float = wanted.length()
+	if clear > 0.001:
+		var roll: float = global_basis.y.signed_angle_to(wanted / clear, ahead)
+		global_basis = Basis(ahead, roll * (1.0 - exp(-level_rate * held * clear * delta))) * global_basis
+	global_basis = global_basis.orthonormalized()
+
+
+func _process(delta: float) -> void:
+	var move: Vector3 = Vector3.ZERO
+	if Input.is_key_pressed(KEY_W): move.z -= 1.0
+	if Input.is_key_pressed(KEY_S): move.z += 1.0
+	if Input.is_key_pressed(KEY_A): move.x -= 1.0
+	if Input.is_key_pressed(KEY_D): move.x += 1.0
+	if Input.is_key_pressed(KEY_E): move.y += 1.0
+	if Input.is_key_pressed(KEY_Q): move.y -= 1.0
+	var roll: float = 0.0
+	if Input.is_key_pressed(KEY_Z): roll -= 1.0
+	if Input.is_key_pressed(KEY_C): roll += 1.0
+	if roll != 0.0:
+		global_basis = (Basis(-global_basis.z, roll * delta) * global_basis).orthonormalized()
+	var rate: float = speed * (boost if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+	fly(global_basis * move.normalized() * rate * delta, delta)
