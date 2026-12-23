@@ -1,11 +1,13 @@
 extends Control
-## The title page: the project's name, the seed, the size, clouds, trees and the end cap on or off, Start and the options. It
-## is small, so it shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
+## The title page: the project's name, the Way or the Ringworld, the seed, the size, clouds, trees and the end cap on or off,
+## Start and the options. It is small, so it shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
 ## leaves the rest to the loading screen.
 
 ## The scene to open. It needs a WayWorld called Way. A camera called FlyCamera is kept as high above the
 ## ground as it is in the scene, whatever the size.
 @export_file("*.tscn") var main_scene: String = "res://demo/demo.tscn"
+## The scene to open for the Ringworld. Its WayRing is called Way too. It takes the seed; the other choices are the Way's.
+@export_file("*.tscn") var ring_scene: String = "res://demo/ring.tscn"
 @export var loading_scene: PackedScene
 ## Where the seed and size shown at first come from.
 @export var settings: WaySettings
@@ -13,6 +15,7 @@ extends Control
 @export var sizes: Dictionary[String, float] = {"Small": 10000.0, "Medium": 30000.0, "Large": 50000.0, "Extra large": 90000.0}
 
 @onready var _name: Label = %Name
+@onready var _world: OptionButton = %World
 @onready var _seed: SpinBox = %Seed
 @onready var _size: OptionButton = %Size
 @onready var _clouds: CheckBox = %Clouds
@@ -20,6 +23,8 @@ extends Control
 @onready var _end_cap: CheckBox = %EndCap
 @onready var _start: Button = %Start
 @onready var _middle: Control = $Middle
+
+enum _Worlds { WAY, RING }
 
 var _options: WayOptionsPage
 
@@ -38,6 +43,7 @@ func _ready() -> void:
 	var last: Dictionary[StringName, Variant] = WayOptions.last_start
 	if not last.is_empty(): # Back from the Way: as you left it.
 		_seed.value = last[&"seed"]
+		_world.select(_Worlds.RING if last[&"ring"] else _Worlds.WAY)
 		width = last[&"width"]
 		_clouds.button_pressed = last[&"clouds"]
 		_trees.button_pressed = last[&"trees"]
@@ -47,6 +53,8 @@ func _ready() -> void:
 		if width == sizes[called]:
 			_size.select(_size.item_count - 1)
 	_size.item_selected.connect(func(which: int) -> void: WayOptions.save_width(sizes.values()[which]))
+	_world.item_selected.connect(func(_which: int) -> void: _show_choices())
+	_show_choices()
 	_start.pressed.connect(start)
 	WayOptions.apply_to_window(get_window())
 	_make_options()
@@ -55,7 +63,17 @@ func _ready() -> void:
 	_start.grab_focus()
 
 
-## Opens the main scene. Done once the loading screen has taken over.
+## The Ringworld has one size so far, and no clouds, trees or end cap.
+func _show_choices() -> void:
+	%SizeRow.visible = not _is_ring()
+	%Choices.visible = not _is_ring()
+
+
+func _is_ring() -> bool:
+	return _world.selected == _Worlds.RING
+
+
+## Opens the main scene, or the Ringworld's. Done once the loading screen has taken over.
 func start() -> void:
 	if _start.disabled:
 		return
@@ -63,18 +81,19 @@ func start() -> void:
 	_seed.apply() # A number still being typed counts.
 	WayOptions.last_start = {&"seed": int(_seed.value), &"width": sizes.values()[_size.selected],
 		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed,
-		&"end_cap": _end_cap.button_pressed}
+		&"end_cap": _end_cap.button_pressed, &"ring": _is_ring()}
+	var path: String = ring_scene if _is_ring() else main_scene
 	var loading: WayLoadingScreen = loading_scene.instantiate()
 	loading.standby = true
 	get_tree().root.add_child(loading)
 	for i: int in 2: # Let it show before the work starts.
 		await get_tree().process_frame
-	ResourceLoader.load_threaded_request(main_scene)
-	while ResourceLoader.load_threaded_get_status(main_scene) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	ResourceLoader.load_threaded_request(path)
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
-	var packed: PackedScene = ResourceLoader.load_threaded_get(main_scene) as PackedScene
+	var packed: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene
 	if packed == null:
-		push_error("Title: could not open %s." % main_scene)
+		push_error("Title: could not open %s." % path)
 		loading.queue_free()
 		_start.disabled = false
 		return
@@ -99,6 +118,9 @@ func start() -> void:
 func _apply(way: WayWorld, camera: Camera3D) -> void:
 	way.settings = way.settings.duplicate() if way.settings != null else WaySettings.new()
 	way.settings.seed = int(_seed.value)
+	if _is_ring():
+		WayOptions.apply_detail(way)
+		return
 	way.end_cap = _end_cap.button_pressed
 	var radius_before: float = way.settings.radius()
 	way.settings.width = sizes.values()[_size.selected]

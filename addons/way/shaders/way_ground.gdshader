@@ -85,7 +85,7 @@ void fragment() {
 	vec3 up = vec3(-normalize(way_out(world_pos)), 0.0);
 	vec3 across = vec3(-up.y, up.x, 0.0);
 	vec3 n = normalize(world_normal);
-	vec2 ground = vec2(UV.y * around_fit, world_pos.z + along_wrap);
+	vec2 ground = vec2(UV.y * around_fit + around_from.y, world_pos.z + along_wrap);
 	float dist = length(VERTEX);
 	float n_fine = texture(detail_noise, ground / 16.0).r;
 	float n_mid = texture(detail_noise, ground / 128.0).r;
@@ -170,7 +170,11 @@ void fragment() {
 	if (painted > 0.0) {
 		float shine = 0.02 + 0.98 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - world_pos), up), 0.0, 1.0), 5.0);
 		colour = mix(colour, water_color * (1.0 - shine), painted);
-		mirror = mix(vec3(0.30, 0.36, 0.22), haze_color, 0.6) * shine * painted;
+		mirror = mix(vec3(0.30, 0.36, 0.22), haze_color, 0.6);
+		if (ring_half > 0.0) {
+			mirror = ring_mirror(world_pos, reflect(normalize(world_pos - CAMERA_POSITION_WORLD), up));
+		}
+		mirror *= shine * painted;
 		n = normalize(mix(n, up, painted));
 	}
 

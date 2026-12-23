@@ -22,6 +22,9 @@ extends Camera3D
 @export var level_rate: float = 1.6
 ## How far the view turns with the mouse, here and while walking and gliding. 1 = as usual.
 @export_range(0.1, 5.0, 0.05) var look_sensitivity: float = 1.0
+## Share of the height above the ground nearer than which nothing is drawn. The Ringworld uses it: seeing so far, the
+## Compatibility renderer would otherwise draw things through each other. 0 = `near` stays as it is.
+@export_range(0.0, 0.2, 0.005) var near_share: float = 0.0
 
 const _LOOK: float = 0.0025
 const _STICK_LOOK: float = 800.0 # A gamepad's stick, pushed all the way, turns the view like this many pixels a second.
@@ -30,12 +33,14 @@ const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down,
 ## Flies the camera in place of the controls while it is set, and is told where you look: see autoplay.gd.
 var autopilot: Node
 
+var _near: float = 1.0 # As the scene has it.
 var _looking: bool = false
 var _walking: bool = false
 var _gliding: bool = false
 
 
 func _ready() -> void:
+	_near = near
 	if way != null:
 		far = maxf(far, way.get_view_distance() * 1.5) # In a wide tube you see further. (The corners of the view are further off than its middle.)
 
@@ -111,6 +116,8 @@ func is_walking() -> bool:
 ## Launches the glider: from your feet when walking, otherwise from the city. Off = flying freely
 ## from where the glider was.
 func set_gliding(on: bool) -> void:
+	if glider == null:
+		return
 	if on:
 		var feet: Vector3 = walker.global_position if _walking else Vector3.ZERO
 		var on_foot: bool = _walking
@@ -208,7 +215,14 @@ func move_to(p: Vector3, delta: float) -> void:
 	global_basis = global_basis.orthonormalized()
 
 
+## Sets how near things are drawn, from near_share.
+func fit_near() -> void:
+	if near_share > 0.0 and way != null:
+		near = maxf(way.get_altitude(global_position) * near_share, _near)
+
+
 func _process(delta: float) -> void:
+	fit_near()
 	var stick: Vector2 = WayControls.look()
 	if stick != Vector2.ZERO:
 		turn_view(stick * _STICK_LOOK * delta)

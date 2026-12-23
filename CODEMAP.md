@@ -45,6 +45,11 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - Wide tubes: `WayWorld.get_look_scale()` is how much further you see than at 10 km (`haze_scaling`), and
   `WaySettings.get_extra_levels()` how much bigger the biggest cells are, so that this takes few more cells. Use
   `get_view_distance()` and `get_levels()`, not the settings `view_distance` and `max_lod`.
+- The Ringworld (`demo/ring.tscn`) is `WayRing`, a `WayWorld` that is very wide and cut very short: you go round it, and along
+  (Z) is from edge to edge, 0 in the middle. It overrides which big cells there are (`_find_roots()`), the edges (`keep_off_start()`) and
+  the haze, and adds the far arch: the big cells once more with few points, hidden where the real land is. In the shaders,
+  `ring_half` above 0 means a ring. So far round, metres are too coarse for the ground's textures and fields, so each cell counts from
+  near itself (`WaySettings.around_start()`, `around_from` in the shaders).
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -83,6 +88,16 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_end_cap.gd` | The end cap: its settings, showing it, telling the world where the opening is (`set_start()`), and the slots for your own cap or chamber. | World, cap builder, `way_rock.gdshader`, `way_cap_works.gdshader`, `way_chamber_light.gdshader` |
 | `way_cap_builder.gd` | Makes the cap's rock, terraces, passage and buttresses. Runs on a worker thread. | Used by the end cap |
 
+**`ring/`** (the Ringworld)
+
+| File | What it does | Connects to |
+| --- | --- | --- |
+| `way_ring.gd` | The main node, in place of `way_world.gd`, which it extends: the land near you, the far arch, the edges and the air. | World, ring settings, cell builder |
+| `way_ring_settings.gd` | `WaySettings` for a ring: the width of the land, and cells that fit between its edges. | Extends `way_settings.gd` |
+| `way_ring_light.gd` | The one light in the middle, and turning the scene's light. | Ring, `way_ring_light.gdshader` |
+| `way_ring_sky.gd` | The stars, on a ball round the camera. | Ring, `way_ring_sky.gdshader` |
+| `way_ring_water.gd` | The lakes near you: a piece of curved sheet that follows the camera. | Extends `way_water.gd` |
+
 **`impostor/`** (distant trees, from NoisyTerrain): `way_impostor_baker.gd` renders a tree from many views,
 `way_impostor.gd` is the result, `way_impostor.gdshaderinc` draws it, `way_impostor_normals*` are for the bake.
 
@@ -101,6 +116,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `way_ground` (ground colours, edge stitching), `way_rock`, `way_cap_works` and
   `way_chamber_light` (end cap: rock, stonework, and the light at the end of its passage), `way_line` (the line),
   `way_far_end` (plain haze closing the view).
+- `way_ring_sky` (stars and air) and `way_ring_light` (the light) of the Ringworld. Its air is `ring_air()` in `way_light.gdshaderinc`.
 
 ## `addons/model_override/`
 
@@ -114,12 +130,13 @@ again. It adds the Models dock to the editor.
 
 ## `demo/`
 
-- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, size, clouds, trees and end cap on or off, Start, Options.
+- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way or the Ringworld, seed, size, clouds, trees and end cap on or off, Start, Options.
 - `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
 - `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also the size of the tube), with its defaults and the three levels of detail.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
 - `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
+- `ring.tscn` (the Ringworld) and `ring_settings.tres` were made by `tools/build_ring.gd`, which replaces both in the same way.
 - `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking and gliding.
 - `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
 - `glider.gd`: the hang glider: launching, flying, landing and its chase view. Like the walker it carries the fly camera,
@@ -135,6 +152,7 @@ again. It adds the Models dock to the editor.
 | File | Use |
 | --- | --- |
 | `build_demo.gd` | Remakes the demo scene and settings |
+| `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
@@ -153,10 +171,11 @@ again. It adds the Models dock to the editor.
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
+| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its edges, moving the world, the lakes, and opening it from the title page |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
-| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height |
+| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld |
 
-The eighteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The nineteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
@@ -174,6 +193,7 @@ The eighteen tests fail with an exit code. Untick "Use my models" in the Models 
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
+- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, then `ring_test.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.

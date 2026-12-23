@@ -60,6 +60,7 @@ func _process(_delta: float) -> void:
 		_find_gravity(p),
 		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" if camera.is_walking()
 		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" if camera.is_gliding()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F3: hide this   Esc: menu" if camera.walker == null # The Ringworld, so far.
 		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from the city   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu"]
 
 

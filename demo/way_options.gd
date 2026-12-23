@@ -39,7 +39,7 @@ const _LOD: Array[float] = [0.8, 1.0, 1.25] # How far away the ground is still f
 const _TREES: Array[float] = [0.7, 1.0, 1.2] # Trees along one side of a cell.
 const _TREE_BOOST: Array[int] = [-1, 0, 0]
 
-## What Start was last pressed with: seed, width, clouds, trees and end_cap. Empty = not yet.
+## What Start was last pressed with: ring (the Ringworld or the Way), seed, width, clouds, trees and end_cap. Empty = not yet.
 static var last_start: Dictionary[StringName, Variant] = {}
 
 ## What the scene has for an option, shown until you touch it, where that can differ from DEFAULTS.

@@ -17,7 +17,12 @@ uniform vec3 young_crop_color : source_color = vec3(0.46, 0.57, 0.28);
 uniform vec3 hedge_color : source_color = vec3(0.15, 0.3, 0.1);
 uniform vec3 wood_floor_color : source_color = vec3(0.17, 0.2, 0.09);
 
+// Where UV.y of a cell counts from: this many columns round the tube, and as many metres of texture. Only used round
+// a Ringworld, so far round that UV.y would be too coarse; see WaySettings.around_start().
+instance uniform vec2 around_from = vec2(0.0);
+
 uint farm_hash(int a, int b, int c) {
+	a += int(around_from.x + 0.5);
 	a -= field_columns * int(floor(float(a) / float(field_columns)));
 	uint h = uint(a) * 374761393u + uint(b) * 668265263u + uint(c) * 1274126177u + uint(field_seed) * 2246822519u;
 	h = (h ^ (h >> 13u)) * 1103515245u;

@@ -442,7 +442,7 @@ func _process(_delta: float) -> void:
 		_shift_origin(follow)
 	var p: Vector3 = follow.global_position
 	_push_eye(p)
-	for i: int in 2:
+	for i: int in _far_ends.size():
 		var end: float = p.z + get_view_distance() * (1.0 if i == 1 else -1.0)
 		_far_ends[i].position = Vector3(_centre.x, _centre.y, end)
 		_far_ends[i].visible = not end_cap or end + _origin > 0.0
@@ -548,11 +548,9 @@ func _select(p: Vector3) -> void:
 	_desired.clear()
 	_base.clear()
 	var split_now: Dictionary = {}
-	# Every big cell around the tube, as far as the view goes, and nothing behind an end cap.
-	for l: int in range(settings.first_along(floori((_eye.z - get_view_distance()) / _size)), floori((_eye.z + get_view_distance()) / _size) + 1):
-		for a: int in _around:
-			_base[Vector3i(0, a, l)] = true
-			_visit(Vector3i(0, a, l), split_now)
+	for root: Vector3i in _find_roots():
+		_base[root] = true
+		_visit(root, split_now)
 	_was_split = split_now
 	_pick_stand_ins()
 	_reuse_cached()
@@ -570,6 +568,15 @@ func _select(p: Vector3) -> void:
 		_batch_total = _batch_done + waiting
 	_resolve()
 	_trim_cache()
+
+
+## Every big cell around the tube, as far as the view goes, and nothing behind an end cap.
+func _find_roots() -> Array[Vector3i]:
+	var roots: Array[Vector3i] = []
+	for l: int in range(settings.first_along(floori((_eye.z - get_view_distance()) / _size)), floori((_eye.z + get_view_distance()) / _size) + 1):
+		for a: int in _around:
+			roots.append(Vector3i(0, a, l))
+	return roots
 
 
 ## Stand-ins for finer cells still to come in big cells being built for the first time (no
