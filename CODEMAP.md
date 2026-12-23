@@ -79,7 +79,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 **`shaders/`**
 
-- `way_light.gdshaderinc`: light from the centre line, haze, glow, straight out from the line (`way_out()`), the gap for the city, and the round shadow below the glider (`WayWorld.set_blob_shadow()`). Included by all the others.
+- `way_light.gdshaderinc`: light from the centre line, haze, glow, straight out from the line (`way_out()`), the gap for the city, where the ground paints far lakes in Compatibility (`water_painted()`), and the round shadow below the glider (`WayWorld.set_blob_shadow()`). Included by all the others.
 - `way_fields.gdshaderinc` (fields) and `way_tree_fade.gdshaderinc` (which trees show at a distance) are
   included by the ground too, so it paints what is too far away to be drawn.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).

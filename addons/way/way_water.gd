@@ -65,6 +65,8 @@ func push_look() -> void:
 		water_material.set_shader_parameter("deep_color", deep_color)
 		water_material.set_shader_parameter("clear_depth", clear_depth)
 		water_material.set_shader_parameter("ripples", ripples)
+	if _way.ground_material is ShaderMaterial:
+		_way.ground_material.set_shader_parameter("water_color", deep_color)
 
 
 func _push_origin() -> void:

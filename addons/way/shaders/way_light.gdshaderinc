@@ -27,6 +27,16 @@ vec2 way_out(vec3 world) {
 	return world.xy - way_centre;
 }
 
+// How far away the ground paints the lakes itself, from 0 (the water's own sheet shows) to 1. The Compatibility
+// renderer cannot tell the sheet from the lake bed far away: they would show through each other in stripes.
+float water_painted(float far) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return smoothstep(12000.0, 20000.0, far);
+#else
+	return 0.0;
+#endif
+}
+
 // Which way the light comes from at a point, and how much of it. This is the exact sum over a
 // glowing line that starts at way_start and never ends: length 1, straight from the centre line
 // far down the Way; half of that, and leaning, at the start.

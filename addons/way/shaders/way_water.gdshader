@@ -63,10 +63,10 @@ void fragment() {
 
 	float clear = mix(0.0, 0.97, smoothstep(0.0, 0.04, d) * 0.35 + smoothstep(0.0, 0.5, d) * 0.65);
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALPHA = max(clear, shine);
+	ALPHA = max(clear, shine) * (1.0 - water_painted(far));
 	float shade = blob_shade(world_pos, up);
 	ALBEDO = mix(shallow_color, deep_color, sqrt(d)) * shade * (1.0 - shine) * (1.0 - haze);
-	EMISSION = mirror * shine * shade / ALPHA * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	EMISSION = mirror * shine * shade / max(clear, shine) * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
