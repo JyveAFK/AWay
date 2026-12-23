@@ -5,7 +5,7 @@ exists. It holds what Jyve has decided, how Jyve likes to work, what we suggest,
 code is worth reusing.
 
 **Status, 23 December 2026: steps 1 to 3 of the suggested order are built, with lakes added to step 2.
-Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Do not build the later steps until
+Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Clouds round the tube, adapted from WebSDFCloud, were added on 23 December. Do not build the later steps until
 Jyve says "build".**
 
 ## The idea

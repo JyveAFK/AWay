@@ -11,6 +11,7 @@ Open the project and press Play.
 | W A S D, Q E | Fly, down and up |
 | Shift, mouse wheel | Go 8 times faster, change speed |
 | G | Feet to the wall on or off |
+| K | Clouds: off, low, medium, high quality |
 | Z C | Roll (it levels itself again while feet to the wall is on) |
 
 Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
@@ -39,6 +40,11 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | `Way/Towns` | `prop_set` | Your own buildings: a `WayPropSet` with a list for each kind |
 | | `draw_distance`, `farmsteads` | How far away buildings are drawn, and farms among the fields |
 | `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |
+| `Way/Clouds` | `enabled`, `amount` | Clouds on or off, and how cloudy it is |
+| | `quality`, `resolution_scale`, `draw_distance` | Quality against speed. `resolution_scale` matters most |
+| | `base_height`, `cloud_scale`, `drift` | How high the clouds are, how big, and how fast they drift along the Way |
+| | `thickness`, `erosion`, `brightness`, `fill_light`, `shadows` | The look, and how dark the land is under them |
+| | `data` | Your own block of cloud, from `tools/bake_clouds.gd` |
 | `Way/City` | `size` | Metres across the city, 1000 to start. A bigger one gets more towers, not bigger ones |
 | | `along` | How far along the Way it is |
 | | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
@@ -50,10 +56,11 @@ run is slower while shaders compile, and each start spends a moment baking the d
 The rock wall's `cap_scene` is placed on the centre line at the very start with +Z pointing down the Way.
 If its root has `fit_way(radius: float)`, that is called with the distance to the ground.
 
-Most settings are read once, at the start: change them, then press Play. Deleting the `Water`, `Trees` or
-`Towns` node, or the `City`, removes that part.
+Most settings are read once, at the start: change them, then press Play. The clouds can be changed while
+it runs, except where the inspector says otherwise. Deleting the `Water`, `Trees`, `Towns`, `Clouds` or `City` node
+removes that part.
 
-If it runs slowly, try these first: `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
+If it runs slowly, press K to see what the clouds cost. Then try these: the clouds' `resolution_scale` 0.35, `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
 
 ## The city
 
@@ -68,6 +75,8 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 
 ## Good to know
 
+- The clouds come from [WebSDFCloud](https://github.com/JyveAFK/WebSDFCloud). They cover solid things
+  properly, but see-through materials of your own are drawn behind them unless their render priority is above 1.
 - The haze comes from the Way's own shaders, so ordinary materials do not get it. The Environment's
   fog also works, on top.
 - The land is lit by the `Sun`'s colour and energy, but from the centre line. Ordinary materials get the

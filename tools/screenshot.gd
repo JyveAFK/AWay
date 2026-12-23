@@ -60,7 +60,7 @@ func _run() -> void:
 		while way.is_loading() or towns.is_loading():
 			await process_frame
 		RenderingServer.render_loop_enabled = true
-		for i: int in 6:
+		for i: int in 24: # Enough for the clouds to smooth out.
 			await process_frame
 		var image: Image = root.get_texture().get_image()
 		image.save_png("user://shots/%s.png" % shot[0])

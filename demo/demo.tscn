@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://addons/way/way_water.gd" id="5_tdg64"]
 [ext_resource type="Script" path="res://addons/way/way_trees.gd" id="6_nk31j"]
 [ext_resource type="Script" path="res://addons/way/way_towns.gd" id="7_fy1p0"]
+[ext_resource type="Script" path="res://addons/way/way_clouds.gd" id="11_cl0ud"]
 [ext_resource type="PackedScene" path="res://city/city.tscn" id="10_c1ty0"]
 [ext_resource type="Script" path="res://demo/fly_camera.gd" id="8_svvho"]
 [ext_resource type="Script" path="res://demo/hud.gd" id="9_x31ta"]
@@ -42,6 +43,9 @@ script = ExtResource("6_nk31j")
 
 [node name="Towns" type="Node3D" parent="Way" unique_id=169608391]
 script = ExtResource("7_fy1p0")
+
+[node name="Clouds" type="Node3D" parent="Way" unique_id=1530284417]
+script = ExtResource("11_cl0ud")
 
 [node name="City" parent="Way" unique_id=1204417735 instance=ExtResource("10_c1ty0")]
 

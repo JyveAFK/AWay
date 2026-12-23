@@ -1,0 +1,272 @@
+class_name WayClouds
+extends Node3D
+## Clouds all round the tube, between the land and the centre line. Put it under a WayWorld.
+##
+## One block of cloud (WayCloudData) is rolled into a shell, so it meets itself round the tube, and
+## repeats along it. Two small images take turns: each frame a shader looks through the shell into one,
+## smoothed with the other from the frame before, and a sheet over the whole screen puts it in the
+## scene. From WebSDFCloud's WebCloudRenderer.
+
+enum Quality { LOW, MEDIUM, HIGH }
+
+## Off = no clouds, and no cost. Can be changed while running, like most of these.
+@export var enabled: bool = true
+## How cloudy it is. 0 = none, 1 = everything there is in the block, which covers over half of the land.
+@export_range(0.0, 1.0) var amount: float = 0.22
+
+@export_group("Quality")
+## How finely the clouds are looked through. Lower is faster and grainier, and thins far clouds.
+@export var quality: Quality = Quality.MEDIUM
+## Size of the cloud image next to the screen. The main speed setting: 0.5 is a quarter of the pixels.
+@export_range(0.2, 1.0, 0.05) var resolution_scale: float = 0.5
+## How much of each frame is kept from the one before. Lower = grainier, but nothing smears.
+@export_range(0.0, 0.97) var smoothing: float = 0.9
+## Clouds fade out before this many metres. Shorter is faster.
+@export_range(5000.0, 80000.0, 1000.0) var draw_distance: float = 45000.0
+
+@export_group("Place")
+## Where the flat bases are, from 0 at the tube wall to 1 at the centre line. Read at the start.
+@export_range(0.05, 0.7) var base_height: float = 0.28
+## Size of the clouds. Only whole blocks fit round the tube, so it goes in jumps: about 1, 0.5, 0.33.
+## Read at the start.
+@export_range(0.1, 1.0) var cloud_scale: float = 1.0
+## Metres per second the clouds drift along the Way. Below 0 = towards the start.
+@export_range(-100.0, 100.0, 0.5) var drift: float = 8.0
+
+@export_group("Look")
+## How quickly cloud stops light. Lower = mistier.
+@export_range(0.0, 0.2, 0.001) var thickness: float = 0.05
+## How much the noise eats into the clouds, and into their edges.
+@export_range(0.0, 1.0) var erosion: float = 0.72
+@export_range(0.0, 1.0) var edge_erosion: float = 0.55
+## Brightness of the light from the centre line on the clouds. It takes the scene light's colour and energy.
+@export_range(0.0, 4.0) var brightness: float = 0.75
+## Light from all round, which fills the shaded sides.
+@export_range(0.0, 2.0) var fill_light: float = 0.35
+## How dark the land is under cloud. 0 = no shadows.
+@export_range(0.0, 1.0) var shadows: float = 0.5
+
+@export_group("Your own")
+## A block of cloud from tools/bake_clouds.gd. Empty = the built-in one.
+@export var data: WayCloudData
+
+@export_group("Debug")
+## Shows the work done for each pixel: blue little, yellow a lot, red ran out of steps.
+@export var show_steps: bool = false
+
+const _DATA: String = "res://addons/way/clouds/way_clouds.res"
+const _STEPS: Array[int] = [64, 96, 144]
+const _LIGHT_STEPS: Array[int] = [3, 4, 5]
+const _STEP_LENGTHS: Array[float] = [80.0, 55.0, 38.0]
+const _BOUNCE: Color = Color(0.62, 0.66, 0.55) # The colour of light coming back up from the land.
+const _JUMP: float = 2000.0 # A camera that moves this far in a frame was put there: start afresh.
+
+var _way: WayWorld
+var _line: WayLight
+var _views: Array[SubViewport] = []
+var _marches: Array[ShaderMaterial] = [] # One for each view, each reading the other.
+var _sheet: MeshInstance3D
+var _sheet_material: ShaderMaterial
+var _scale: float = 1.0 # Block metres to scene metres.
+var _drifted: float = 0.0 # Metres since the start.
+var _frame: int = 0
+var _last_valid: bool = false
+var _last_view: Projection = Projection.IDENTITY
+var _last_eye: Vector3 = Vector3.ZERO
+var _shown_steps: bool = false
+
+
+func _ready() -> void:
+	set_process(false)
+	_way = get_parent() as WayWorld
+	if _way == null:
+		push_warning("WayClouds: put this node under a WayWorld.")
+		return
+	if data == null:
+		data = load(_DATA) as WayCloudData
+	if data == null or not data.is_baked():
+		push_warning("WayClouds: the cloud data is not baked. Run tools/bake_clouds.gd.")
+		return
+	for child: Node in _way.get_children():
+		if child is WayLight:
+			_line = child
+	process_priority = 1000 # After whatever moves the camera, and the world.
+	_make_nodes()
+	_fit()
+	_way.origin_shifted.connect(_on_origin_shifted)
+	set_process(true)
+
+
+## Distance from the centre line to the bottom of the clouds, and to the top.
+func get_base_radius() -> float:
+	return _way.get_radius() * (1.0 - base_height)
+
+
+func get_top_radius() -> float:
+	return get_base_radius() - data.height * _scale
+
+
+## Whole blocks round the tube.
+func get_tiles() -> int:
+	return maxi(roundi(TAU * get_base_radius() / (data.tile_size * maxf(cloud_scale, 0.01))), 1)
+
+
+func _make_nodes() -> void:
+	var shape: ImageTexture3D = data.make_shape()
+	var map: ImageTexture = data.make_map()
+	var billows: ImageTexture3D = data.make_billows()
+	var wisps: ImageTexture3D = data.make_wisps()
+	for i: int in 2:
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = load("res://addons/way/shaders/way_cloud_march.gdshader")
+		m.set_shader_parameter("cloud_shape", shape)
+		m.set_shader_parameter("cloud_map", map)
+		m.set_shader_parameter("billows", billows)
+		m.set_shader_parameter("wisps", wisps)
+		var rect: ColorRect = ColorRect.new()
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rect.material = m
+		var view: SubViewport = SubViewport.new()
+		view.transparent_bg = true
+		view.use_hdr_2d = true
+		view.disable_3d = true
+		view.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		view.add_child(rect)
+		add_child(view)
+		_views.append(view)
+		_marches.append(m)
+		_way.add_material(m)
+	for i: int in 2:
+		_marches[i].set_shader_parameter("last_image", _views[1 - i].get_texture())
+	_sheet_material = ShaderMaterial.new()
+	_sheet_material.shader = load("res://addons/way/shaders/way_clouds.gdshader")
+	_sheet_material.set_shader_parameter("cloud_map", map)
+	# After the water, before the line, which works out for itself what is in front of it.
+	_sheet_material.render_priority = 1
+	_way.add_material(_sheet_material)
+	if _line != null and _line.line_material is ShaderMaterial:
+		_line.line_material.render_priority = 2
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	_sheet = MeshInstance3D.new()
+	_sheet.mesh = quad
+	_sheet.material_override = _sheet_material
+	_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sheet.custom_aabb = AABB(Vector3.ONE * -1.0e6, Vector3.ONE * 2.0e6)
+	add_child(_sheet)
+
+
+## Stretches the block so that a whole number of them goes round the middle of the shell.
+func _fit() -> void:
+	var tiles: int = get_tiles()
+	_scale = TAU * get_base_radius() / (float(tiles) * data.tile_size + PI * data.height)
+	var top: float = get_top_radius()
+	var middle: float = (get_base_radius() + top) * 0.5
+	for m: ShaderMaterial in [_marches[0], _marches[1], _sheet_material]:
+		m.set_shader_parameter("cloud_base", get_base_radius())
+		m.set_shader_parameter("cloud_top", top)
+		m.set_shader_parameter("cloud_tiles", float(tiles))
+		m.set_shader_parameter("cloud_tile_length", data.tile_size * _scale)
+	for m: ShaderMaterial in _marches:
+		m.set_shader_parameter("shape_layers", float(data.voxels.y))
+		m.set_shader_parameter("shape_reach", data.reach * _scale)
+		m.set_shader_parameter("shape_margin", data.margin() * _scale)
+		# Clouds are closest together at the top. The straight way between two places is also a
+		# touch shorter than the way round, by up to 2% over the distances stored.
+		m.set_shader_parameter("squeeze", top / middle * 0.98)
+		m.set_shader_parameter("billow_size", 600.0 * _scale)
+		m.set_shader_parameter("wisp_size", 170.0 * _scale)
+
+
+func _on_origin_shifted(offset: Vector3) -> void:
+	# The last frame's camera expects places as they were before the move.
+	_last_view = _last_view * Projection(Transform3D(Basis.IDENTITY, offset))
+	_last_eye -= offset
+
+
+func _process(delta: float) -> void:
+	_drifted += drift * delta
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var on: bool = enabled and amount > 0.0 and is_visible_in_tree() and camera != null
+	_sheet.visible = on
+	if not on:
+		if _last_valid:
+			_show_line(null)
+		_last_valid = false
+		return
+	var eye: Transform3D = camera.get_camera_transform().orthonormalized()
+	var projection: Projection = camera.get_camera_projection()
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var color_size: Vector2i = Vector2i((screen * resolution_scale).ceil()).max(Vector2i(16, 16))
+	color_size.y += color_size.y % 2 # So that the two halves of the depth column fit.
+	var image_size: Vector2i = Vector2i(color_size.x * 2 + (color_size.x + 1) / 2, color_size.y)
+	if _views[0].size != image_size:
+		for view: SubViewport in _views:
+			view.size = image_size
+		_last_valid = false
+	if show_steps != _shown_steps or eye.origin.distance_to(_last_eye) > _JUMP:
+		_shown_steps = show_steps
+		_last_valid = false
+
+	_frame += 1
+	var turn: int = _frame % 2
+	var m: ShaderMaterial = _marches[turn]
+	var image: ViewportTexture = _views[turn].get_texture()
+	var along: float = fposmod(_way.get_origin() - _drifted, data.tile_size * _scale)
+	m.set_shader_parameter("camera_position", eye.origin)
+	m.set_shader_parameter("camera_basis", eye.basis)
+	m.set_shader_parameter("inverse_projection", projection.inverse())
+	m.set_shader_parameter("last_view_projection", _last_view)
+	m.set_shader_parameter("last_image_valid", _last_valid)
+	m.set_shader_parameter("moved_along", drift * delta)
+	m.set_shader_parameter("frame", _frame)
+	m.set_shader_parameter("color_size", color_size)
+	m.set_shader_parameter("cloud_along", along)
+	# The noise slides through the clouds a little, so they change shape as they go.
+	m.set_shader_parameter("billow_along", fposmod(_way.get_origin() - _drifted * 1.3, 600.0 * _scale))
+	m.set_shader_parameter("wisp_along", fposmod(_way.get_origin() - _drifted * 1.6, 170.0 * _scale))
+	_push_look(m)
+	_views[turn].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+	_sheet_material.set_shader_parameter("cloud_image", image)
+	_sheet_material.set_shader_parameter("color_size", color_size)
+	_sheet_material.set_shader_parameter("cloud_along", along)
+	_sheet_material.set_shader_parameter("cloud_amount", amount)
+	_sheet_material.set_shader_parameter("shadows", shadows)
+	_show_line(image, float(color_size.x) / float(image_size.x))
+
+	_last_view = projection * Projection(eye.affine_inverse())
+	_last_eye = eye.origin
+	_last_valid = true
+
+
+func _push_look(m: ShaderMaterial) -> void:
+	var light: Color = Color.WHITE
+	if _line != null and _line.sun != null:
+		light = _line.sun.light_color.srgb_to_linear() * (_line.sun.light_energy if _line.sun.is_visible_in_tree() else 0.0)
+	var haze: Color = _way.haze_color.srgb_to_linear()
+	m.set_shader_parameter("light_color", _vector(light) * brightness)
+	m.set_shader_parameter("shade_color", _vector(haze) * fill_light)
+	m.set_shader_parameter("bounce_color", _vector(haze * _BOUNCE) * fill_light)
+	m.set_shader_parameter("cloud_amount", amount)
+	m.set_shader_parameter("thickness", thickness / _scale)
+	m.set_shader_parameter("erosion", erosion)
+	m.set_shader_parameter("edge_erosion", edge_erosion)
+	m.set_shader_parameter("draw_distance", minf(draw_distance, _way.view_distance))
+	m.set_shader_parameter("max_steps", _STEPS[quality])
+	m.set_shader_parameter("light_steps", _LIGHT_STEPS[quality])
+	m.set_shader_parameter("step_length", _STEP_LENGTHS[quality] * _scale)
+	m.set_shader_parameter("smoothing", smoothing)
+	m.set_shader_parameter("show_steps", show_steps)
+
+
+func _vector(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+## The built-in line hides itself behind the clouds on this side of it.
+func _show_line(image: Texture2D, share: float = 0.4) -> void:
+	if _line != null and _line.line_material is ShaderMaterial:
+		_line.line_material.set_shader_parameter("cloud_image", image)
+		_line.line_material.set_shader_parameter("cloud_image_share", share)
