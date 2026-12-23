@@ -89,8 +89,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 - `demo.tscn` (the main scene) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
-- `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking.
+- `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking and gliding.
 - `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
+- `glider.gd`: the hang glider: launching, flying, landing and its chase view. Like the walker it carries the fly camera,
+  which starts and stops it. Its feel comes from SolarPunkGlider. `glider_model.gd`: the built-in glider and pilot.
 - `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), K for the clouds and M for the sound.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
@@ -106,12 +108,13 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
+| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The ten tests fail with an exit code.
+The eleven tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -128,6 +131,7 @@ The ten tests fail with an exit code.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.
+- **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`.
 - **Sound:** `way_sound.gd` for when and how loud, `way_sound_maker.gd` for what it sounds like, then `sound_test.gd`.

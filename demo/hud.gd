@@ -38,6 +38,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not shown:
 		text = "F3 for debug"
+		if camera != null and camera.is_gliding():
+			text += "\n" + _find_movement()
 		return
 	if way == null or camera == null:
 		return
@@ -53,11 +55,14 @@ func _process(_delta: float) -> void:
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
 		"on" if camera.feet_to_wall else "off", _cloud_state(), _sound_state(), _find_city(p),
 		_find_gravity(p),
-		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_walking()
-		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this"]
+		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_walking()
+		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_gliding()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from the city   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this"]
 
 
 func _find_movement() -> String:
+	if camera.is_gliding():
+		return "gliding %.0f m/s   climb %+.1f m/s   height %.0f m" % [camera.glider.get_airspeed(), camera.glider.climb, way.get_altitude(camera.glider.global_position)]
 	if not camera.is_walking():
 		return "flying speed %.0f m/s" % camera.speed
 	return "%s %.1f m/s" % ["swimming" if camera.walker.is_swimming() else "walking", camera.walker.velocity.length()]

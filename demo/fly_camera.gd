@@ -1,11 +1,13 @@
 extends Camera3D
 ## Free-flight camera for the demo. Right mouse button (or Tab) to look, WASD to fly,
 ## Q/E down/up, Z/C roll, Shift to go fast, mouse wheel to change speed, G for feet to the wall,
-## F to walk (see walker.gd), which borrows this camera and its looking about.
+## F to walk (see walker.gd) and L to glide (see glider.gd): both borrow this camera and its looking about.
 
 @export var way: WayWorld
 ## Takes over from flying when you press F.
 @export var walker: CharacterBody3D
+## Takes over when you press L.
+@export var glider: CharacterBody3D
 @export var speed: float = 300.0
 @export var boost: float = 8.0
 @export var min_clearance: float = 3.0
@@ -23,6 +25,7 @@ const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down,
 
 var _looking: bool = false
 var _walking: bool = false
+var _gliding: bool = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -38,10 +41,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_looking(not _looking)
 		elif event.keycode == KEY_G:
 			feet_to_wall = not feet_to_wall
+		elif event.keycode == KEY_F and _gliding:
+			set_gliding(false)
 		elif event.keycode == KEY_F and walker != null:
 			set_walking(not _walking)
+		elif event.keycode == KEY_L and glider != null:
+			set_gliding(true)
 	elif event is InputEventMouseMotion and _looking:
-		look(event.relative)
+		if _gliding:
+			glider.look(event.relative)
+		else:
+			look(event.relative)
 
 
 func _set_looking(on: bool) -> void:
@@ -51,6 +61,10 @@ func _set_looking(on: bool) -> void:
 
 ## Changes between walking and flying.
 func set_walking(on: bool) -> void:
+	if on and _gliding:
+		var up: Vector3 = glider.global_basis.y
+		set_gliding(false)
+		global_position = glider.global_position + up # Down from the glider, not from behind it.
 	_walking = on
 	if on:
 		walker.start()
@@ -60,6 +74,32 @@ func set_walking(on: bool) -> void:
 
 func is_walking() -> bool:
 	return _walking
+
+
+## Launches the glider: from your feet when walking, otherwise from the city. Off = flying freely
+## from where the glider was.
+func set_gliding(on: bool) -> void:
+	if on:
+		var feet: Vector3 = walker.global_position if _walking else Vector3.ZERO
+		var on_foot: bool = _walking
+		if _walking:
+			set_walking(false)
+		_gliding = true
+		if on_foot:
+			glider.launch_from_feet(feet)
+		else:
+			glider.launch_from_city()
+	else:
+		_gliding = false
+		glider.stop()
+
+
+func is_gliding() -> bool:
+	return _gliding
+
+
+func is_looking() -> bool:
+	return _looking
 
 
 ## How strongly the feet are held towards the wall here: 0 near the centre line, 1 well away.
@@ -126,7 +166,7 @@ func move_to(p: Vector3, delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _walking:
+	if _walking or _gliding:
 		return
 	var move: Vector3 = Vector3.ZERO
 	if Input.is_key_pressed(KEY_W): move.z -= 1.0
