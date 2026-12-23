@@ -133,7 +133,8 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - The land, buildings, trees and the city are solid to these bodies, all on the physics layer `ground_layer`. Land,
   buildings and trees are only solid near one. The flying camera is not a body: it goes through all but the land.
 - In deep water the walker swims. Other things sink to the bottom.
-- It also works with Jolt Physics, but there things at rest never go to sleep, so many of them cost more.
+- The project uses Jolt Physics (Project Settings > Physics > 3D). Keep it for wide tubes: at 50 km, Godot's own
+  physics throws you about while you walk. With Jolt, things at rest never go to sleep, so many of them cost more.
 
 ## Gliding
 
