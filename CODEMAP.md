@@ -22,7 +22,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - Light and haze are worked out in the shaders. `WayWorld.push_look()` sends the values to every
   material given to `WayWorld.add_material()`.
 - `WayPhysics`, also a child, pulls every RigidBody3D in the scene outwards and makes the ground solid near
-  them and near characters. It switches off Godot's own gravity. Ask `way.physics.gravity_at()` for the pull.
+  them and near characters, with the trees and buildings on it. It switches off Godot's own gravity. Ask
+  `way.physics.gravity_at()` for the pull and `up_at()` for which way is up: both know about the city.
+- The city has its own gravity towards its hub (`WayCity.gravity_share()`). `WayPhysics` makes it solid, keeps that
+  where the city is, and carries along what is in it. Each physics frame: city, `WayPhysics`, then the bodies.
 - `WaySound`, also a child, works out each frame how loud the wind, the hum and the water are where the camera is.
   Flying things tell it their airspeed through the group `way_flyer`.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
@@ -38,17 +41,18 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_water.gd` | The lakes' one curved sheet. | World, `way_water.gdshader` |
 | `way_trees.gd` | Tree settings and mesh slots, baking impostors, fade distances, and giving cells their trees. | World, tree placer, `impostor/` |
 | `way_tree_placer.gd` | Where trees grow and which kind. Runs on worker threads. | Settings, fields |
-| `way_tree_models.gd` | The built-in conifer, broadleaf and palm. | Used by trees |
+| `way_tree_models.gd` | The built-in conifer, broadleaf and palm, and simple solid shapes for any tree. | Used by trees |
 | `way_fields.gd` | The field pattern, for placing hedgerow trees. | Mirrors `way_fields.gdshaderinc`; keep in step |
 | `way_towns.gd` | Loads, shows and drops the buildings near the camera. | World, town plan, prop set |
 | `way_town_plan.gd` | Lays out one site's streets of buildings and farmsteads. Runs on worker threads. | Settings, `way_town.gd` |
 | `way_town.gd` | Where one town is, its size and the way its streets run. | Made by settings |
 | `way_prop_set.gd` | Slots for your own buildings. | Used by towns |
 | `way_placeholders.gd` | The built-in buildings. | Used by the prop set |
-| `way_city.gd` | The floating city's size, place, movement and gap in the line. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
+| `way_city.gd` | The floating city's size, place, movement, gravity, gap in the line, and which triangles are solid. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
 | `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
-| `way_physics.gd` | Gravity, solid ground near moving things, and moving those back with the world. | World, ground tile |
-| `way_ground_tile.gd` | One square of solid ground, matching the drawn cells. Built on a worker thread. | Settings; same points and triangles as `way_cell_builder.gd`, keep in step |
+| `way_physics.gd` | Gravity, solid ground near moving things, the solid city and what it carries, and moving those back with the world. | World, city, ground tile, solids |
+| `way_solids.gd` | The trees and buildings on a tile, as solid triangles. Runs on a worker thread. | Tree placer, town plan, `WayTreeModels.solid()`; used by the ground tile |
+| `way_ground_tile.gd` | One square of solid ground and what stands on it, matching the drawn cells. Built on a worker thread. | Settings; same points and triangles as `way_cell_builder.gd`, keep in step |
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
@@ -86,7 +90,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `demo.tscn` (the main scene) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
 - `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking.
-- `walker.gd`: walking, jumping and swimming. It carries the fly camera, so there is only one camera.
+- `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
 - `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), K for the clouds and M for the sound.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
@@ -101,12 +105,13 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
+| `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The nine tests fail with an exit code.
+The ten tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -118,10 +123,11 @@ The nine tests fail with an exit code.
   `way_tree_placer.gd` and `land_test.gd`.
 - **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
-- **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`.
+- **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
+- **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`.
 - **Sound:** `way_sound.gd` for when and how loud, `way_sound_maker.gd` for what it sounds like, then `sound_test.gd`.

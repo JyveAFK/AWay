@@ -3,6 +3,7 @@ class_name WayCityPlaceholder
 extends Node3D
 ## A stand-in city made of boxes and rings: a hollow drum round the centre line, towers standing out
 ## from it all the way round, and rings joining them. A bigger city gets more towers, not bigger ones.
+## Its boxes are solid, through get_solid_faces().
 ## Delete this node from city.tscn once there are real buildings beside it.
 
 @export var seed: int = 1
@@ -23,6 +24,7 @@ const _TRIM: Color = Color(0.85, 0.72, 0.48)
 
 var _transforms: Array[Transform3D] = []
 var _colours: Array[Color] = []
+var _frame: ArrayMesh
 
 
 ## Builds the city this many metres across. WayCity calls it.
@@ -51,9 +53,19 @@ func fit_city(size: float) -> void:
 	var towers: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	towers.multimesh = multi
 	_add(towers)
+	_frame = _make_frame(size)
 	var frame: MeshInstance3D = MeshInstance3D.new()
-	frame.mesh = _make_frame(size)
+	frame.mesh = _frame
 	_add(frame)
+
+
+## Everything here as triangles, for WayCity to make solid.
+func get_solid_faces() -> PackedVector3Array:
+	var out: PackedVector3Array = _frame.get_faces()
+	var box: PackedVector3Array = BoxMesh.new().get_faces()
+	for place: Transform3D in _transforms:
+		out.append_array(place * box)
+	return out
 
 
 func _add(part: GeometryInstance3D) -> void:

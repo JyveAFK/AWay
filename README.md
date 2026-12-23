@@ -14,7 +14,7 @@ Open the project and press Play.
 | K | Clouds: off, low, medium, high quality |
 | M | Sound on or off |
 | Z C | Roll (it levels itself again while feet to the wall is on) |
-| F | Change between flying and walking |
+| F | Change between flying and walking, on the land or in the city |
 | W A S D, Shift, Space | While walking: walk, run, jump |
 | B | Throw a ball, to see gravity at work |
 | H | Gravity on or off (off is weightless) |
@@ -64,9 +64,13 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `along` | How far along the Way it is |
 | | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
 | | `line_dimming`, `line_fade`, `line_gap_length` | How much the line is dimmed around the city (1 = a gap), how softly, and how long the gap is |
-| `Way/Physics` | `gravity` | On pulls things out to the walls, off is weightless |
+| | `gravity_strength`, `gravity_reach` | How hard the city pulls towards its hub, and how far past the towers and ends that gives way to the Way's gravity |
+| | `solid`, `hub_radius` | Whether the city is solid, and how big the hub you stand on is (for a city of your own) |
+| `Way/Physics` | `gravity` | On pulls things out to the walls, or to the hub in the city. Off is weightless |
 | | `strength`, `fade_radius` | How hard it pulls, and how far from the centre line it starts to fade. It is nothing on the line |
-| | `solid_ground`, `ground_reach` | Whether the land is solid, and how far around each thing |
+| | `solid_ground`, `ground_reach` | Whether anything is solid at all, and how far around each thing the land is |
+| | `solid_trees` | Off, trunks, or trunks and crowns. Trunks alone let things through the leaves; crowns cost more |
+| | `solid_buildings` | Off, boxes or exact. Boxes are cheaper if your own meshes are very detailed |
 | `Walker` | `walk_speed`, `run_boost`, `jump_speed`, `eye_height` | How you walk |
 | | `drop_height` | Start walking from higher up than this and you drop from here instead |
 | `Way/EndCap` | `opening_radius`, `passage_length` | How big the opening is, and how far back you can fly into it. A radius of 0 closes it |
@@ -104,16 +108,22 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - If a node directly under `Buildings` has `fit_city(size: float)`, that is called with the city's size.
 - ShaderMaterials that include `way_light.gdshaderinc` get the Way's light and haze by themselves. After adding
   buildings while the game runs, call `fit()` on the city.
-- Nothing in it is solid yet: you can fly through it, and down the hole in the middle.
+- Every mesh under `Buildings` is solid. If a node directly under it has collision shapes of its own, those are
+  used instead, and if it has `get_solid_faces() -> PackedVector3Array`, the triangles that returns.
+- Down is towards the hub in the middle, so you walk its outside with the towers standing up around you. Set
+  `hub_radius` to match a hub of your own. In the hole through it, and past the ends, only the Way's own gravity
+  is left, which is very weak there. Past the tallest tower it takes over, and you fall to the land.
+- When the city moves, everything in its gravity is carried along. Velocities there count from the moving city.
 
 ## Gravity and walking
 
 - Any `RigidBody3D` you add, anywhere in the scene, is pulled to the nearest wall by itself and lands on the
   ground. Its mass, `gravity_scale` and damping work as usual, and it moves back with the world.
 - Your own `CharacterBody3D` gets solid ground too, but moves itself: add `way.physics.gravity_at(position)`
-  to its velocity, use `WayFrame.up_at(position)` as its `up_direction`, and set its `safe_margin` to about
+  to its velocity, use `way.physics.up_at(position)` as its `up_direction`, and set its `safe_margin` to about
   0.02, or it can stick to the ground this far from the origin. `demo/walker.gd` is an example.
-- Only the land is solid. You walk through buildings, trees and the city.
+- The land, buildings, trees and the city are solid to these bodies, all on the physics layer `ground_layer`. Land,
+  buildings and trees are only solid near one. The flying camera is not a body: it goes through all but the land.
 - In deep water the walker swims. Other things sink to the bottom.
 - It also works with Jolt Physics, but there things at rest never go to sleep, so many of them cost more.
 

@@ -77,6 +77,10 @@ var start_margin: float = 0.0
 var trees: WayTrees
 ## Set by a WayPhysics node under this one.
 var physics: WayPhysics
+## Set by a WayTowns node under this one.
+var towns: WayTowns
+## Set by a WayCity under this one.
+var city: WayCity
 ## The sounds, if there are any. Set by WaySound.
 var sound: WaySound
 

@@ -7,6 +7,7 @@ extends RefCounted
 enum Kind { COTTAGE, HOUSE, BLOCK, LANDMARK, FARMHOUSE, BARN, SILO, SHED }
 
 const FLOATS: int = 16 ## Per building in a MultiMesh buffer: 12 for its place, then its tint.
+const MOST_STRETCH: float = 1.5 ## Blocks are made up to this many times taller.
 const _FARMS: int = 5 # Farmstead spots along each side of a site.
 
 var kinds: Array[int] = [] ## How many meshes there are of each Kind.
@@ -53,7 +54,7 @@ func _lay_out_town(town: WayTown) -> void:
 				if at.length() > town.radius * 0.93 or WayHash.unit(town.site.x, roll, 62) < smoothstep(0.35, 1.1, out) * 0.6 + 0.06:
 					continue
 				var kind: int = Kind.BLOCK if out < 0.3 else (Kind.HOUSE if out < 0.62 else Kind.COTTAGE)
-				var stretch: float = lerpf(0.8, 1.5, WayHash.unit(town.site.x, roll, 64)) if kind == Kind.BLOCK else 1.0
+				var stretch: float = lerpf(0.8, MOST_STRETCH, WayHash.unit(town.site.x, roll, 64)) if kind == Kind.BLOCK else 1.0
 				_add(town, at, 0.0 if side > 0.0 else PI, kind, WayHash.unit(town.site.y, roll, 63), stretch)
 
 

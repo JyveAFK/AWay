@@ -69,10 +69,15 @@ func hold() -> float:
 	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position)) if feet_to_wall else 0.0
 
 
+## Up here for levelling: the walker's, which turns over in the city, or towards the centre line.
+func _up_at(p: Vector3) -> Vector3:
+	return walker.up_direction if _walking else WayFrame.up_at(p, global_basis.y)
+
+
 ## Turns the view by a mouse movement.
 func look(by: Vector2) -> void:
 	var held: float = hold()
-	var up: Vector3 = WayFrame.up_at(global_position, global_basis.y)
+	var up: Vector3 = _up_at(global_position)
 	# Turn about the ground's up where the feet are held, and about the camera's own where not.
 	# Hanging upside down, its own counts the other way.
 	var axis: Vector3 = global_basis.y.lerp(up * (1.0 if global_basis.y.dot(up) >= 0.0 else -1.0), held).normalized()
@@ -110,7 +115,7 @@ func move_to(p: Vector3, delta: float) -> void:
 	global_basis = Basis(Vector3.BACK, turned * held) * global_basis
 	# Level out: roll about the view until the camera's right-hand side is level with the ground.
 	# Looking straight up or down there is no level, so it eases off.
-	var up: Vector3 = WayFrame.up_at(global_position)
+	var up: Vector3 = _up_at(global_position)
 	var ahead: Vector3 = -global_basis.z
 	var wanted: Vector3 = up - ahead * up.dot(ahead)
 	var clear: float = wanted.length()
