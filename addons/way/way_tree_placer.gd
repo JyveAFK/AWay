@@ -40,8 +40,9 @@ static func autumn(warm: float) -> float:
 
 
 ## One MultiMesh buffer per Kind, in the cell's own space. heights = the cell's grid from
-## WayCellBuilder.build(), so trees stand on the ground as this cell draws it.
-func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool) -> Array[PackedFloat32Array]:
+## WayCellBuilder.build(), so trees stand on the ground as this cell draws it; empty = on the true ground.
+## within = only trees in this patch, in metres around and along; no size = the whole cell.
+func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool, within: Rect2 = Rect2()) -> Array[PackedFloat32Array]:
 	var radius: float = s.radius()
 	var size: float = s.cell_size() / float(1 << key.x)
 	var step: float = size / float(n)
@@ -68,6 +69,8 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 				fz = fz * 2 + (q >> 1)
 			var around: float = (float(fx) + WayHash.unit(fx, fz, 11)) * fine
 			var along: float = (float(fz) + WayHash.unit(fx, fz, 12)) * fine
+			if within.has_area() and not within.has_point(Vector2(around, along)):
+				continue
 			# Tested on the true ground, not this cell's mesh, so every level agrees. The dice
 			# roll that thins the forest edge comes before the height lookups (the slow part).
 			var roll: float = WayHash.unit(fx, fz, 13)
@@ -116,14 +119,16 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			var rank_bottom: float = 0.0 if c == top_level else rank_top * 0.25
 			var rank: float = lerpf(rank_bottom, rank_top, WayHash.unit(fx, fz, 14))
 			# Sit on this cell's drawn ground.
-			var u: float = (around - start_around) / step
-			var w: float = (along - start_along) / step
-			var i0: int = clampi(int(u), 0, n - 1)
-			var j0: int = clampi(int(w), 0, n - 1)
-			var g: int = (j0 + 1) * gw + i0 + 1
-			var tx: float = u - float(i0)
-			var tz: float = w - float(j0)
-			var h: float = lerpf(lerpf(heights[g], heights[g + 1], tx), lerpf(heights[g + gw], heights[g + gw + 1], tx), tz) - 0.4
+			var h: float = ground - 0.4
+			if not heights.is_empty():
+				var u: float = (around - start_around) / step
+				var w: float = (along - start_along) / step
+				var i0: int = clampi(int(u), 0, n - 1)
+				var j0: int = clampi(int(w), 0, n - 1)
+				var g: int = (j0 + 1) * gw + i0 + 1
+				var tx: float = u - float(i0)
+				var tz: float = w - float(j0)
+				h = lerpf(lerpf(heights[g], heights[g + 1], tx), lerpf(heights[g + gw], heights[g + gw + 1], tx), tz) - 0.4
 			# Cold and hot places have their own trees, mixed where they meet.
 			var climate: float = warm - maxf(ground - 200.0, 0.0) * 0.0003 + (WayHash.unit(fx, fz, 18) - 0.5) * 0.04
 			var kind: int = Kind.CONIFER if climate < 0.385 else (Kind.PALM if climate > 0.605 else Kind.BROADLEAF)

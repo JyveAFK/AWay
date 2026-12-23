@@ -55,17 +55,19 @@ func _run() -> void:
 	var gap: Vector4 = (line.line_material as ShaderMaterial).get_shader_parameter("line_gap")
 	_check("gap in the line is on the city, %.0f m long" % (gap.y * 2.0), absf(gap.x - city.global_position.z) < 0.01 and gap.y == 500.0 and gap.w == 1.0)
 
-	city.set_process(false) # Step it by hand: the clock is not to be trusted here.
+	city.set_physics_process(false) # Step it by hand: the clock is not to be trusted here.
 	city.moving = true
 	city.speed = 100.0
 	for i: int in 60:
-		city._process(1.0 / 60.0)
+		city._physics_process(1.0 / 60.0)
+	city._process(0.0)
 	gap = (line.line_material as ShaderMaterial).get_shader_parameter("line_gap")
 	_check("moved %.1f m in a second at 100 m/s, with the gap" % (city.along - 10000.0),
 		absf(city.along - 10100.0) < 0.1 and absf(gap.x - city.global_position.z) < 0.01)
 	city.speed = -1000.0
 	for i: int in 1200:
-		city._process(1.0 / 60.0)
+		city._physics_process(1.0 / 60.0)
+	city._process(0.0)
 	_check("going back, it stops %.0f m from the start" % city.along, city.along == 500.0)
 
 	way.remove_child(city)
