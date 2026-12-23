@@ -28,6 +28,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   where the city is, and carries along what is in it. Each physics frame: city, `WayPhysics`, then the bodies.
 - `WaySound`, also a child, works out each frame how loud the wind, the hum and the water are where the camera is.
   Flying things tell it their airspeed through the group `way_flyer`.
+- `WayLoadingScreen` sits beside the world, not under it. It asks the world, trees, towns and end cap how far they
+  are (`get_load_progress()`, `is_loading()`), and until they are done it pauses the game and switches 3D off.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -58,6 +60,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
 | `way_sound.gd` | Wind, centre line hum and lake water: how loud, and from which side. | World (the gap in the line), settings (where the lakes are) |
 | `way_sound_maker.gd` | Makes the three built-in loops at the start. Runs on worker threads. | Used by the sound |
+| `way_loading_screen.gd` | The picture, progress bar and what is being made, until the start is finished. Then it fades and removes itself. | World, trees, towns, end cap, clouds |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
@@ -112,10 +115,11 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
+| `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The twelve tests fail with an exit code.
+The thirteen tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -139,5 +143,7 @@ The twelve tests fail with an exit code.
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`
   and `cloud_image_test.gd`.
 - **Sound:** `way_sound.gd` for when and how loud, `way_sound_maker.gd` for what it sounds like, then `sound_test.gd`.
+- **The loading screen:** `way_loading_screen.gd`; something new to wait for goes in `_measure()`. Then `loading_test.gd`.
+  Its picture is also Godot's boot splash, in `project.godot`. Tools that use the demo scene take the `Loading` node out first.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

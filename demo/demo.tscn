@@ -16,6 +16,8 @@
 [ext_resource type="Script" path="res://demo/ball_thrower.gd" id="13_ba11s"]
 [ext_resource type="Script" path="res://demo/glider.gd" id="14_g1ide"]
 [ext_resource type="Script" path="res://addons/way/way_sound.gd" id="14_s0und"]
+[ext_resource type="Script" path="res://addons/way/way_loading_screen.gd" id="15_l0ad1"]
+[ext_resource type="Texture2D" uid="uid://dtjr5eggeavvh" path="res://LuvDGodot.png" id="16_l0ad2"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_b0dy1"]
 radius = 0.4
@@ -114,3 +116,8 @@ theme_override_constants/outline_size = 4
 script = ExtResource("9_x31ta")
 way = NodePath("../../Way")
 camera = NodePath("../../FlyCamera")
+
+[node name="Loading" type="CanvasLayer" parent="." unique_id=1482057361 node_paths=PackedStringArray("way")]
+script = ExtResource("15_l0ad1")
+way = NodePath("../Way")
+picture = ExtResource("16_l0ad2")

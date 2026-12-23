@@ -27,6 +27,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var scene: Node = load("res://demo/demo.tscn").instantiate()
+	scene.get_node("Loading").free()
 	root.add_child(scene)
 	var way: WayWorld = scene.get_node("Way")
 	var camera: Camera3D = scene.get_node("FlyCamera")
