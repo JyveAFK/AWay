@@ -12,6 +12,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `WayLight` and `WayEndCap` are children of `WayWorld`. They ask it for sizes in `_ready()`.
 - `WayWater`, `WayTrees` and `WayTowns` are children too, and each can be left out. What the land needs to
   know about them (lakes, fields, town sites) is in `WaySettings`, because it shapes the ground.
+- `WayCity` is the root of its own scene, `city/city.tscn`, placed under `WayWorld`. It sits on the centre line
+  and asks the world to dim the line there (`set_line_gap()`).
 - Trees belong to ground cells: the builders place them, `WayTrees` draws them. Buildings belong to town
   sites, which `WayTowns` loads by itself.
 - Light and haze are worked out in the shaders. `WayWorld.push_look()` sends the values to every
@@ -36,6 +38,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_town.gd` | Where one town is, its size and the way its streets run. | Made by settings |
 | `way_prop_set.gd` | Slots for your own buildings. | Used by towns |
 | `way_placeholders.gd` | The built-in buildings. | Used by the prop set |
+| `way_city.gd` | The floating city's size, place, movement and gap in the line. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
+| `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
@@ -46,13 +50,17 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 **`shaders/`**
 
-- `way_light.gdshaderinc`: light from the centre line, haze and glow. Included by all the others.
+- `way_light.gdshaderinc`: light from the centre line, haze, glow and the gap for the city. Included by all the others.
 - `way_fields.gdshaderinc` (fields) and `way_tree_fade.gdshaderinc` (which trees show at a distance) are
   included by the ground too, so it paints what is too far away to be drawn.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
-- `way_water`, `way_building`.
+- `way_water`, `way_building`, `way_city` (the placeholder city, with lit windows).
 - `way_ground` (ground colours, edge stitching), `way_rock` (end cap), `way_line` (the line),
   `way_far_end` (plain haze closing the view).
+
+## `city/`
+
+- `city.tscn`: the city, to be worked on by itself. No tool replaces it. Everything seen is under `Buildings`.
 
 ## `demo/`
 
@@ -69,9 +77,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
+| `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The four tests fail with an exit code.
+The five tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -83,5 +92,6 @@ The four tests fail with an exit code.
   `way_tree_placer.gd` and `land_test.gd`.
 - **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
+- **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

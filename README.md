@@ -39,6 +39,10 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | `Way/Towns` | `prop_set` | Your own buildings: a `WayPropSet` with a list for each kind |
 | | `draw_distance`, `farmsteads` | How far away buildings are drawn, and farms among the fields |
 | `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |
+| `Way/City` | `size` | Metres across the city, 1000 to start. A bigger one gets more towers, not bigger ones |
+| | `along` | How far along the Way it is |
+| | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
+| | `line_dimming`, `line_fade`, `line_gap_length` | How much the line is dimmed around the city (1 = a gap), how softly, and how long the gap is |
 | `Way/EndCap` | `cap_scene` | Your own scene instead of the rock wall |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
@@ -47,9 +51,20 @@ The rock wall's `cap_scene` is placed on the centre line at the very start with 
 If its root has `fit_way(radius: float)`, that is called with the distance to the ground.
 
 Most settings are read once, at the start: change them, then press Play. Deleting the `Water`, `Trees` or
-`Towns` node removes that part.
+`Towns` node, or the `City`, removes that part.
 
 If it runs slowly, try these first: `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
+
+## The city
+
+The city is its own scene, `city/city.tscn`, and shows in the editor when you open it. Everything in it is
+under the `Buildings` node. To use your own, put it there and delete `Placeholder`.
+
+- The scene's origin is the middle of the city on the centre line, Z runs down the Way, 1 unit = 1 metre.
+- If a node directly under `Buildings` has `fit_city(size: float)`, that is called with the city's size.
+- ShaderMaterials that include `way_light.gdshaderinc` get the Way's light and haze by themselves. After adding
+  buildings while the game runs, call `fit()` on the city.
+- Nothing in it is solid yet: you can fly through it, and down the hole in the middle.
 
 ## Good to know
 

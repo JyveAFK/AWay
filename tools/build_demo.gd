@@ -45,6 +45,10 @@ func _init() -> void:
 	towns.name = "Towns"
 	way.add_child(towns)
 
+	# Its own scene, to be worked on separately: only placed here.
+	var city: Node3D = load("res://city/city.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+	way.add_child(city)
+
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -85,7 +89,7 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	for node: Node in [way, line, cap, water, trees, towns, sun, world, camera, layer, label]:
+	for node: Node in [way, line, cap, water, trees, towns, city, sun, world, camera, layer, label]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))
