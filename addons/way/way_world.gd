@@ -77,6 +77,8 @@ var start_margin: float = 0.0
 var trees: WayTrees
 ## Set by a WayPhysics node under this one.
 var physics: WayPhysics
+## The sounds, if there are any. Set by WaySound.
+var sound: WaySound
 
 const _SHADERS: String = "res://addons/way/shaders/"
 const TEXTURE_WRAP: float = 1024.0 # Ground and water textures repeat within this many metres.
@@ -227,11 +229,11 @@ func set_line_gap(along: float, half_length: float, fade: float, dimming: float)
 		return
 	_gap = gap
 	for m: ShaderMaterial in _materials:
-		m.set_shader_parameter("line_gap", _scene_gap())
+		m.set_shader_parameter("line_gap", get_line_gap())
 
 
-## The gap as the shaders want it, placed in the scene.
-func _scene_gap() -> Vector4:
+## The gap in the line, placed in the scene: z of its middle, half its length, fade, dimming.
+func get_line_gap() -> Vector4:
 	return Vector4(_gap.x - _origin, _gap.y, _gap.z, _gap.w)
 
 
@@ -244,7 +246,7 @@ func push_look() -> void:
 		m.set_shader_parameter("haze_distance", haze_distance)
 		m.set_shader_parameter("haze_curve", haze_curve)
 		m.set_shader_parameter("view_distance", view_distance)
-		m.set_shader_parameter("line_gap", _scene_gap())
+		m.set_shader_parameter("line_gap", get_line_gap())
 		for key: String in _light_values:
 			m.set_shader_parameter(key, _light_values[key])
 
@@ -378,7 +380,7 @@ func _shift_origin(follow: Node3D) -> void:
 func _push_origin() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_start", -_origin)
-		m.set_shader_parameter("line_gap", _scene_gap())
+		m.set_shader_parameter("line_gap", get_line_gap())
 	if ground_material is ShaderMaterial:
 		ground_material.set_shader_parameter("along_wrap", fposmod(_origin, TEXTURE_WRAP))
 
