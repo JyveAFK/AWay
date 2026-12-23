@@ -6,6 +6,10 @@ render_mode unshaded, cull_back, depth_draw_never, shadows_disabled, fog_disable
 
 uniform float brightness = 3.0;
 uniform float near_fade = 1500.0;
+// The clouds on this side of the line, set by WayClouds: its image, and the share of the image's
+// width that they take up. Without clouds it is clear.
+uniform sampler2D cloud_image : hint_default_transparent, filter_linear, repeat_disable;
+uniform float cloud_image_share = 0.4;
 
 varying vec3 world_pos;
 
@@ -22,4 +26,6 @@ void fragment() {
 	float d = distance(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = line_color * brightness;
 	ALPHA = soft * line_lit(world_pos.z) * smoothstep(near_fade * 0.1, near_fade + 0.01, d) * (1.0 - haze_amount(world_pos, CAMERA_POSITION_WORLD));
+	vec2 cloud_uv = vec2(min(SCREEN_UV.x * cloud_image_share, cloud_image_share - 0.5 / float(textureSize(cloud_image, 0).x)), SCREEN_UV.y);
+	ALPHA *= 1.0 - clamp(textureLod(cloud_image, cloud_uv, 0.0).a, 0.0, 1.0);
 }
