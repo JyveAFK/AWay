@@ -21,5 +21,5 @@ void fragment() {
 	float soft = 1.0 - smoothstep(0.35, 1.0, side / line_radius);
 	float d = distance(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = line_color * brightness;
-	ALPHA = soft * smoothstep(near_fade * 0.1, near_fade + 0.01, d) * (1.0 - haze_amount(world_pos, CAMERA_POSITION_WORLD));
+	ALPHA = soft * line_lit(world_pos.z) * smoothstep(near_fade * 0.1, near_fade + 0.01, d) * (1.0 - haze_amount(world_pos, CAMERA_POSITION_WORLD));
 }

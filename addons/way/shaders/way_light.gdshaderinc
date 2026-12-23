@@ -10,6 +10,9 @@ uniform float view_distance = 60000.0;
 uniform vec3 line_color : source_color = vec3(1.0, 0.95, 0.84);
 uniform float line_radius = 70.0;
 uniform float glow_strength = 0.1;
+// Where the line is dimmed for the city: scene z of the middle, half the length, metres of fade at
+// each end, and how much is taken away (0 = no gap).
+uniform vec4 line_gap = vec4(0.0);
 
 // Which way the light comes from at a point, and how much of it. This is the exact sum over a
 // glowing line that starts at way_start and never ends: length 1, straight from the centre line
@@ -28,6 +31,11 @@ float haze_amount(vec3 world, vec3 camera) {
 	return 1.0 - clear * smoothstep(1.0, 0.8, abs(world.z - camera.z) / view_distance);
 }
 
+// How brightly the line itself shines at a scene z: 1 everywhere but in the gap.
+float line_lit(float z) {
+	return 1.0 - line_gap.w * (1.0 - smoothstep(line_gap.y, line_gap.y + line_gap.z + 0.01, abs(z - line_gap.x)));
+}
+
 // Light from the line caught by the haze between the camera and a point: the sum of
 // 1 / (distance to the line) squared along the view, which has an exact answer.
 vec3 haze_glow(vec3 world, vec3 camera) {
@@ -40,6 +48,16 @@ vec3 haze_glow(vec3 world, vec3 camera) {
 	float side = camera.x * ray.y - camera.y * ray.x;
 	float q = sqrt(side * side + a * line_radius * line_radius * 16.0);
 	float glow = atan(a * reach * q, q * q + b * (a * reach + b)) / q;
+	if (line_gap.w > 0.0) {
+		// Take away the same sum over the part of the view beside the gap.
+		float along = abs(ray.z) < 1e-5 ? 1e-5 : ray.z;
+		float middle = (line_gap.x - camera.z) / along;
+		float half_gap = (line_gap.y + line_gap.z * 0.5) / abs(along);
+		float from = clamp(middle - half_gap, 0.0, reach);
+		float to = clamp(middle + half_gap, 0.0, reach);
+		float beside = atan(a * to * q, q * q + b * (a * to + b)) - atan(a * from * q, q * q + b * (a * from + b));
+		glow -= line_gap.w * beside / q;
+	}
 	return line_color * glow * glow_strength * way_radius * 0.05;
 }
 

@@ -120,6 +120,7 @@ var _radius: float = 0.0
 var _materials: Array[ShaderMaterial] = [] # All get the light and haze values.
 var _far_ends: Array[MeshInstance3D] = [] # Haze discs closing the view, behind and ahead.
 var _light_values: Dictionary = {} # Set by WayLight.
+var _gap: Vector4 = Vector4.ZERO # The gap in the line: how far along, half its length, fade, dimming.
 
 
 # Set up on entering the tree, before the children's _ready(), so they can ask for sizes.
@@ -215,6 +216,23 @@ func set_light_values(values: Dictionary) -> void:
 	push_look()
 
 
+## Dims the centre line, and its glow in the haze, around a place: metres along the Way, half the
+## length of the gap, metres over which it fades at each end, and how much is taken away (0 = no gap,
+## 1 = dark). There is one gap; WayCity sets it.
+func set_line_gap(along: float, half_length: float, fade: float, dimming: float) -> void:
+	var gap: Vector4 = Vector4(along, half_length, maxf(fade, 0.01), dimming)
+	if gap == _gap:
+		return
+	_gap = gap
+	for m: ShaderMaterial in _materials:
+		m.set_shader_parameter("line_gap", _scene_gap())
+
+
+## The gap as the shaders want it, placed in the scene.
+func _scene_gap() -> Vector4:
+	return Vector4(_gap.x - _origin, _gap.y, _gap.z, _gap.w)
+
+
 ## Sends the light and haze settings to every material. Call it after changing them while running.
 func push_look() -> void:
 	for m: ShaderMaterial in _materials:
@@ -224,6 +242,7 @@ func push_look() -> void:
 		m.set_shader_parameter("haze_distance", haze_distance)
 		m.set_shader_parameter("haze_curve", haze_curve)
 		m.set_shader_parameter("view_distance", view_distance)
+		m.set_shader_parameter("line_gap", _scene_gap())
 		for key: String in _light_values:
 			m.set_shader_parameter(key, _light_values[key])
 
@@ -357,6 +376,7 @@ func _shift_origin(follow: Node3D) -> void:
 func _push_origin() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_start", -_origin)
+		m.set_shader_parameter("line_gap", _scene_gap())
 	if ground_material is ShaderMaterial:
 		ground_material.set_shader_parameter("along_wrap", fposmod(_origin, TEXTURE_WRAP))
 
