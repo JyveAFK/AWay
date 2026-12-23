@@ -29,6 +29,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   where the city is, and carries along what is in it. Each physics frame: city, `WayPhysics`, then the bodies.
 - `WaySound`, also a child, works out each frame how loud the wind, the hum and the water are where the camera is.
   Flying things tell it their airspeed through the group `way_flyer`.
+- Your own models come through the ModelOverride addon, by id. `WayTowns`, `WayTrees`, `WayEndCap`, `demo/glider.gd` and the
+  ModelSlot in `city/city.tscn` each ask for theirs at the start, before their own slots and placeholders. `WayModels`
+  joins them into single meshes for the MultiMeshes and puts their textures in the Way's shader. The ids are in `way_models.gd` and
+  `model_placeholders.cfg` (for the Models dock); keep the two in step.
 - `WayLoadingScreen` sits beside the world, not under it. It asks the world, trees, towns and end cap how far they
   are (`get_load_progress()`, `is_loading()`), and until they are done it pauses the game and switches 3D off. Then it
   shows one kind of thing at a time behind its cover, so that shaders compile a few at a time.
@@ -56,6 +60,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_town_plan.gd` | Lays out one site's streets of buildings and farmsteads. Runs on worker threads. | Settings, `way_town.gd` |
 | `way_town.gd` | Where one town is, its size and the way its streets run. | Made by settings |
 | `way_prop_set.gd` | Slots for your own buildings. | Used by towns |
+| `way_models.gd` | Your own models: finding them by id, joining each into one mesh, carrying its materials over. | ModelOverride, `way_model.gdshader`; used by towns, trees, city, end cap |
 | `way_placeholders.gd` | The built-in buildings. | Used by the prop set |
 | `way_city.gd` | The floating city's size, place, movement, gravity, gap in the line, and which triangles are solid. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
 | `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
@@ -83,6 +88,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `way_fields.gdshaderinc` (fields) and `way_tree_fade.gdshaderinc` (which trees show at a distance) are
   included by the ground too, so it paints what is too far away to be drawn.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
+- `way_model`, `way_model_two_sided` (your own models, with albedo, normal, roughness and emissive slots) and `way_model.gdshaderinc`
+  (what those two share). `materials/way_building.tres` is a material with it, ready to fill in.
 - `way_water`, `way_building`, `way_city` (the placeholder city, with lit windows).
 - `way_cloud_march` (looks through the clouds, into a small image), `way_clouds` (puts that image in the scene,
   with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both).
@@ -91,9 +98,15 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   `way_chamber_light` (end cap: rock, stonework, and the light at the end of its passage), `way_line` (the line),
   `way_far_end` (plain haze closing the view).
 
+## `addons/model_override/`
+
+Copied unchanged from [ModelOverride](https://github.com/JyveAFK/ModelOverride), which has its own code map. Change it there and copy it
+again. It adds the Models dock to the editor.
+
 ## `city/`
 
-- `city.tscn`: the city, to be worked on by itself. No tool replaces it. Everything seen is under `Buildings`.
+- `city.tscn`: the city, to be worked on by itself. No tool replaces it. Everything seen is under `Buildings`,
+  where `CityModel` is a ModelSlot holding the placeholder.
 
 ## `demo/`
 
@@ -127,10 +140,12 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
+| `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size |
 
-The fourteen tests fail with an exit code.
+The fifteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+`models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
 
@@ -143,6 +158,7 @@ The fourteen tests fail with an exit code.
 - **Darker ground under trees:** settings in `way_trees.gd`, `_shade_ground()` in `way_cell_builder.gd` (stored in the
   ground's points, so no extra triangles), `tree_shade` in `way_ground.gdshader`.
 - **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
+- **Your own models look or fit wrong:** `way_models.gd` and `way_model.gdshaderinc`, then `models_test.gd`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.

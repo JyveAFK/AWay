@@ -9,6 +9,7 @@ extends Node3D
 ## Replaces the whole cap with your own scene. It is placed with its origin on the centre line at
 ## the very start, +Z pointing down the Way (into the open), 1 unit = 1 metre. If its root has
 ## fit_way(radius: float) that is called with the distance from the centre line to the ground.
+## Your ModelOverride model (id end_cap) comes before this.
 ## With your own scene the opening's radius and passage length only say where you can fly.
 @export var cap_scene: PackedScene
 
@@ -41,10 +42,12 @@ extends Node3D
 @export_range(16, 256) var rock_rings: int = 112
 
 const _SHADERS: String = "res://addons/way/shaders/"
+const _MADE_FOR: float = 5000.0 # Metres from the centre line to the ground that a cap model is made for.
 
 var _way: WayWorld
 var _task: int = -1
 var _builder: WayCapBuilder
+var _cap: Node # Your own.
 
 
 func _ready() -> void:
@@ -59,12 +62,14 @@ func _ready() -> void:
 	if opening_radius > most:
 		push_warning("WayEndCap: an opening of %.0f m is too big for this Way; using %.0f m." % [opening_radius, most])
 		opening_radius = most
-	if cap_scene != null:
+	_cap = _your_model()
+	if _cap == null and cap_scene != null:
+		_cap = cap_scene.instantiate()
+	if _cap != null:
 		set_process(false)
-		var cap: Node = cap_scene.instantiate()
-		add_child(cap)
-		if cap.has_method("fit_way"):
-			cap.call("fit_way", _way.get_radius())
+		add_child(_cap)
+		if _cap.has_method("fit_way"):
+			_cap.call("fit_way", _way.get_radius())
 		_way.set_start(0.0, opening_radius, passage_length)
 	else:
 		# Keeps the camera out of the rock, and lets it into the opening.
@@ -89,6 +94,24 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+
+
+## Your ModelOverride model, or null. Unless it fits itself with fit_way(), it is scaled with the Way, and
+## the opening and passage with it.
+func _your_model() -> Node3D:
+	var model: Node3D = ModelOverride.instantiate_override("end_cap")
+	if model == null:
+		return null
+	if not model.has_method("fit_way"):
+		var bigger: float = _way.get_radius() / _MADE_FOR
+		model.transform = Transform3D(Basis.from_scale(Vector3.ONE * bigger), Vector3.ZERO) * model.transform
+		opening_radius *= bigger
+		passage_length *= bigger
+	var models: WayModels = WayModels.new()
+	models.dress(model, false)
+	for m: ShaderMaterial in models.materials:
+		_way.add_material(m)
+	return model
 
 
 ## True while the built-in cap is still being made.
@@ -153,7 +176,7 @@ func _add_chamber() -> void:
 		add_child(chamber)
 		if chamber.has_method("fit_opening"):
 			chamber.call("fit_opening", opening_radius)
-	elif cap_scene == null:
+	elif _cap == null:
 		if chamber_light_material == null:
 			var m: ShaderMaterial = ShaderMaterial.new()
 			m.shader = load(_SHADERS + "way_chamber_light.gdshader")

@@ -9,6 +9,10 @@ boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/image="res://LuvDGodot.png"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/model_override/plugin.cfg")
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
