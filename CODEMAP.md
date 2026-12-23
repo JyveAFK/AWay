@@ -154,6 +154,7 @@ again. It adds the Models dock to the editor.
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
+| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its edges, moving the world, the lakes, and opening it from the title page |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
@@ -171,7 +172,6 @@ again. It adds the Models dock to the editor.
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
-| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its edges, moving the world, the lakes, and opening it from the title page |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld |
 
