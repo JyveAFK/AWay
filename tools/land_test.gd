@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks what grows and stands on the land, with no display: fields meet themselves round the tube,
 ## coarse cells hold a subset of their smaller cells' trees, trees stand on the ground and out of
-## the water and the towns, the ground is darker under them, the forest amount does what it says, and towns are level, dry and clear of each other.
+## the water and the towns, the ground is darker under them, the forest amount does what it says, snow can be on or off, land_scale and wide tubes make regions larger and hills no taller, and towns are level, dry and clear of each other.
 ## Run: godot --headless --path . -s tools/land_test.gd
 
 var _failed: int = 0
@@ -16,6 +16,8 @@ func _init() -> void:
 	_test_forest_amount()
 	_test_towns(s)
 	_test_lakes(s)
+	_test_snow()
+	_test_land_scale()
 	print("LAND TEST %s" % ("PASSED" if _failed == 0 else "FAILED"))
 	quit(0 if _failed == 0 else 1)
 
@@ -260,3 +262,60 @@ func _test_lakes(s: WaySettings) -> void:
 	print("under water: %.0f%%, with the level at 60 m %.0f%%" % [under[0] * 100.0 / points, under[1] * 100.0 / points])
 	_check("there are lakes, and raising the water floods more land", under[0] > points / 50 and under[1] > under[0])
 	_check("lakes off digs no lake beds (%d)" % under[2], under[2] == 0)
+
+
+## Trees carry snow only with snow on. Where they stand is the same.
+func _test_snow() -> void:
+	var trees: Array[int] = [0, 0]
+	var snowy: Array[int] = [0, 0]
+	for on: int in 2:
+		var s: WaySettings = WaySettings.new()
+		s.snow = on == 1
+		s.prepare()
+		var placer: WayTreePlacer = WayTreePlacer.new()
+		placer.fields = WayFields.new(s)
+		for k: int in 40:
+			for buffer: PackedFloat32Array in placer.place(s, Vector3i(4, (k * 5) % (s.cells_around() << 4), 6 + k * 3), 1, PackedFloat32Array(), true):
+				for b: int in range(0, buffer.size(), placer.stride):
+					trees[on] += 1
+					snowy[on] += int(buffer[b + placer.stride - 1] > 0.0)
+	_check("snow on %d of %d trees with it on, on %d with it off" % [snowy[1], trees[1], snowy[0]], snowy[1] > 20 and snowy[0] == 0 and trees[0] == trees[1])
+	_check("snow is off unless you turn it on", not WaySettings.new().snow)
+
+
+## How often each kind of region changes along the Way, and how high the land gets.
+func _test_land_scale() -> void:
+	var usual: Dictionary = _measure_land(10000.0, 1.0, 0.5)
+	for case: Vector3 in [Vector3(10000.0, 2.0, 0.5), Vector3(90000.0, 1.0, 0.5), Vector3(90000.0, 1.0, 0.0)]:
+		var now: Dictionary = _measure_land(case.x, case.y, case.z)
+		var wanted: float = case.y * pow(case.x / 10000.0, case.z)
+		var times: Array[float] = []
+		var right: bool = true
+		for i: int in 4:
+			times.append(snappedf(float(usual.changes[i]) / float(maxi(now.changes[i], 1)), 0.01))
+			right = right and times[i] > wanted * 0.75 and times[i] < wanted * 1.33
+		_check("%.0f km, land_scale %.0f, land_scaling %.1f: regions %.1f times larger (wet, warm, settled, lakes: %s), land up to %.0f m (usually %.0f)" % [
+			case.x / 1000.0, case.y, case.z, wanted, times, now.highest, usual.highest], right and now.highest < 1300.0)
+
+
+func _measure_land(width: float, land_scale: float, land_scaling: float) -> Dictionary:
+	var s: WaySettings = WaySettings.new()
+	s.width = width
+	s.land_scale = land_scale
+	s.land_scaling = land_scaling
+	s.prepare()
+	var changes: Array[int] = [0, 0, 0, 0]
+	var highest: float = 0.0
+	for a: int in 12:
+		var wall: Vector2 = s.wall_point(float(a) / 12.0 * PI * width)
+		var was: Array[bool] = [false, false, false, false]
+		for l: int in 6000:
+			var along: float = float(l) * 200.0
+			var now: Array[bool] = [s.moisture_at(wall.x, wall.y, along) > 0.5, s.temperature_at(wall.x, wall.y, along) > 0.55,
+				s.settled_at(wall.x, wall.y, along) > 0.55, s._lake.get_noise_3d(wall.x, wall.y, along) > 0.0]
+			for i: int in 4:
+				changes[i] += int(l > 0 and now[i] != was[i])
+			was = now
+			if l % 8 == 0:
+				highest = maxf(highest, s.land_at(wall.x, wall.y, along))
+	return {"changes": changes, "highest": highest}

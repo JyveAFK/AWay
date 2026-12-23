@@ -86,6 +86,13 @@ layout_mode = 2
 button_pressed = true
 text = "Trees"
 
+[node name="EndCap" type="CheckBox" parent="Middle/Rows/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Off: the Way goes on for ever both ways"
+button_pressed = true
+text = "End cap"
+
 [node name="Start" type="Button" parent="Middle/Rows"]
 unique_name_in_owner = true
 layout_mode = 2

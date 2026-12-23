@@ -32,7 +32,7 @@ func _ready() -> void:
 
 	var sound: GridContainer = _add_group(_add_column(), "Sound")
 	_add_slider(sound, "Master", &"master_volume", 0.0, 1.0)
-	_add_slider(sound, "Wind", &"wind_volume", 0.0, 1.0)
+	_add_slider(sound, "Glider wind", &"wind_volume", 0.0, 1.0)
 	_add_slider(sound, "Centre line hum", &"hum_volume", 0.0, 1.0)
 	_add_slider(sound, "Water", &"water_volume", 0.0, 1.0)
 	var controls: GridContainer = _add_group(sound.get_parent(), "Controls")
@@ -41,6 +41,8 @@ func _ready() -> void:
 
 	var view: GridContainer = _add_group(_add_column(), "View")
 	_add_list(view, "Cloud quality", &"cloud_quality", ["Low", "Medium", "High"])
+	var heights: Vector2 = WayOptions.RANGES[&"cloud_height"]
+	_add_slider(view, "Cloud height", &"cloud_height", heights.x, heights.y, 100.0, "%d m", 1.0)
 	_add_list(view, "Detail", &"detail", ["Low", "Medium", "High"])
 	_add_slider(view, "Render scale", &"render_scale", 0.3, 1.0)
 	_add_list(view, "Glider camera", &"glider_camera", ["Close", "Medium", "Far"])
@@ -146,7 +148,7 @@ func _fit() -> void:
 	for control: Control in _controls:
 		control.custom_minimum_size.x = size_now * 8.0
 	for value: Label in _values:
-		value.custom_minimum_size.x = size_now * 2.8
+		value.custom_minimum_size.x = size_now * 3.2
 
 
 # ---------------------------------------------------------------- making the rows
@@ -188,20 +190,21 @@ func _add_row(grid: GridContainer, called: String, control: Control) -> Label:
 	return value
 
 
-func _add_slider(grid: GridContainer, called: String, key: StringName, from: float, to: float) -> void:
+## The value beside it is written as `says`, after multiplying it by `times`.
+func _add_slider(grid: GridContainer, called: String, key: StringName, from: float, to: float, step: float = 0.05, says: String = "%d%%", times: float = 100.0) -> void:
 	var slider: HSlider = HSlider.new()
 	slider.min_value = from
 	slider.max_value = to
-	slider.step = 0.05
+	slider.step = step
 	var value: Label = _add_row(grid, called, slider)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	slider.value_changed.connect(func(now: float) -> void:
-		value.text = "%d%%" % roundi(now * 100.0)
+		value.text = says % roundi(now * times)
 		_change(key, now))
 	slider.name = key
 	_refresh.append(func() -> void:
 		slider.value = WayOptions.read(key)
-		value.text = "%d%%" % roundi(slider.value * 100.0))
+		value.text = says % roundi(slider.value * times))
 
 
 ## A button that says On or Off: a box without its tick is hard to see on a dark card.

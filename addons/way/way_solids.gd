@@ -59,7 +59,7 @@ func gather(s: WaySettings, tile: Vector2i, size: float, finest: int, shared: Wa
 	if placer != null:
 		var cell: float = s.cell_size() / float(1 << finest)
 		var per_cell: int = roundi(cell / size) # Tiles along one side of the finest cell.
-		var key: Vector3i = Vector3i(finest, tile.x / per_cell, tile.y / per_cell)
+		var key: Vector3i = Vector3i(finest, tile.x / per_cell, floori(float(tile.y) / float(per_cell)))
 		var planted: Array[PackedFloat32Array] = placer.place(s, key, 1, PackedFloat32Array(), s.farmland, Rect2(start, Vector2(size, size)))
 		var middle: float = (float(key.y) + 0.5) * cell / radius
 		var from_cell: Transform3D = to_tile * Transform3D(WayFrame.basis_at(middle), WayFrame.point(middle, radius, float(key.z) * cell - start.y))
@@ -71,7 +71,7 @@ func gather(s: WaySettings, tile: Vector2i, size: float, finest: int, shared: Wa
 		var around: int = s.town_sites_around()
 		var first: Vector2i = Vector2i(((start - Vector2.ONE * _BEYOND) / site_size).floor())
 		var last: Vector2i = Vector2i(((start + Vector2.ONE * (size + _BEYOND)) / site_size).floor())
-		for l: int in range(maxi(first.y, 0), last.y + 1):
+		for l: int in range(s.first_along(first.y), last.y + 1):
 			for a: int in range(first.x, last.x + 1):
 				var site: Vector2i = Vector2i(posmod(a, around), l)
 				if not _sites.has(site):

@@ -10,6 +10,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `WayWorld` (node) follows a target or the camera, picks ground cells by distance, has them built on
   worker threads, then shows, hides and caches them. It moves the world, along Z and in wide tubes
   sideways, to keep you near the scene's origin (`_shift_origin()`, `origin_shifted`).
+- `end_cap` on `WayWorld` off = endless both ways: numbers along the Way go below 0. The settings know it as `endless`. Use
+  `first_along()` there and `get_first_along()` on the world, not 0, and `way_begins` in shaders for where light and water begin.
 - `WayLight` and `WayEndCap` are children of `WayWorld`. They ask it for sizes in `_ready()`.
 - `WayWater`, `WayTrees` and `WayTowns` are children too, and each can be left out. What the land needs to
   know about them (lakes, fields, town sites) is in `WaySettings`, because it shapes the ground.
@@ -51,7 +53,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | --- | --- | --- |
 | `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building, materials and far haze. | Everything below |
 | `way_frame.gd` | Which way is up, angles and points in the tube, round a centre line at 0, 0 or anywhere else. For scene positions use the functions of the same names on `WayWorld`. | Used by all |
-| `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`) and town sites (`town_on()`). | Read by all |
+| `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`), how large the regions are (`get_land_scale()`), snow or not, and town sites (`town_on()`). | Read by all |
 | `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
 | `way_water.gd` | The lakes' one curved sheet. | World, `way_water.gdshader` |
 | `way_trees.gd` | Tree settings and mesh slots, baking impostors, fade distances, and giving cells their trees. | World, tree placer, `impostor/` |
@@ -112,9 +114,9 @@ again. It adds the Models dock to the editor.
 
 ## `demo/`
 
-- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, size, clouds and trees on or off, Start, Options.
+- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, size, clouds, trees and end cap on or off, Start, Options.
 - `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
-- `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept, with its defaults and the three levels of detail.
+- `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also the size of the tube), with its defaults and the three levels of detail.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
 - `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
@@ -135,25 +137,26 @@ again. It adds the Models dock to the editor.
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
-| `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, towns are level, lakes |
+| `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `autoplay_test.gd` | The flight by itself: when it starts, a smooth path that clears the land, water, trees and buildings, looking about, and only moving yourself ending it. `--width=90` for another size |
 | `controls_test.gd` | The onscreen controls and gamepads, with made-up touches and sticks |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in 50 and 90 km tubes, and falling, swimming and moving with the world in the 90 km one |
+| `open_start_test.gd` | Without the end cap: land, towns, trees, solid things, line and light go on behind the start |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
 | `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving with the world along and sideways, the end cap's opening, the shadow. `--width=90` for another size |
-| `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
+| `cloud_test.gd` | Blocks fit tubes of any width at the height asked for, jumps through clear air stay clear, amount, spin, moving the world back |
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
-| `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
+| `sound_test.gd` | The loops, wind only while gliding, wind against speed, hum by the line, water by a lake, moving the world back |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
-| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size |
+| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height |
 
-The seventeen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The eighteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs

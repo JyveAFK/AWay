@@ -4,7 +4,8 @@ An endless straight tube with land all round the inside, lit from its centre lin
 Greg Bear's *Eon*. Godot 4.8, Forward+.
 
 Open the project and press Play. On the title page, set the seed (another seed is another land) and the size (10,
-30, 50 or 90 km across), and turn clouds and trees on or off. Start brings up a loading screen, until everything around the start is made. What is off is never made,
+30, 50 or 90 km across), and turn clouds, trees and the end cap on or off. The size is remembered for next time. With the end cap off the Way goes on
+for ever behind the start as well, with land, towns and all, so expect fewer frames per second there. Start brings up a loading screen, until everything around the start is made. What is off is never made,
 so it loads faster. K can still turn the clouds on later.
 
 Touch nothing for 5 seconds and the camera swoops down and flies along the Way by itself, 150 feet up, over the hills. Moving
@@ -58,7 +59,7 @@ when you touch it. Playing with a gamepad or the keys puts them away, and touchi
 | Y, X | Walk or fly, glide |
 | Start | The menu. In menus the D-pad moves, A presses and B goes back |
 
-Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
+Lakes, farmland, forests, desert and small towns change both along the Way and around it. The first
 run is slower while shaders compile, and each start spends a moment baking the distant trees.
 
 ## Options
@@ -68,10 +69,11 @@ in `options.cfg` in the project's user data folder (in the browser, for a web bu
 
 | Option | What it does |
 | --- | --- |
-| Master, wind, centre line hum, water | How loud. 100% is what is set on `Way/Sound` |
+| Master, glider wind, centre line hum, water | How loud. 100% is what is set on `Way/Sound` |
 | Look sensitivity | How far the view turns with the mouse, a finger or the right stick |
 | Glider: W up, S down | The other way round from usual |
 | Cloud quality | The same as K, without off |
+| Cloud height | Metres from the ground to the bottom of the clouds, the same at every size. Low down, hilltops reach into them |
 | Detail | How far you see, how fine the ground is far away, and how many trees there are. Medium is what is set in the scene. It counts from the next Start |
 | Render scale | Draws the 3D view and the clouds with fewer pixels, and the menus as sharp as ever. Try it first if it runs slowly |
 | Glider camera | How far behind the glider the camera is. Medium is what is set on `Glider` |
@@ -79,7 +81,7 @@ in `options.cfg` in the project's user data folder (in the browser, for a web bu
 | Autoplay flight | Whether it flies by itself when you touch nothing at the start |
 
 An option you never touched leaves the scene as you set it up. Once you have, it wins over the inspector: delete
-`options.cfg` to go back.
+`options.cfg` to go back. The size you last picked on the title page is kept there too, and wins over `width`.
 
 ## Your own models
 
@@ -122,12 +124,16 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `Way` > settings | `width` | Metres across the tube. The title page sets it too: its `sizes` are yours to change |
 | | `max_height`, `detail_height`, `height_limit` | How tall the hills are |
 | | `lakes`, `water_level`, `lake_scale`, `lake_curve` | Lakes on or off, how high the water is, how big and how common lakes are |
-| | `moisture_scale`, `temperature_scale` | How big the wet, dry, cold and hot regions are |
+| | `land_scale` | Makes everything large bigger at once: plains and ranges of hills (`biome_scale`), lakes (`lake_scale`), wet and dry (`moisture_scale`), cold and hot (`temperature_scale`), farmed and wild (`settled_scale`). Hills stay as they are. 2 is twice as big |
+| | `land_scaling` | How much bigger they get by themselves in wide tubes. 0.5 makes them 1.7, 2.2 and 3 times bigger at 30, 50 and 90 km, 0 not at all |
+| | `moisture_scale`, `temperature_scale` | How big the wet, dry, cold and hot regions are, each by itself |
+| | `snow` | Snow in the cold and on high ground. Off: cool grass and conifers in the cold, bare rock on high ground |
 | | `forest_amount` | About how much of the land is forest, from 0 to 1. How close together the trees stand is `tree_grid` on `Way/Trees` |
 | | `farmland`, `settled_share`, `settled_smoothing` | Farms on or off, how much land is farmed, how flat it is |
 | | `field_width`, `field_length` | Size of the fields |
 | | `towns`, `town_spacing`, `town_chance`, `town_radius` | Towns on or off, how many, how big |
-| `Way` | `view_distance` | How far you see. The main speed setting, with `lod_distance` |
+| `Way` | `end_cap` | Off: no cap or passage, and the Way goes on for ever both ways. The title page sets it too |
+| | `view_distance` | How far you see. The main speed setting, with `lod_distance` |
 | | `haze_distance`, `haze_curve`, `haze_color` | How soon the haze takes over, and its colour |
 | | `haze_scaling` | How much further you see in tubes wider than 10 km. 1 keeps the far side as clear as it is at 10 km, 0 keeps the haze the same in metres, and in between is hazier. It moves the haze, the end of the view, the softness of the glow and how far clouds are drawn |
 | | `lod_distance`, `cell_resolution` | How detailed the ground is |
@@ -147,11 +153,12 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |
 | `Way/Clouds` | `enabled`, `amount` | Clouds on or off, and how cloudy it is |
 | | `quality`, `resolution_scale`, `draw_distance` | Quality against speed. `resolution_scale` matters most |
-| | `base_height`, `cloud_scale`, `drift`, `spin` | How high the clouds are, how big, how fast they drift along the Way, and how fast they turn round it. Use both and they corkscrew |
+| | `cloud_height`, `cloud_scale`, `drift`, `spin` | How many metres up the clouds are, how big, how fast they drift along the Way, and how fast they turn round it. Use both and they corkscrew |
 | | `thickness`, `erosion`, `brightness`, `fill_light`, `shadows` | The look, and how dark the land is under them |
 | | `data` | Your own block of cloud, from `tools/bake_clouds.gd` |
 | `Way/Sound` | `enabled`, `bus` | Sound on or off, and the audio bus it plays on |
 | | `wind_db`, `hum_db`, `water_db` | How loud each one is |
+| | `wind_only_gliding` | Off: wind when flying freely, walking and standing still as well |
 | | `full_speed`, `fastest_speed` | Speed at which the wind is rushing, and at which it stops getting louder |
 | | `breeze`, `breeze_height` | The wind you hear while still, on the ground and high up |
 | | `hum_reach`, `water_reach` | How far from the centre line and the lakes you can hear them |
@@ -262,7 +269,8 @@ there and delete `CityModel`.
 
 ## Sound
 
-- The wind follows the camera's own movement. Something that flies by itself can give its airspeed instead:
+- You only hear wind while gliding, unless `wind_only_gliding` is off: then it follows the camera's own movement.
+  Anything else that flies by itself can have wind too:
   while it flies, have it in the group `way_flyer`, with a method `get_airspeed() -> float` in metres per second.
   A method `get_turbulence() -> float`, 0 to 1, makes the wind rougher.
 - The hum is quieter where the line is dimmed for the city. The water comes from the side the lake is on.

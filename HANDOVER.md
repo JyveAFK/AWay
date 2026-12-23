@@ -8,7 +8,7 @@ code is worth reusing.
 Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Clouds round the tube, adapted from WebSDFCloud, were added on 23 December, then their `spin`, the rest of the tree impostor settings, the F3 read-out and a fix for
 rainbow trees in Compatibility. Wind, a centre line hum and lake water sounds came next. Buildings, trees and
 the city are solid, and the city has its own gravity towards its hub. The end cap has an opening onto a passage
-towards the earlier chambers, which are not built. The project opens on a title page, and a loading screen covers the start until it is all made. Your own models can replace the placeholders through the ModelOverride addon. Escape opens a menu, with the options page and the way back to the title page. Do not build anything more until Jyve says "build".**
+towards the earlier chambers, which are not built. The project opens on a title page, and a loading screen covers the start until it is all made. Your own models can replace the placeholders through the ModelOverride addon. Escape opens a menu, with the options page and the way back to the title page. The end cap can be left out for a Way that is endless both ways, regions grow with the width, and snow is off unless turned on. Do not build anything more until Jyve says "build".**
 
 ## The idea
 
@@ -34,7 +34,7 @@ Words used here:
 | --- | --- |
 | Width | 10 km across to start. It may need to be smaller or wider later, for the chambers that come before the Way, so keep it a setting. |
 | Moving about | Flying first. Walking comes later, once the look is right. |
-| Length | Endless, with an end cap where you start. |
+| Length | Endless, with an end cap where you start, which can be switched off for a Way endless both ways. |
 | Land | A mix, using the existing biomes, farmland and cheap forests. |
 | City | A placeholder for now. It is its own sub-scene, worked on separately and added to the main scene. It attaches to the centre line, with an option to move down the Way. |
 | City buildings | Will come later from a building generator in another repo. **Jyve will find it and add it when ready**, so don't write one. |

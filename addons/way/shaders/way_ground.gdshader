@@ -26,7 +26,10 @@ uniform vec3 grass_lush_color : source_color = vec3(0.24, 0.40, 0.13);
 uniform vec3 beach_color : source_color = vec3(0.74, 0.66, 0.48);
 uniform vec3 lake_bed_color : source_color = vec3(0.30, 0.31, 0.24);
 uniform vec3 snow_color : source_color = vec3(0.76, 0.80, 0.86);
-uniform vec3 tundra_color : source_color = vec3(0.40, 0.38, 0.27);
+uniform float snow = 0.0; // 1 = snow in the cold and on high ground, 0 = cool grass, and bare rock above the tree line.
+uniform float tree_line = 480.0; // Metres above the tube wall.
+uniform vec3 cool_grass_color : source_color = vec3(0.27, 0.37, 0.20); // Where it is cold, without snow.
+uniform vec3 tundra_color : source_color = vec3(0.40, 0.38, 0.27); // And with it.
 uniform vec3 jungle_color : source_color = vec3(0.20, 0.42, 0.10); // Grass where it is hot and wet.
 // Canopy seen from afar, cold to hot. WayTrees reads the first three from its trees.
 uniform vec3 conifer_color : source_color = vec3(0.10, 0.20, 0.09);
@@ -103,7 +106,7 @@ void fragment() {
 	vec3 sand = mix(sand_color_a, sand_color_b, n_big);
 	vec3 lush = mix(grass_lush_color, jungle_color, hot);
 	vec3 grass = mix(grass_dry_color, lush, smoothstep(0.35, 0.65, moist));
-	grass = mix(tundra_color, grass, smoothstep(0.30, 0.42, warm)) * (0.6 + 0.4 * n_mid + 0.4 * n_big);
+	grass = mix(mix(cool_grass_color, tundra_color, snow), grass, smoothstep(0.30, 0.42, warm)) * (0.6 + 0.4 * n_mid + 0.4 * n_big);
 	// Real desert only where it is hot: elsewhere dry land keeps some thin grass.
 	float bare = 1.0 - smoothstep(0.17, 0.29, moist - hot * 0.12);
 	vec3 colour = mix(grass, sand, bare * mix(0.55, 1.0, hot));
@@ -127,8 +130,12 @@ void fragment() {
 	vec3 rock = mix(rock_dry_color, rock_color, smoothstep(0.3, 0.5, moist)) * (0.65 + 0.7 * n_fine * n_mid * 2.0);
 	colour = mix(colour, rock, smoothstep(0.14, 0.26, slope + (n_mid - 0.5) * 0.1));
 
+	// Without snow, the heights are bare.
+	float barren = (1.0 - snow) * smoothstep(0.9, 1.25, (height + (n_big - 0.5) * 160.0 + (n_mid - 0.5) * 60.0) / tree_line);
+	colour = mix(colour, rock, barren * (1.0 - trees_here));
+
 	// Snow in the cold, and lower down the colder it is. It slides off the steepest rock.
-	float frost = smoothstep(0.29, 0.22, warm - max(height - 150.0, 0.0) * 0.00035);
+	float frost = snow * smoothstep(0.29, 0.22, warm - max(height - 150.0, 0.0) * 0.00035);
 	colour = mix(colour, snow_color * (0.88 + 0.2 * n_mid), frost * smoothstep(0.34, 0.2, slope) * (1.0 - trees_here * 0.75));
 
 	// Shores: a strip of beach, then the lake bed.

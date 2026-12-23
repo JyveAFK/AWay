@@ -1,6 +1,6 @@
 extends SceneTree
-## Checks the sounds: the built-in loops are loud enough, don't clip and join up, the wind follows the
-## speed (the camera's, or a flyer's) and not the world moving back, the hum is by the centre line and
+## Checks the sounds: the built-in loops are loud enough, don't clip and join up, the wind is only there
+## while something glides, follows the speed (the flyer's, or with wind_only_gliding off the camera's too) and not the world moving back, the hum is by the centre line and
 ## fades in the city's gap, water is heard by a lake and from its side, and switching off is silent.
 ## Run: godot --headless --path . -s tools/sound_test.gd
 
@@ -75,6 +75,17 @@ func _run() -> void:
 	sound.set_process(false)
 
 	var high: Vector3 = Vector3(0.0, -3000.0, 2500.0)
+	_listen(high, Vector3(0.0, 0.0, 200.0))
+	_check("no wind when flying freely (%.0f dB)" % sound._wind.volume_db, sound._wind.volume_db < -75.0)
+	var glider: Flyer = Flyer.new()
+	glider.add_to_group("way_flyer")
+	root.add_child(glider)
+	_listen(high)
+	_check("wind while gliding (%.1f dB)" % sound._wind.volume_db, absf(sound._wind.volume_db - sound.wind_db) < 1.0)
+	glider.free()
+	_listen(high)
+	_check("and none after landing (%.0f dB)" % sound._wind.volume_db, sound._wind.volume_db < -75.0)
+	sound.wind_only_gliding = false
 	_listen(high)
 	var still: float = sound._wind.volume_db
 	_listen(high, Vector3(0.0, 0.0, 18.0))

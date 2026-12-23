@@ -1,5 +1,5 @@
 extends Control
-## The title page: the project's name, the seed, the size, clouds and trees on or off, Start and the options. It
+## The title page: the project's name, the seed, the size, clouds, trees and the end cap on or off, Start and the options. It
 ## is small, so it shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
 ## leaves the rest to the loading screen.
 
@@ -17,6 +17,7 @@ extends Control
 @onready var _size: OptionButton = %Size
 @onready var _clouds: CheckBox = %Clouds
 @onready var _trees: CheckBox = %Trees
+@onready var _end_cap: CheckBox = %EndCap
 @onready var _start: Button = %Start
 @onready var _middle: Control = $Middle
 
@@ -32,16 +33,20 @@ func _ready() -> void:
 			sizes = sizes.duplicate()
 			sizes["As set"] = settings.width
 	var width: float = settings.width if settings != null else 0.0
+	if WayOptions.read_width() in sizes.values(): # Picked the last time, perhaps before the game was closed.
+		width = WayOptions.read_width()
 	var last: Dictionary[StringName, Variant] = WayOptions.last_start
 	if not last.is_empty(): # Back from the Way: as you left it.
 		_seed.value = last[&"seed"]
 		width = last[&"width"]
 		_clouds.button_pressed = last[&"clouds"]
 		_trees.button_pressed = last[&"trees"]
+		_end_cap.button_pressed = last[&"end_cap"]
 	for called: String in sizes:
 		_size.add_item("%s (%s km)" % [called, String.num(sizes[called] / 1000.0, 1).trim_suffix(".0")])
 		if width == sizes[called]:
 			_size.select(_size.item_count - 1)
+	_size.item_selected.connect(func(which: int) -> void: WayOptions.save_width(sizes.values()[which]))
 	_start.pressed.connect(start)
 	WayOptions.apply_to_window(get_window())
 	_make_options()
@@ -57,7 +62,8 @@ func start() -> void:
 	_start.disabled = true
 	_seed.apply() # A number still being typed counts.
 	WayOptions.last_start = {&"seed": int(_seed.value), &"width": sizes.values()[_size.selected],
-		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed}
+		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed,
+		&"end_cap": _end_cap.button_pressed}
 	var loading: WayLoadingScreen = loading_scene.instantiate()
 	loading.standby = true
 	get_tree().root.add_child(loading)
@@ -93,6 +99,7 @@ func start() -> void:
 func _apply(way: WayWorld, camera: Camera3D) -> void:
 	way.settings = way.settings.duplicate() if way.settings != null else WaySettings.new()
 	way.settings.seed = int(_seed.value)
+	way.end_cap = _end_cap.button_pressed
 	var radius_before: float = way.settings.radius()
 	way.settings.width = sizes.values()[_size.selected]
 	if camera != null:

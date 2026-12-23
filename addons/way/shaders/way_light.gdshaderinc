@@ -3,6 +3,7 @@
 
 uniform float way_radius = 5000.0;
 uniform float way_start = 0.0; // Scene z of the start of the Way.
+uniform float way_begins = 0.0; // Scene z where the light, clouds and water begin: the same, or endlessly far back without an end cap.
 uniform vec2 way_centre = vec2(0.0); // Scene x and y of the centre line: it moves with the world.
 uniform vec3 haze_color : source_color = vec3(0.62, 0.74, 0.86);
 uniform float haze_distance = 24000.0;
@@ -38,12 +39,12 @@ float water_painted(float far) {
 }
 
 // Which way the light comes from at a point, and how much of it. This is the exact sum over a
-// glowing line that starts at way_start and never ends: length 1, straight from the centre line
+// glowing line that starts at way_begins and never ends: length 1, straight from the centre line
 // far down the Way; half of that, and leaning, at the start.
 vec3 way_light_from(vec3 world) {
 	vec2 out_from_line = way_out(world);
 	float r = max(length(out_from_line), 1.0);
-	float s = world.z - way_start;
+	float s = world.z - way_begins;
 	float h = sqrt(r * r + s * s);
 	return 0.5 * vec3(-out_from_line / r * (1.0 + s / h), r / h);
 }

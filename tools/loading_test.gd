@@ -47,6 +47,7 @@ func _test_title(on: bool) -> void:
 		title.get_node("%Size").select(3)
 	title.get_node("%Clouds").button_pressed = on
 	title.get_node("%Trees").button_pressed = on
+	title.get_node("%EndCap").button_pressed = on
 	title.start()
 	var began: int = Time.get_ticks_msec()
 	var texts: Array[String] = []
@@ -68,6 +69,7 @@ func _test_title(on: bool) -> void:
 	_check(camera.far > way.get_view_distance(), "it sees to the end of the view")
 	var clouds: WayClouds = way.get_node("Clouds")
 	_check((clouds._sheet != null) == on and (way.trees.get_placer() != null) == on, "clouds and trees are %s" % ("made" if on else "never made"))
+	_check(way.end_cap == on and way.get_node("EndCap").get_child_count() > 0 == on, "the end cap is %s" % ("there" if on else "left out"))
 	_check(texts.has("Gathering the clouds") == on and (on or not texts.has("Preparing the trees")), "the progress only names what is made")
 	await _shoot("title_on" if on else "title_off")
 	if not on:

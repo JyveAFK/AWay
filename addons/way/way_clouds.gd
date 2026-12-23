@@ -26,8 +26,14 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export_range(5000.0, 80000.0, 1000.0) var draw_distance: float = 45000.0
 
 @export_group("Place")
-## Where the flat bases are, from 0 at the tube wall to 1 at the centre line. Read at the start.
-@export_range(0.05, 0.7) var base_height: float = 0.28
+## Metres from the tube wall, where the land begins, up to the flat bases. The same in any tube, though never more than
+## HIGHEST of the way to the centre line. Much lower than 1000, and hilltops reach into them.
+@export_range(100.0, 20000.0, 50.0) var cloud_height: float = 1000.0:
+	set(value):
+		cloud_height = value
+		if _sheet != null:
+			_fit()
+			_last_valid = false
 ## Size of the clouds. Only whole blocks fit round the tube, so it goes in jumps: about 1, 0.5, 0.33.
 ## Read at the start.
 @export_range(0.1, 1.0) var cloud_scale: float = 1.0
@@ -57,6 +63,8 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export_group("Debug")
 ## Shows the work done for each pixel: blue little, yellow a lot, red ran out of steps.
 @export var show_steps: bool = false
+
+const HIGHEST: float = 0.7 ## The most of the way from the tube wall to the centre line that the bases can be.
 
 const _DATA: String = "res://addons/way/clouds/way_clouds.res"
 const _STEPS: Array[int] = [64, 96, 144]
@@ -96,7 +104,6 @@ func _ready() -> void:
 		if child is WayLight:
 			_line = child
 	process_priority = 1000 # After whatever moves the camera, and the world.
-	_scale = _find_scale()
 	if enabled and amount > 0.0:
 		_make()
 	_way.origin_shifted.connect(_on_origin_shifted)
@@ -105,11 +112,11 @@ func _ready() -> void:
 
 ## Distance from the centre line to the bottom of the clouds, and to the top.
 func get_base_radius() -> float:
-	return _way.get_radius() * (1.0 - base_height)
+	return _way.get_radius() - minf(cloud_height, _way.get_radius() * HIGHEST)
 
 
 func get_top_radius() -> float:
-	return get_base_radius() - data.height * _scale
+	return get_base_radius() - data.height * _find_scale()
 
 
 ## Whole blocks round the tube.
@@ -188,9 +195,10 @@ func _fit() -> void:
 		m.set_shader_parameter("shape_layers", float(data.voxels.y))
 		m.set_shader_parameter("shape_reach", data.reach * _scale)
 		m.set_shader_parameter("shape_margin", data.margin() * _scale)
-		# Clouds are closest together at the top. The straight way between two places is also a
-		# touch shorter than the way round, by up to 2% over the distances stored.
-		m.set_shader_parameter("squeeze", top / middle * 0.98)
+		# Clouds are closest together at the top. The straight way between two places is also shorter
+		# than the way round: by the most over the longest distance stored, in a shell close to the line.
+		var bend: float = data.reach * _scale / (2.0 * top)
+		m.set_shader_parameter("squeeze", top / middle * minf(sin(minf(bend, PI * 0.5)) / bend, 0.98))
 		m.set_shader_parameter("billow_size", 600.0 * _scale)
 		m.set_shader_parameter("wisp_size", 170.0 * _scale)
 

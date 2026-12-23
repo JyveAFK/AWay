@@ -150,7 +150,7 @@ vec2 cross_clouds(vec3 from, vec3 ray, bool far_side) {
 	}
 	float most = draw_distance;
 	if (ray.z < -1e-5) {
-		most = min(most, (way_start - from.z) / ray.z);
+		most = min(most, (way_begins - from.z) / ray.z);
 	}
 	return clamp(far_side ? vec2(max(inner.y, outer.x), outer.y) : vec2(outer.x, min(inner.x, outer.y)), 0.0, most);
 }

@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks the clouds: whole blocks fit round tubes of any width, they stay below the centre line,
+## Checks the clouds: whole blocks fit round tubes of any width, they are as high above the land in each and stay below the centre line,
 ## jumps through clear air never land in or beyond cloud once the block is rolled up, amount hides
 ## about the right share, spin turns them, and the clouds stay put when the world moves back.
 ## Run: godot --headless --path . -s tools/cloud_test.gd
@@ -81,8 +81,13 @@ func _check_jumps() -> void:
 	_check("%d jumps of up to %.0f m, %d went into cloud" % [jumps, longest, bad], jumps > 500 and bad == 0)
 
 
+## Metres from the tube wall to a distance from the centre line.
+func _height_of(from_line: float) -> float:
+	return _way.get_radius() - from_line
+
+
 func _run() -> void:
-	for width: float in [10000.0, 3000.0, 20000.0]:
+	for width: float in [10000.0, 3000.0, 30000.0, 50000.0, 90000.0]:
 		for cloud_scale: float in [1.0, 0.4]:
 			_setup(width, cloud_scale)
 			await process_frame
@@ -92,6 +97,7 @@ func _run() -> void:
 			var round_middle: float = PI * (base + top)
 			_check("%.0f km wide, scale %.1f: %.0f round the tube, clouds %.0f to %.0f m from the line" % [width / 1000.0, cloud_scale, tiles, top, base],
 				tiles >= 1.0 and tiles == roundf(tiles) and top > 0.0 and top < base
+				and absf(_height_of(base) - minf(1000.0, width * 0.35)) < 0.1
 				and absf(round_middle / tiles - _value("cloud_tile_length")) < 1.0)
 			_check_jumps()
 	_setup(10000.0, 1.0)
@@ -130,6 +136,12 @@ func _run() -> void:
 	var same: bool = is_equal_approx(_clouds._marches[_clouds._frame % 2].get_shader_parameter("cloud_turn"), fposmod(_clouds._turned, TAU))
 	same = same and is_equal_approx(_clouds._sheet_material.get_shader_parameter("cloud_turn"), fposmod(_clouds._turned, TAU))
 	_check("spin moved the clouds %.2f m round the tube, and their shadows with them" % turned, turned > 0.0 and same)
+	var tall: float = _clouds.get_base_radius() - _clouds.get_top_radius()
+	_clouds.cloud_height = 5000.0 # As high as they go: 3500.
+	_check_jumps()
+	_clouds.cloud_height = 2000.0
+	_check("moved up to %.0f m while running" % _height_of(_value("cloud_base")), absf(_height_of(_value("cloud_base")) - 2000.0) < 0.1
+		and _value("cloud_top") < _value("cloud_base") and _clouds.get_base_radius() - _clouds.get_top_radius() < tall)
 	_clouds.enabled = false
 	await process_frame
 	_check("turned off, nothing is drawn", not _clouds._sheet.visible)

@@ -389,7 +389,7 @@ func _look_around() -> void:
 func _need(p: Vector3, now: int) -> void:
 	var around: float = _around_of(p)
 	var along: float = _way.get_along(p)
-	for l: int in range(maxi(floori((along - _reach) / _tile_size), 0), floori((along + _reach) / _tile_size) + 1):
+	for l: int in range(_way.settings.first_along(floori((along - _reach) / _tile_size)), floori((along + _reach) / _tile_size) + 1):
 		for a: int in range(floori((around - _reach) / _tile_size), floori((around + _reach) / _tile_size) + 1):
 			var key: Vector2i = Vector2i(posmod(a, _tiles_around), l)
 			var tile: WayGroundTile = _tiles.get(key)
