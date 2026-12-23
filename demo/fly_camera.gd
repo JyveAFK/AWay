@@ -2,6 +2,7 @@ extends Camera3D
 ## Free-flight camera for the demo. Right mouse button (or Tab) to look, WASD to fly,
 ## Q/E down/up, Z/C roll, Shift to go fast, mouse wheel to change speed, G for feet to the wall,
 ## F to walk (see walker.gd) and L to glide (see glider.gd): both borrow this camera and its looking about.
+## Gamepads and touch: see way_controls.gd. Here, Y is F and X is L.
 
 @export var way: WayWorld
 ## Takes over from flying when you press F.
@@ -23,7 +24,11 @@ extends Camera3D
 @export_range(0.1, 5.0, 0.05) var look_sensitivity: float = 1.0
 
 const _LOOK: float = 0.0025
+const _STICK_LOOK: float = 800.0 # A gamepad's stick, pushed all the way, turns the view like this many pixels a second.
 const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down, in radians.
+
+## Flies the camera in place of the controls while it is set, and is told where you look: see autoplay.gd.
+var autopilot: Node
 
 var _looking: bool = false
 var _walking: bool = false
@@ -48,23 +53,42 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_looking(not _looking)
 		elif event.keycode == KEY_G:
 			feet_to_wall = not feet_to_wall
-		elif event.keycode == KEY_F and _gliding:
-			set_gliding(false)
-		elif event.keycode == KEY_F and walker != null:
-			set_walking(not _walking)
+		elif event.keycode == KEY_F:
+			change_walking()
 		elif event.keycode == KEY_L and glider != null:
 			set_gliding(true)
+	elif event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_Y:
+			change_walking()
+		elif event.button_index == JOY_BUTTON_X and glider != null:
+			set_gliding(true)
 	elif event is InputEventMouseMotion and _looking:
-		if _gliding:
-			glider.look(event.relative * look_sensitivity)
-		else:
-			look(event.relative * look_sensitivity)
+		turn_view(event.relative)
+
+
+## Looks about, by pixels of mouse movement or what comes to the same, whatever is flying the camera.
+func turn_view(by: Vector2) -> void:
+	by *= look_sensitivity
+	if _gliding:
+		glider.look(by)
+	elif autopilot != null and not _walking:
+		autopilot.look(by)
+	else:
+		look(by)
 
 
 ## Holds the mouse for looking about, or lets go of it.
 func set_looking(on: bool) -> void:
 	_looking = on
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+## From flying to walking, and from walking or gliding to flying.
+func change_walking() -> void:
+	if _gliding:
+		set_gliding(false)
+	elif walker != null:
+		set_walking(not _walking)
 
 
 ## Changes between walking and flying.
@@ -106,8 +130,14 @@ func is_gliding() -> bool:
 	return _gliding
 
 
+## Whether the mouse is held for looking about.
 func is_looking() -> bool:
 	return _looking
+
+
+## The same, or a finger or a gamepad's stick is.
+func is_looking_about() -> bool:
+	return _looking or WayControls.touch_looking or WayControls.look() != Vector2.ZERO
 
 
 ## How strongly the feet are held towards the wall here: 0 near the centre line, 1 well away.
@@ -179,19 +209,17 @@ func move_to(p: Vector3, delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _walking or _gliding:
+	var stick: Vector2 = WayControls.look()
+	if stick != Vector2.ZERO:
+		turn_view(stick * _STICK_LOOK * delta)
+	if _walking or _gliding or autopilot != null:
 		return
-	var move: Vector3 = Vector3.ZERO
-	if Input.is_key_pressed(KEY_W): move.z -= 1.0
-	if Input.is_key_pressed(KEY_S): move.z += 1.0
-	if Input.is_key_pressed(KEY_A): move.x -= 1.0
-	if Input.is_key_pressed(KEY_D): move.x += 1.0
-	if Input.is_key_pressed(KEY_E): move.y += 1.0
-	if Input.is_key_pressed(KEY_Q): move.y -= 1.0
+	var push: Vector2 = WayControls.move()
+	var move: Vector3 = Vector3(push.x, WayControls.lift(), -push.y)
 	var roll: float = 0.0
 	if Input.is_key_pressed(KEY_Z): roll -= 1.0
 	if Input.is_key_pressed(KEY_C): roll += 1.0
 	if roll != 0.0:
 		global_basis = (Basis(-global_basis.z, roll * delta) * global_basis).orthonormalized()
-	var rate: float = speed * (boost if Input.is_key_pressed(KEY_SHIFT) else 1.0)
-	fly(global_basis * move.normalized() * rate * delta, delta)
+	var rate: float = speed * (boost if WayControls.is_fast() else 1.0)
+	fly(global_basis * move.limit_length() * rate * delta, delta)

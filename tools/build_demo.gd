@@ -148,12 +148,21 @@ func _init() -> void:
 	menu.glider = glider
 	menu.autoplay = autoplay
 
+	var touch: Control = Control.new()
+	touch.name = "Touch"
+	touch.set_script(load("res://demo/touch_controls.gd"))
+	touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(touch)
+	touch.camera = camera
+	touch.menu = menu
+
 	# Its own scene too: the title page uses it as well.
 	var loading: WayLoadingScreen = load("res://demo/loading.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	root.add_child(loading)
 	loading.way = way
 
-	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, autoplay, layer, label, menu, loading]:
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, autoplay, layer, label, touch, menu, loading]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

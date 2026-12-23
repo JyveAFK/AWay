@@ -122,7 +122,10 @@ again. It adds the Models dock to the editor.
 - `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
 - `glider.gd`: the hang glider: launching, flying, landing and its chase view. Like the walker it carries the fly camera,
   which starts and stops it. Its feel comes from SolarPunkGlider. `glider_model.gd`: the built-in glider and pilot.
-- `autoplay.gd`: the flight that starts by itself when nobody touches anything, and stops at the first input. The path is `path_height()`.
+- `way_controls.gd` (`WayControls`, static): what moves you, from the keys, gamepads and the onscreen controls together. Flying, walking,
+  gliding and autoplay all ask it. `touch_controls.gd`: the onscreen stick and buttons, and which kind of controls was used last.
+- `autoplay.gd`: the flight that starts by itself when nobody touches anything, and stops when you move, walk or glide. Meanwhile it is
+  `fly_camera.gd`'s `autopilot`. The path is `path_height()`.
 - `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), K for the clouds and M for the sound.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
@@ -134,7 +137,8 @@ again. It adds the Models dock to the editor.
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
-| `autoplay_test.gd` | The flight by itself: when it starts, a smooth path that clears the land, water, trees and buildings, and any input ending it. `--width=90` for another size |
+| `autoplay_test.gd` | The flight by itself: when it starts, a smooth path that clears the land, water, trees and buildings, looking about, and only moving yourself ending it. `--width=90` for another size |
+| `controls_test.gd` | The onscreen controls and gamepads, with made-up touches and sticks |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in 50 and 90 km tubes, and falling, swimming and moving with the world in the 90 km one |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
@@ -149,7 +153,7 @@ again. It adds the Models dock to the editor.
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size |
 
-The sixteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The seventeen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
@@ -172,6 +176,8 @@ The sixteen tests fail with an exit code. Untick "Use my models" in the Models d
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.
 - **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
 - **A new option:** `DEFAULTS` in `demo/way_options.gd`, a row in `_ready()` in `options_page.gd`, and `_apply()` in `game_menu.gd`. Then `menu_test.gd`.
+- **Keys, gamepads and touch:** moving in `demo/way_controls.gd`, other buttons where their keys are, the onscreen ones in `demo/touch_controls.gd`.
+  Then `controls_test.gd`.
 - **The flight at the start:** `demo/autoplay.gd`, then `autoplay_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`

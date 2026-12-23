@@ -1,7 +1,8 @@
 extends Node
 ## Flies the camera by itself while nobody touches anything: a gentle swoop down from where the scene
-## starts, then low along the Way, up and over the hills. The first key, click or mouse movement ends it
-## for good and leaves the camera where it is, flying as usual (see fly_camera.gd).
+## starts, then low along the Way, up and over the hills. Only moving yourself ends it: the movement keys, a
+## gamepad's left stick or triggers, the onscreen stick, walking or gliding. That is for good, and leaves the camera
+## where it is, flying as usual (see fly_camera.gd). You can look about meanwhile, and the menu only pauses it.
 ##
 ## The path is worked out from the land ahead, so it rises before a hill, not at it: a smooth line that is
 ## never lower than `height` over the ground or the water, and curves no harder than _PUSH allows.
@@ -9,7 +10,7 @@ extends Node
 @export var way: WayWorld
 @export var camera: Camera3D
 @export var enabled: bool = true
-## Seconds without input before it starts, counted from when the loading screen goes.
+## Seconds without any input before it starts, counted from when the loading screen goes.
 @export_range(0.0, 120.0, 0.5) var wait: float = 5.0
 ## Metres above the ground or the water. 46 is 150 feet. The tallest trees are about 18 m and the tallest built-in
 ## buildings about 34 m. Read as the flight starts, like the speed.
@@ -29,6 +30,9 @@ const _GET_GOING: float = 4.0 # Seconds from standing still to full speed.
 const _LOOK_AHEAD: float = 1.5 # Seconds of flight ahead that the view points at,
 const _LOOK_DOWN: float = 0.07 # and how far below that, in radians.
 const _TURN: float = 1.5 # How quickly the view gets there.
+const _LOOK: float = 0.0025 # Radians for each pixel of looking about,
+const _LOOK_BACK: float = 1.0 # and how quickly the view goes back ahead when you let go.
+const _STEEPEST: float = 1.5 # The furthest up or down you can look, in radians.
 const _NUDGE: float = 6.0 # Pixels the mouse has to move, so a knock on the desk does not count.
 
 var phase: Phase = Phase.WAITING
@@ -39,6 +43,8 @@ var _time: float = 0.0 # Seconds since it set off.
 var _swoop_time: float = 1.0
 var _from: float = 0.0 # Height above the tube wall at which it set off.
 var _angle: float = 0.0
+var _facing: Basis = Basis.IDENTITY # Where the flight looks, before you look about.
+var _look: Vector2 = Vector2.ZERO # To the left and up from there, in radians.
 var _along: float = 0.0
 var _curve: float = 0.0 # The path falls away from a hilltop by this times the metres squared.
 var _land: Dictionary = {} # Step number along the Way -> height of the land or water there,
@@ -48,25 +54,33 @@ var _over: Dictionary = {} # and of the lowest path that clears everything aroun
 func _input(event: InputEvent) -> void:
 	if phase == Phase.OFF:
 		return
+	if WayControls.is_move_press(event):
+		stop()
+	elif phase == Phase.WAITING and _is_input(event): # Someone is busy: wait again.
+		_idle = 0.0
+
+
+func _is_input(event: InputEvent) -> bool:
 	if event is InputEventMouseMotion:
 		_nudged += event.relative.length()
 		if _nudged < _NUDGE:
-			return
+			return false
 		_nudged = 0.0
-		if phase == Phase.WAITING: # Letting go of the mouse after pressing Start: just wait again.
-			_idle = 0.0
-			return
-	elif event is InputEventJoypadMotion:
-		if absf(event.axis_value) < 0.3:
-			return
-	elif not event.is_pressed():
-		return
+		return true
+	if event is InputEventJoypadMotion:
+		return absf(event.axis_value) > 0.3
+	return event is InputEventScreenDrag or event.is_pressed()
+
+
+func _exit_tree() -> void:
 	stop()
 
 
 ## Ends it for good. The camera stays where it is.
 func stop() -> void:
 	phase = Phase.OFF
+	if camera != null and camera.autopilot == self:
+		camera.autopilot = null
 	_land.clear()
 	_over.clear()
 	set_process(false)
@@ -74,6 +88,12 @@ func stop() -> void:
 
 func is_flying() -> bool:
 	return phase == Phase.FLYING
+
+
+## Looks about by a mouse movement, while it flies on.
+func look(by: Vector2) -> void:
+	_look.x = wrapf(_look.x - by.x * _LOOK, -PI, PI)
+	_look.y = clampf(_look.y - by.y * _LOOK, -_STEEPEST, _STEEPEST)
 
 
 ## Sets off from where the camera is.
@@ -87,12 +107,15 @@ func start() -> void:
 	_over.clear()
 	_time = 0.0
 	_swoop_time = maxf(sqrt(absf(_from - path_height(_along))) * _SWOOP, _GET_GOING)
+	_facing = camera.global_basis.orthonormalized()
+	_look = Vector2.ZERO
+	camera.autopilot = self
 	phase = Phase.FLYING
 	set_process(true)
 
 
 func _process(delta: float) -> void:
-	if way == null or camera == null or not enabled or camera.is_walking() or camera.is_gliding():
+	if way == null or camera == null or not enabled or camera.is_walking() or camera.is_gliding() or WayControls.is_moving():
 		stop()
 		return
 	_nudged = maxf(_nudged - delta * _NUDGE, 0.0)
@@ -115,7 +138,13 @@ func step(delta: float) -> void:
 	var pitch: float = atan2(_height_at(_time + _LOOK_AHEAD, _along + ahead) - now, ahead) - _LOOK_DOWN
 	var wanted: Basis = WayFrame.basis_at(_angle) * Basis.from_euler(Vector3(pitch, PI, 0.0))
 	var rate: float = _TURN * smoothstep(0.0, _GET_GOING, _time)
-	camera.global_basis = camera.global_basis.orthonormalized().slerp(wanted, 1.0 - exp(-rate * delta)).orthonormalized()
+	_facing = _facing.slerp(wanted, 1.0 - exp(-rate * delta)).orthonormalized()
+	if not camera.is_looking_about():
+		_look *= exp(-_LOOK_BACK * delta)
+	var up: Vector3 = way.up_at(camera.global_position)
+	var above: float = asin(clampf((-_facing.z).dot(up), -1.0, 1.0)) # How far the flight looks up already.
+	_look.y = clampf(_look.y, minf(-_STEEPEST - above, 0.0), maxf(_STEEPEST - above, 0.0))
+	camera.global_basis = (Basis(up, _look.x) * _facing * Basis(Vector3.RIGHT, _look.y)).orthonormalized()
 
 
 ## How much of the way down is done, from 0 to 1, eased at both ends.

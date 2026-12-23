@@ -1,7 +1,7 @@
 extends CharacterBody3D
 ## Walking on the land and in the city, for the demo. The fly camera starts and stops it (F) and does the looking
 ## about; this moves the body and carries the camera at eye height.
-## WASD to walk, Shift to run, Space to jump. In water too deep to stand in, it swims.
+## WASD to walk, Shift to run, Space to jump (gamepads and touch: see way_controls.gd). In water too deep to stand in, it swims.
 
 @export var way: WayWorld
 @export var camera: Camera3D
@@ -122,12 +122,7 @@ func _face_up() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var wish: Vector2 = Vector2.ZERO
-	if Input.is_key_pressed(KEY_W): wish.y += 1.0
-	if Input.is_key_pressed(KEY_S): wish.y -= 1.0
-	if Input.is_key_pressed(KEY_A): wish.x -= 1.0
-	if Input.is_key_pressed(KEY_D): wish.x += 1.0
-	step(wish.normalized() * (run_boost if Input.is_key_pressed(KEY_SHIFT) else 1.0), Input.is_key_pressed(KEY_SPACE), delta)
+	step(WayControls.move().limit_length() * (run_boost if WayControls.is_fast() else 1.0), WayControls.is_jumping(), delta)
 
 
 ## One physics frame of walking. wish = to the right and ahead, 1 = walking speed.

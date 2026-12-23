@@ -37,9 +37,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if not shown:
-		text = "Esc for the menu, F3 for debug"
+		match WayControls.device:
+			WayControls.Device.TOUCH: text = "" # There is a button for it.
+			WayControls.Device.GAMEPAD: text = "Start for the menu"
+			_: text = "Esc for the menu, F3 for debug"
 		if camera != null and camera.is_gliding():
-			text += "\n" + _find_movement()
+			text = (text + "\n" + _find_movement()).strip_edges()
 		return
 	if way == null or camera == null:
 		return
