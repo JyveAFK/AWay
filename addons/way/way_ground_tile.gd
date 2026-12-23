@@ -1,7 +1,8 @@
 class_name WayGroundTile
 extends RefCounted
 ## One square of solid ground, all or part of the smallest cell there: the same points and triangles
-## as are drawn, so things rest on the ground you see. WayPhysics makes these near physics objects.
+## as are drawn, so things rest on the ground you see, and the trees and buildings standing on it.
+## WayPhysics makes these near physics objects.
 ## build() runs on a worker thread and only reads.
 
 var key: Vector2i = Vector2i.ZERO ## Number around and along, counted in tiles.
@@ -14,7 +15,8 @@ var last_needed: int = 0 ## Physics frame when something was last near it.
 var _heights: PackedFloat32Array = PackedFloat32Array()
 
 
-func build(shared: WaySettings, indices: PackedInt32Array) -> void:
+## solids = the trees and buildings, or null. finest = the finest cell level.
+func build(shared: WaySettings, indices: PackedInt32Array, solids: WaySolids, finest: int) -> void:
 	var s: WaySettings = shared.thread_copy()
 	var radius: float = s.radius()
 	var step: float = size / float(squares)
@@ -34,6 +36,8 @@ func build(shared: WaySettings, indices: PackedInt32Array) -> void:
 	faces.resize(squares * squares * 6)
 	for k: int in faces.size(): # The ground's triangles come first; the skirts after them are left out.
 		faces[k] = points[indices[k]]
+	if solids != null:
+		faces.append_array(solids.gather(s, key, size, finest, shared))
 
 
 ## Height above the tube wall of the solid ground here, in metres around and along.

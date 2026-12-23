@@ -232,3 +232,98 @@ static func average_colour(mesh: Mesh) -> Color:
 		return Color(0.0, 0.0, 0.0, 0.0)
 	sum /= total
 	return Color(sum.x, sum.y, sum.z, 1.0)
+
+
+# ---------------------------------------------------------------- solid shapes
+
+const _SOLID_SIDES: int = 6
+const _THICKEST: float = 0.06 # A trunk's radius at most, for trees with leaves down to the ground.
+const _SLICE: float = 0.05 # Height between the slices looked at,
+const _SLICE_START: float = 0.4 # and of the first, as a share of that.
+
+
+## A tree mesh made simple enough to bump into, from slices through it: a trunk that carries on up
+## into the leaves, and a rounded crown if wanted. Triangles face outwards.
+static func solid(mesh: Mesh, crown: bool) -> PackedVector3Array:
+	var slices: Array[Vector4] = _slices(mesh.get_faces())
+	var out: PackedVector3Array = PackedVector3Array()
+	if slices.is_empty():
+		return out
+	var foot: Vector4 = slices[0]
+	var thick: float = minf(foot.w, _THICKEST)
+	var trunk: Array[Vector4] = []
+	var leaves: Array[Vector4] = []
+	for slice: Vector4 in slices:
+		if leaves.is_empty() and slice.w <= thick * 1.8:
+			trunk.append(slice)
+		else:
+			leaves.append(slice)
+	if trunk.is_empty():
+		trunk.append(Vector4(foot.x, foot.y, foot.z, thick))
+	trunk = _fewer(trunk, 2)
+	trunk.push_front(Vector4(foot.x, -0.1, foot.z, thick)) # Down into the ground, for slopes.
+	var last: Vector4 = trunk.back()
+	if last.y < 0.6:
+		trunk.append(Vector4(last.x, 0.6, last.z, last.w * 0.6))
+	_add_rings(out, trunk)
+	if crown and leaves.size() > 1:
+		_add_rings(out, _fewer(leaves, 6))
+	return out
+
+
+## Cuts a mesh with level planes, lowest first: the middle of each cut (its height as y), and how
+## far out it reaches. Planes that miss are left out.
+static func _slices(faces: PackedVector3Array) -> Array[Vector4]:
+	var count: int = roundi(1.0 / _SLICE)
+	var low: PackedVector2Array = PackedVector2Array()
+	var high: PackedVector2Array = PackedVector2Array()
+	low.resize(count)
+	high.resize(count)
+	low.fill(Vector2(INF, INF))
+	high.fill(Vector2(-INF, -INF))
+	for f: int in range(0, faces.size(), 3):
+		for e: int in 3:
+			var a: Vector3 = faces[f + e]
+			var b: Vector3 = faces[f + (e + 1) % 3]
+			if a.y > b.y:
+				var swap: Vector3 = a
+				a = b
+				b = swap
+			for k: int in range(maxi(ceili(a.y / _SLICE - _SLICE_START), 0), mini(ceili(b.y / _SLICE - _SLICE_START), count)):
+				var p: Vector3 = a.lerp(b, ((float(k) + _SLICE_START) * _SLICE - a.y) / (b.y - a.y))
+				low[k] = low[k].min(Vector2(p.x, p.z))
+				high[k] = high[k].max(Vector2(p.x, p.z))
+	var out: Array[Vector4] = []
+	for k: int in count:
+		if low[k].x < INF:
+			var middle: Vector2 = (low[k] + high[k]) * 0.5
+			var wide: Vector2 = high[k] - low[k]
+			out.append(Vector4(middle.x, (float(k) + _SLICE_START) * _SLICE, middle.y, maxf(wide.x, wide.y) * 0.5))
+	return out
+
+
+## At most this many of some rings, evenly picked, with the first and the last.
+static func _fewer(rings: Array[Vector4], most: int) -> Array[Vector4]:
+	if rings.size() <= most:
+		return rings
+	var out: Array[Vector4] = []
+	for k: int in most:
+		out.append(rings[roundi(float(k * (rings.size() - 1)) / float(most - 1))])
+	return out
+
+
+## A closed skin round a stack of rings, lowest first.
+static func _add_rings(out: PackedVector3Array, rings: Array[Vector4]) -> void:
+	for k: int in _SOLID_SIDES:
+		var a: Vector3 = Vector3(cos(TAU * float(k) / float(_SOLID_SIDES)), 0.0, sin(TAU * float(k) / float(_SOLID_SIDES)))
+		var b: Vector3 = Vector3(cos(TAU * float(k + 1) / float(_SOLID_SIDES)), 0.0, sin(TAU * float(k + 1) / float(_SOLID_SIDES)))
+		for r: int in rings.size():
+			var low: Vector3 = Vector3(rings[r].x, rings[r].y, rings[r].z)
+			if r == 0:
+				out.append_array([low, low + b * rings[r].w, low + a * rings[r].w])
+			if r == rings.size() - 1:
+				out.append_array([low, low + a * rings[r].w, low + b * rings[r].w])
+				continue
+			var high: Vector3 = Vector3(rings[r + 1].x, rings[r + 1].y, rings[r + 1].z)
+			var p: Array[Vector3] = [low + a * rings[r].w, low + b * rings[r].w, high + a * rings[r + 1].w, high + b * rings[r + 1].w]
+			out.append_array([p[0], p[1], p[2], p[1], p[3], p[2]])
