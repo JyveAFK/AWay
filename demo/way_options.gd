@@ -1,7 +1,7 @@
 class_name WayOptions
 extends RefCounted
-## What you pick on the options page, kept in a file for next time, and the title page's last choices, kept
-## until the game closes. All static, so the title page and the Way itself share it.
+## What you pick on the options page and the size of the tube, kept in a file for next time, and the title page's
+## other choices, kept until the game closes. All static, so the title page and the Way itself share it.
 ##
 ## Until you touch an option, what is set in the scene stays as it is. The loudness and the glider's camera
 ## distance are multiples of what the scene has. Tools (run with -s) never read or write the file.
@@ -16,6 +16,7 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 	&"hum_volume": 1.0,
 	&"water_volume": 1.0,
 	&"cloud_quality": WayClouds.Quality.MEDIUM,
+	&"cloud_height": 1000.0,
 	&"detail": Detail.MEDIUM,
 	&"render_scale": 1.0,
 	&"fullscreen": false,
@@ -27,23 +28,31 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 ## The glider's camera: how many times as far away as the scene has it, for close, medium and far.
 const GLIDER_CAMERAS: Array[float] = [0.7, 1.0, 1.6]
 
+## The least and most of each number that is not from 0 to 4.
+const RANGES: Dictionary[StringName, Vector2] = {&"cloud_height": Vector2(300.0, 5000.0)}
+
 const _SECTION: String = "options"
+const _TITLE: String = "title"
 # For low, medium and high detail. The first three multiply what the scene has, the last is added.
 const _VIEW: Array[float] = [0.65, 1.0, 1.4] # How far you see, and how far away the haze is.
 const _LOD: Array[float] = [0.8, 1.0, 1.25] # How far away the ground is still fine.
 const _TREES: Array[float] = [0.7, 1.0, 1.2] # Trees along one side of a cell.
 const _TREE_BOOST: Array[int] = [-1, 0, 0]
 
-## What Start was last pressed with: seed, width, clouds and trees. Empty = not yet.
+## What Start was last pressed with: seed, width, clouds, trees and end_cap. Empty = not yet.
 static var last_start: Dictionary[StringName, Variant] = {}
 
+## What the scene has for an option, shown until you touch it, where that can differ from DEFAULTS.
+static var in_scene: Dictionary[StringName, Variant] = {}
+
+static var _width: float = 0.0
 static var _chosen: Dictionary[StringName, Variant] = {} # Only the options you have touched.
 static var _loaded: bool = false
 
 
 static func read(key: StringName) -> Variant:
 	_load()
-	return _chosen.get(key, DEFAULTS[key])
+	return _chosen.get(key, in_scene.get(key, DEFAULTS[key]))
 
 
 ## Whether you have ever set it. If not, the scene decides.
@@ -57,6 +66,19 @@ static func choose(key: StringName, value: Variant) -> void:
 	_chosen[key] = value
 
 
+## Metres across the tube last picked on the title page, also the time before. 0 = never.
+static func read_width() -> float:
+	_load()
+	return _width
+
+
+## Keeps the size for next time.
+static func save_width(width: float) -> void:
+	_load()
+	_width = width
+	save()
+
+
 ## Writes the options to the file.
 static func save(path: String = FILE) -> void:
 	if path == FILE and _is_tool():
@@ -64,6 +86,8 @@ static func save(path: String = FILE) -> void:
 	var file: ConfigFile = ConfigFile.new()
 	for key: StringName in _chosen:
 		file.set_value(_SECTION, key, _chosen[key])
+	if _width > 0.0:
+		file.set_value(_TITLE, "width", _width)
 	var error: Error = file.save(path)
 	if error != OK:
 		push_warning("WayOptions: could not save %s (%s)." % [path, error_string(error)])
@@ -73,9 +97,13 @@ static func save(path: String = FILE) -> void:
 static func load_from(path: String) -> void:
 	_loaded = true
 	_chosen.clear()
+	_width = 0.0
 	var file: ConfigFile = ConfigFile.new()
 	if file.load(path) != OK:
 		return # Nothing saved yet.
+	var width: Variant = file.get_value(_TITLE, "width", 0.0)
+	if width is float and is_finite(width):
+		_width = maxf(width, 0.0)
 	for key: StringName in DEFAULTS:
 		var value: Variant = file.get_value(_SECTION, key, DEFAULTS[key])
 		if not file.has_section_key(_SECTION, key) or typeof(value) != typeof(DEFAULTS[key]):
@@ -83,7 +111,8 @@ static func load_from(path: String) -> void:
 		if value is int:
 			value = clampi(value, 0, 2) # Each of these is one of three.
 		elif value is float:
-			value = clampf(value, 0.0, 4.0)
+			var most: Vector2 = RANGES.get(key, Vector2(0.0, 4.0))
+			value = clampf(value, most.x, most.y)
 		_chosen[key] = value
 
 

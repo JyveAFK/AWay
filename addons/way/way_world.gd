@@ -21,6 +21,10 @@ signal progress(done: int, total: int)
 @export var settings: WaySettings
 ## The node the ground follows. Leave empty to follow the current camera.
 @export var target: Node3D
+## Closes the start of the Way, with the WayEndCap under this node. OFF = no cap or passage: the land, towns, water,
+## clouds and centre line go on behind the start as they do ahead, so you can fly either way for ever. That draws
+## more near the start. Set it before the start.
+@export var end_cap: bool = true
 
 @export_group("Distance")
 ## How far along the Way the ground is drawn, in metres. Keep the camera's far plane beyond
@@ -155,6 +159,7 @@ func _enter_tree() -> void:
 		return
 	if settings == null:
 		settings = WaySettings.new()
+	settings.endless = not end_cap
 	settings.prepare()
 	_radius = settings.radius()
 	_size = settings.cell_size()
@@ -273,9 +278,21 @@ func get_passage_length() -> float:
 	return _passage
 
 
+## The least far along the Way that something can be that keeps this many metres off the end cap, if there is one.
+func get_first_along(clearance: float = 0.0) -> float:
+	return start_margin + clearance if end_cap else -INF
+
+
+## Scene z where the light, the clouds and the water begin: at the start, or endlessly far back.
+func _find_beginning() -> float:
+	return -_origin if end_cap else -1.0e9
+
+
 ## Moves a scene position out of the end cap, whichever way is shorter: down the Way, or towards the
 ## middle of the opening. Anywhere else it stays as it is.
 func keep_off_start(p: Vector3, clearance: float) -> Vector3:
+	if not end_cap:
+		return p
 	var along: float = p.z + _origin
 	if along >= start_margin + clearance:
 		return p
@@ -353,6 +370,7 @@ func push_look() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_radius", _radius)
 		m.set_shader_parameter("way_start", -_origin)
+		m.set_shader_parameter("way_begins", _find_beginning())
 		m.set_shader_parameter("way_centre", _centre)
 		m.set_shader_parameter("haze_color", haze_color)
 		m.set_shader_parameter("haze_distance", haze_distance * get_look_scale())
@@ -427,7 +445,7 @@ func _process(_delta: float) -> void:
 	for i: int in 2:
 		var end: float = p.z + get_view_distance() * (1.0 if i == 1 else -1.0)
 		_far_ends[i].position = Vector3(_centre.x, _centre.y, end)
-		_far_ends[i].visible = end + _origin > 0.0
+		_far_ends[i].visible = not end_cap or end + _origin > 0.0
 	if p.distance_to(_last_select) > _size / float(1 << _levels) * 0.35:
 		_last_select = p
 		# Add finished cells first: _select() then works out what to show once for both.
@@ -515,6 +533,7 @@ func _cell_place(key: Vector3i) -> Vector3:
 func _push_origin() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_start", -_origin)
+		m.set_shader_parameter("way_begins", _find_beginning())
 		m.set_shader_parameter("way_centre", _centre)
 		m.set_shader_parameter("line_gap", get_line_gap())
 	if ground_material is ShaderMaterial:
@@ -529,8 +548,8 @@ func _select(p: Vector3) -> void:
 	_desired.clear()
 	_base.clear()
 	var split_now: Dictionary = {}
-	# Every big cell around the tube, as far as the view goes, and nothing behind the start.
-	for l: int in range(maxi(floori((_eye.z - get_view_distance()) / _size), 0), floori((_eye.z + get_view_distance()) / _size) + 1):
+	# Every big cell around the tube, as far as the view goes, and nothing behind an end cap.
+	for l: int in range(settings.first_along(floori((_eye.z - get_view_distance()) / _size)), floori((_eye.z + get_view_distance()) / _size) + 1):
 		for a: int in _around:
 			_base[Vector3i(0, a, l)] = true
 			_visit(Vector3i(0, a, l), split_now)
@@ -991,6 +1010,8 @@ func _make_materials() -> void:
 		add_material(ground_material)
 		WayFields.new(settings).apply(ground_material)
 		ground_material.set_shader_parameter("water_height", settings.water_level if settings.lakes else -10000.0)
+		ground_material.set_shader_parameter("snow", 1.0 if settings.snow else 0.0)
+		ground_material.set_shader_parameter("tree_line", settings.tree_line)
 		ground_material.set_shader_parameter("town_grid", Vector3(settings.town_block.x, settings.town_block.y, settings.street_width))
 	_push_origin()
 

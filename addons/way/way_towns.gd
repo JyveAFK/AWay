@@ -152,7 +152,7 @@ func _look_around(p: Vector3) -> void:
 	var along: float = _way.get_along(p)
 	_waiting.clear()
 	var distances: Dictionary = {}
-	for l: int in range(maxi(floori((along - reach) / size), 0), floori((along + reach) / size) + 1):
+	for l: int in range(_way.settings.first_along(floori((along - reach) / size)), floori((along + reach) / size) + 1):
 		for a: int in _way.settings.town_sites_around():
 			var site: Vector2i = Vector2i(a, l)
 			var distance: float = _site_middle(site).distance_to(p)

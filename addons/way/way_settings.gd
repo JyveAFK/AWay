@@ -25,6 +25,15 @@ extends Resource
 ## does not take many more cells. The smallest ones stay the same size.
 @export_range(500.0, 16000.0) var wanted_cell_size: float = 8000.0
 
+@export_group("Size of regions")
+## How many times bigger everything large is: plains and ranges of hills, lakes, wet and dry, cold and hot, and
+## settled regions. It multiplies biome_scale, lake_scale, moisture_scale, temperature_scale and settled_scale.
+## Hills keep their size and height.
+@export_range(0.1, 10.0, 0.05, "or_greater") var land_scale: float = 1.0
+## How much bigger they get by themselves in tubes wider than 10 km, on top of land_scale. 0 = not at all,
+## 1 = as much as the width. At 0.5 they are 1.7, 2.2 and 3 times bigger at 30, 50 and 90 km.
+@export_range(0.0, 1.0, 0.01) var land_scaling: float = 0.5
+
 @export_group("Biome noise (large)")
 ## Metres across one biome feature (plain, range of hills).
 @export var biome_scale: float = 9000.0
@@ -63,8 +72,10 @@ extends Resource
 @export_group("Climate")
 ## Metres across one wet or dry region. Dry = bare and sandy, wet = grass and forest.
 @export var moisture_scale: float = 8000.0
-## Metres across one cold or hot region. Cold = snow and conifers, hot = desert or palms.
+## Metres across one cold or hot region. Cold = conifers, and snow if it is on; hot = desert or palms.
 @export var temperature_scale: float = 15000.0
+## Snow in the cold and on high ground. OFF = cool grass in the cold, and bare rock above the tree line.
+@export var snow: bool = false
 ## Forest thins out around this height.
 @export var tree_line: float = 480.0
 ## Sand dunes in hot, dry places: height and length in metres. 0 = none.
@@ -102,9 +113,12 @@ extends Resource
 @export var town_block: Vector2 = Vector2(66.0, 46.0)
 @export var street_width: float = 7.0
 
+## The land goes on behind the start as well. WayWorld sets it, from its end_cap.
+var endless: bool = false
+
 const USUAL_WIDTH: float = 10000.0 ## Metres across: distances on other nodes are meant for this.
 const _LUT: int = 256
-const _TOWN_START: float = 1800.0 # No town nearer the start than this.
+const _TOWN_START: float = 1800.0 # No town nearer the end cap than this.
 
 var _biome: FastNoiseLite = FastNoiseLite.new()
 var _detail: FastNoiseLite = FastNoiseLite.new()
@@ -126,6 +140,17 @@ var _towns: Dictionary = {} # Vector2i(around, along) of each site looked at -> 
 ## Distance from the centre line to the ground (before hills).
 func radius() -> float:
 	return width * 0.5
+
+
+## How many times bigger than their own settings the large regions are (see land_scale).
+func get_land_scale() -> float:
+	return maxf(land_scale, 0.01) * pow(maxf(width / USUAL_WIDTH, 1.0), land_scaling)
+
+
+## The number of a cell, town site or the like along the Way, kept from going back past the start if there is
+## nothing behind it.
+func first_along(number: int) -> int:
+	return number if endless else maxi(number, 0)
 
 
 ## How many of the biggest cells fit around the tube.
@@ -170,13 +195,14 @@ static func _curve(points: Array) -> Curve:
 ## so worker threads can read them safely.
 func prepare() -> void:
 	ensure_defaults()
-	_setup(_biome, 0, 1.0 / biome_scale, 4, FastNoiseLite.FRACTAL_FBM)
+	var larger: float = get_land_scale()
+	_setup(_biome, 0, 1.0 / (biome_scale * larger), 4, FastNoiseLite.FRACTAL_FBM)
 	_setup(_detail, 1, 1.0 / detail_scale, detail_octaves, FastNoiseLite.FRACTAL_FBM)
 	_setup(_ridge, 2, 1.0 / (detail_scale * 1.7), maxi(detail_octaves - 1, 1), FastNoiseLite.FRACTAL_RIDGED)
-	_setup(_moist, 3, 1.0 / moisture_scale, 6, FastNoiseLite.FRACTAL_FBM)
-	_setup(_warmth, 4, 1.0 / temperature_scale, 2, FastNoiseLite.FRACTAL_FBM)
-	_setup(_settled, 5, 1.0 / settled_scale, 4, FastNoiseLite.FRACTAL_FBM)
-	_setup(_lake, 6, 1.0 / lake_scale, 3, FastNoiseLite.FRACTAL_FBM)
+	_setup(_moist, 3, 1.0 / (moisture_scale * larger), 6, FastNoiseLite.FRACTAL_FBM)
+	_setup(_warmth, 4, 1.0 / (temperature_scale * larger), 2, FastNoiseLite.FRACTAL_FBM)
+	_setup(_settled, 5, 1.0 / (settled_scale * larger), 4, FastNoiseLite.FRACTAL_FBM)
+	_setup(_lake, 6, 1.0 / (lake_scale * larger), 3, FastNoiseLite.FRACTAL_FBM)
 	_setup(_dune, 7, 1.0 / dune_scale, 2, FastNoiseLite.FRACTAL_RIDGED)
 	_height_lut = _bake(height_curve)
 	_rough_lut = _bake(roughness_curve)
@@ -288,7 +314,7 @@ func moisture_at(x: float, y: float, along: float) -> float:
 	return clampf(_moist.get_noise_3d(x, y, along) * 0.9 + 0.5, 0.0, 1.0)
 
 
-## 0 = cold (snow below about 0.3), 1 = hot (desert or palms above about 0.62). Before height is
+## 0 = cold (snow below about 0.3, if it is on), 1 = hot (desert or palms above about 0.62). Before height is
 ## counted: high ground is colder (see way_ground.gdshader and WayTreePlacer).
 func temperature_at(x: float, y: float, along: float) -> float:
 	return clampf(_warmth.get_noise_3d(x, y, along) + 0.55, 0.0, 1.0)
@@ -319,7 +345,7 @@ func tree_room(h: float) -> float:
 	return smoothstep(1.0, 5.0, above_water(h)) * smoothstep(tree_line * 1.2, tree_line * 0.8, h)
 
 
-## Farmland from 0 to 1 (fields show from about 0.5): settled, neither desert nor snow, off the
+## Farmland from 0 to 1 (fields show from about 0.5): settled, neither too hot nor too cold, off the
 ## shore and the steep ground.
 func farm_cover(settled: float, moist: float, warm: float, h: float, steep: float) -> float:
 	if not farmland:
@@ -386,7 +412,7 @@ func town_on(site: Vector2i) -> WayTown:
 
 
 func _find_town(site: Vector2i) -> WayTown:
-	if not towns or site.y < 0 or WayHash.unit(site.x, site.y, seed + 40) >= town_chance:
+	if not towns or site.y < first_along(site.y) or WayHash.unit(site.x, site.y, seed + 40) >= town_chance:
 		return null
 	var size: float = town_site_size()
 	var town: WayTown = WayTown.new()
@@ -396,7 +422,7 @@ func _find_town(site: Vector2i) -> WayTown:
 	# Room for the levelled edge inside the site, so neighbouring sites never meet.
 	town.radius = minf(lerpf(town_radius.x, town_radius.y, WayHash.unit(site.x, site.y, seed + 43)), size * 0.33 / WayTown.LEVEL_END)
 	town.turn = WayHash.unit(site.x, site.y, seed + 44) * PI
-	if town.along < _TOWN_START + town.radius * WayTown.LEVEL_END:
+	if not endless and town.along < _TOWN_START + town.radius * WayTown.LEVEL_END:
 		return null
 	# The land has to suit: settled, not too hot, cold, steep or wet, over the whole town.
 	var middle: Vector2 = wall_point(town.around)

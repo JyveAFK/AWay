@@ -29,7 +29,7 @@ extends Node3D
 @export var along: float = 10000.0
 ## Off = parked.
 @export var moving: bool = false
-## Metres per second while moving is on. Below 0 it goes back towards the start, and stops there.
+## Metres per second while moving is on. Below 0 it goes back towards the start, and stops at the end cap.
 @export_range(-1000.0, 1000.0, 1.0) var speed: float = 50.0
 
 @export_group("Gravity and solid")
@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 
 
 func _keep_in() -> void:
-	along = maxf(along, _way.start_margin + size * 0.5) # Not into the end cap.
+	along = maxf(along, _way.get_first_along(size * 0.5)) # Not into the end cap.
 
 
 ## Puts the city, and the gap in the line, where along says, smoothly between physics frames. The world moves back before this runs

@@ -3,6 +3,8 @@ extends Node3D
 ## The end cap closing the start of the Way: a rock wall with an opening in the middle, where the
 ## centre line comes in from the earlier chambers. Put it under a WayWorld.
 ##
+## It is not made at all if end_cap is off on the WayWorld.
+##
 ## You can fly into the opening and down the passage behind it, as far as its end. The chambers
 ## themselves are not here: until you give it a chamber_scene, there is only their light.
 
@@ -54,6 +56,9 @@ func _ready() -> void:
 	_way = get_parent() as WayWorld
 	if _way == null:
 		push_warning("WayEndCap: put this node under a WayWorld.")
+		set_process(false)
+		return
+	if not _way.end_cap:
 		set_process(false)
 		return
 	_place()

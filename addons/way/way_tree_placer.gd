@@ -73,7 +73,7 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 		out.append(buffer)
 	var all_around: int = (s.cells_around() << key.x) * t
 	var rim: int = ceili(reach / size * float(t)) # Squares looked at outside the cell.
-	for tj: int in range(-mini(rim, key.z * t), t + rim):
+	for tj: int in range(-rim if s.endless else -mini(rim, key.z * t), t + rim):
 		for ti: int in range(-rim, t + rim):
 			var outside: bool = ti < 0 or tj < 0 or ti >= t or tj >= t
 			var gx: int = key.y * t + ti
@@ -190,7 +190,7 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			buffer[custom] = rank
 			buffer[custom + 1] = WayHash.unit(fx, fz, 17) # Tint.
 			buffer[custom + 2] = autumn(warm) * (1.0 if WayHash.unit(fx, fz, 19) > 0.3 else 0.3) if kind == Kind.BROADLEAF else 0.0
-			buffer[custom + 3] = smoothstep(0.29, 0.22, warm - maxf(ground - 150.0, 0.0) * 0.00035)
+			buffer[custom + 3] = smoothstep(0.29, 0.22, warm - maxf(ground - 150.0, 0.0) * 0.00035) if s.snow else 0.0
 			counts[kind] += 1
 	for kind: int in 3:
 		out[kind].resize(counts[kind] * stride)

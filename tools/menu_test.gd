@@ -71,6 +71,7 @@ func _run() -> void:
 	title.get_node("%Options").pressed.emit()
 	await process_frame
 	var page: WayOptionsPage = title._options
+	_check(page.find_child("cloud_height", true, false).value == 1000.0, "it starts with clouds at 1000 m")
 	_check(page.visible and not title.get_node("Middle").visible, "Options opens the page in place of the title")
 	_pick(page, "detail", WayOptions.Detail.LOW)
 	await _shoot("title_options")
@@ -107,6 +108,7 @@ func _run() -> void:
 	page = menu._options
 	_check(page.find_child("cloud_quality", true, false).selected == WayClouds.Quality.HIGH, "the page shows what K chose")
 	_pick(page, "cloud_quality", WayClouds.Quality.LOW)
+	page.find_child("cloud_height", true, false).value = 2500.0
 	page.find_child("master_volume", true, false).value = 0.5
 	page.find_child("wind_volume", true, false).value = 0.5
 	page.find_child("hum_volume", true, false).value = 0.0
@@ -118,6 +120,7 @@ func _run() -> void:
 	page.find_child("autoplay", true, false).button_pressed = false
 	await _shoot("options")
 	_check(clouds.quality == WayClouds.Quality.LOW, "cloud quality")
+	_check(clouds.cloud_height == 2500.0 and absf(way.get_radius() - clouds.get_base_radius() - 2500.0) < 0.1, "cloud height")
 	_check(is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.5), "master volume")
 	var was: WaySound = plain.get_node("Way/Sound")
 	_check(absf(way.sound.wind_db - was.wind_db + 6.02) < 0.01 and way.sound.hum_db < -200.0 and absf(way.sound.water_db - was.water_db + 12.04) < 0.01, "wind, hum and water volumes")
@@ -143,18 +146,32 @@ func _run() -> void:
 	camera._looking = false
 	_check(absf(turned[1] / turned[0] - 2.0) < 0.05, "twice the sensitivity turns twice as far")
 
+	WayOptions.save_width(50000.0) # (To the player's own file it saves nothing here.)
 	WayOptions.save(_FILE)
 	var saved: Dictionary = WayOptions._chosen.duplicate()
 	WayOptions.load_from("user://not_there.cfg")
-	_check(WayOptions.read(&"master_volume") == 1.0 and not WayOptions.is_chosen(&"detail"), "no file: everything as in the scene")
+	_check(WayOptions.read(&"master_volume") == 1.0 and not WayOptions.is_chosen(&"detail") and WayOptions.read_width() == 0.0, "no file: everything as in the scene")
 	WayOptions.load_from(_FILE)
-	_check(WayOptions._chosen == saved and saved.size() == 11, "saved and read back (%d options)" % saved.size())
+	_check(WayOptions._chosen == saved and saved.size() == 12, "saved and read back (%d options)" % saved.size())
+	_check(WayOptions.read_width() == 50000.0, "the size too")
+	var started: Dictionary = WayOptions.last_start.duplicate()
+	WayOptions.last_start.clear() # As after closing the game.
+	var fresh: Control = load("res://demo/title.tscn").instantiate()
+	root.add_child(fresh)
+	_check(fresh.get_node("%Size").selected == 2 and fresh.get_node("%Seed").value == 1.0, "the title page opens with the saved size")
+	fresh.get_node("%Size").select(3)
+	fresh.get_node("%Size").item_selected.emit(3)
+	_check(WayOptions.read_width() == 90000.0, "picking a size keeps it")
+	fresh.free()
+	WayOptions.last_start.assign(started)
 	var broken: ConfigFile = ConfigFile.new()
 	broken.set_value("options", "detail", 99)
 	broken.set_value("options", "wind_volume", "loud")
+	broken.set_value("options", "cloud_height", 1.0e9)
+	broken.set_value("title", "width", "wide")
 	broken.save(_FILE)
 	WayOptions.load_from(_FILE)
-	_check(WayOptions.read(&"detail") == 2 and WayOptions.read(&"wind_volume") == 1.0, "nonsense in the file does no harm")
+	_check(WayOptions.read(&"detail") == 2 and WayOptions.read(&"wind_volume") == 1.0 and WayOptions.read(&"cloud_height") == 5000.0 and WayOptions.read_width() == 0.0, "nonsense in the file does no harm")
 	WayOptions._chosen.assign(saved)
 	DirAccess.remove_absolute(_FILE)
 

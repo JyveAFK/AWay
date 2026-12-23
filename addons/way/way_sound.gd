@@ -1,11 +1,12 @@
 class_name WaySound
 extends Node3D
-## What you hear: wind that rises with speed and height, a hum near the centre line, and water
+## What you hear: wind that rises with speed and height while you glide, a hum near the centre line, and water
 ## lapping near the lakes. Put it under a WayWorld. Everything can be changed while running.
 ##
-## The wind follows the current camera's own movement. Something that flies by itself can give its
-## airspeed instead: while it flies, have it in the group "way_flyer", with a method
+## The wind is that of something that flies by itself, such as the glider: while it flies, have it in the group
+## "way_flyer", with a method
 ## get_airspeed() -> float (metres per second) and, if you like, get_turbulence() -> float (0 to 1).
+## With wind_only_gliding off there is wind at other times too, by the camera's own movement.
 
 ## Off = everything fades to silence.
 @export var enabled: bool = true
@@ -13,6 +14,8 @@ extends Node3D
 @export var bus: StringName = &"Master"
 
 @export_group("Wind")
+## Silent unless something in the group "way_flyer" is flying. OFF = also when flying freely, walking or still.
+@export var wind_only_gliding: bool = true
 ## Loudness at full_speed, in dB.
 @export_range(-60.0, 12.0, 0.5) var wind_db: float = -3.0
 ## Metres per second at which the wind is rushing. Beyond that it still gets a little louder and
@@ -160,8 +163,10 @@ func _fade(player: Node, to_db: float, rate: float, delta: float) -> void:
 func _blow(height: float, sunk: bool, delta: float) -> void:
 	_airspeed = _speed
 	var rough: float = 0.0
+	var gliding: bool = false
 	for flyer: Node in get_tree().get_nodes_in_group(&"way_flyer"):
 		if flyer.has_method(&"get_airspeed"):
+			gliding = true
 			_airspeed = flyer.get_airspeed()
 			if flyer.has_method(&"get_turbulence"):
 				rough = clampf(flyer.get_turbulence(), 0.0, 1.0)
@@ -173,7 +178,7 @@ func _blow(height: float, sunk: bool, delta: float) -> void:
 	if fastest_speed > full_speed:
 		over = clampf(log(maxf(air / full_speed, 1.0)) / log(fastest_speed / full_speed), 0.0, 1.0)
 	var gusts: float = rough * 5.0 * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.011))
-	_fade(_wind, _SILENT if sunk else wind_db - 26.0 * (1.0 - t) + 3.0 * over + gusts, 2.0, delta)
+	_fade(_wind, _SILENT if sunk or (wind_only_gliding and not gliding) else wind_db - 26.0 * (1.0 - t) + 3.0 * over + gusts, 2.0, delta)
 	_wind.pitch_scale = lerpf(0.7, 1.4, t) + 0.6 * over + rough * 0.15
 
 
@@ -181,7 +186,8 @@ func _blow(height: float, sunk: bool, delta: float) -> void:
 func _find_hum(p: Vector3) -> float:
 	var gap: Vector4 = _way.get_line_gap()
 	var dark: float = maxf(gap.y + gap.z * 0.5 - absf(p.z - gap.x), 0.0) * gap.w
-	dark = maxf(dark, -_way.get_along(p)) # The line begins at the start.
+	if _way.end_cap:
+		dark = maxf(dark, -_way.get_along(p)) # The line begins at the start.
 	var near: float = clampf(1.0 - Vector2(_way.radius_of(p), dark).length() / hum_reach, 0.0, 1.0)
 	return near * near
 
@@ -206,7 +212,7 @@ func _look_for_water(p: Vector3) -> void:
 		var way_out: Vector2 = Vector2.from_angle(TAU * float(_look % _SPOKES) / _SPOKES) * out
 		var angle: float = _way.angle_of(p) + way_out.x / level
 		var along: float = _way.get_along(p) + way_out.y
-		if along >= 0.0:
+		if along >= 0.0 or not _way.end_cap:
 			if settings.height(angle, along) < settings.water_level:
 				var to: Vector3 = _way.point(angle, level, along - _way.get_origin()) - p
 				var near: float = clampf(1.0 - to.length() / water_reach, 0.0, 1.0)

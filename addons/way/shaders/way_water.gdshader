@@ -22,8 +22,8 @@ varying vec3 world_pos;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Nothing behind the start.
-	VERTEX.z += max(way_start - world_pos.z, 0.0);
-	world_pos.z = max(world_pos.z, way_start);
+	VERTEX.z += max(way_begins - world_pos.z, 0.0);
+	world_pos.z = max(world_pos.z, way_begins);
 }
 
 void fragment() {

@@ -35,6 +35,7 @@ func _ready() -> void:
 	for child: Node in way.get_children():
 		if child is WayClouds:
 			_clouds = child
+			WayOptions.in_scene[&"cloud_height"] = _clouds.cloud_height
 	if way.sound != null:
 		_wind_db = way.sound.wind_db
 		_hum_db = way.sound.hum_db
@@ -137,6 +138,9 @@ func _apply(key: StringName) -> void:
 		&"cloud_quality":
 			if _clouds != null:
 				_clouds.quality = value
+		&"cloud_height":
+			if _clouds != null:
+				_clouds.cloud_height = value
 		&"glider_camera":
 			if glider != null:
 				glider.view_distance = _view_distance * WayOptions.GLIDER_CAMERAS[value]

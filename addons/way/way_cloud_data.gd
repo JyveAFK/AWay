@@ -51,9 +51,9 @@ func voxel_size() -> Vector3:
 
 
 ## How far a stored distance may be over the true one, in metres: reading between voxels spreads
-## the cloud by up to one, and a byte only holds 256 steps.
+## the cloud by up to one and a little over, and a byte only holds 256 steps.
 func margin() -> float:
-	return voxel_size().length() * 0.9 + reach / 127.0
+	return voxel_size().length() * 1.1 + reach / 127.0
 
 
 func make_shape() -> ImageTexture3D:

@@ -166,7 +166,7 @@ func _stay_up() -> void:
 		var to: float = float_at if _swimming else lowest + 1.0
 		p += up * maxf(to - height, 0.0)
 		velocity -= up * minf(velocity.dot(up), 0.0)
-	p.z = maxf(p.z, way.start_margin - way.get_origin())
+	p.z = maxf(p.z, way.get_first_along() - way.get_origin())
 	global_position = p
 
 
