@@ -43,7 +43,8 @@ func start() -> void:
 	# With no gravity there would be no coming down, so start on the ground.
 	var highest: float = drop_height if pull != Vector3.ZERO or way.physics == null else 0.5
 	var above: float = way.get_radius() - way.get_surface_height(p) - WayFrame.radius_of(p)
-	global_position = p - up * maxf(above - highest, 0.0)
+	# (Coming down from the opening in the end cap, you land in front of it.)
+	global_position = way.keep_off_start(p - up * maxf(above - highest, 0.0), 0.5)
 	velocity = -up * 2.0
 	_swimming = false
 	_before = global_position

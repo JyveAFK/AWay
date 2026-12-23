@@ -71,7 +71,7 @@ signal progress(done: int, total: int)
 ## the vertex data, and shaders/way_light.gdshaderinc for light from the centre line and haze.
 @export var ground_material: Material
 
-## How far from the start keep_inside() stops things, in metres. The rock end cap sets it.
+## How far from the start keep_inside() stops things, in metres. The end cap sets it (set_start()).
 var start_margin: float = 0.0
 ## Set by a WayTrees node under this one.
 var trees: WayTrees
@@ -122,6 +122,10 @@ var _radius: float = 0.0
 var _materials: Array[ShaderMaterial] = [] # All get the light and haze values.
 var _far_ends: Array[MeshInstance3D] = [] # Haze discs closing the view, behind and ahead.
 var _light_values: Dictionary = {} # Set by WayLight.
+var _opening: float = 0.0 # The opening in the end cap: its radius, how far back it goes,
+var _passage: float = 0.0
+var _mouth: float = 0.0 # where it begins, and how far out the cap has sloped up to start_margin.
+var _brim: float = 0.0
 var _gap: Vector4 = Vector4.ZERO # The gap in the line: how far along, half its length, fade, dimming.
 
 
@@ -192,10 +196,48 @@ func get_surface_height(p: Vector3) -> float:
 	return maxf(h, settings.water_level) if settings.lakes else h
 
 
+## Says where the end cap is: how far it reaches into the Way, and the opening in it, if any: its
+## radius, how far it goes back behind the start, how far down the Way its mouth is, and the distance
+## from the centre line by which the cap has sloped up from there to its full reach.
+func set_start(margin: float, opening: float = 0.0, passage: float = 0.0, mouth: float = 0.0, brim: float = 0.0) -> void:
+	start_margin = margin
+	_opening = opening
+	_passage = passage if opening > 0.0 else 0.0
+	_mouth = mouth
+	_brim = brim
+
+
+## How far the passage behind the end cap goes back from the start, in metres. 0 = there is none.
+func get_passage_length() -> float:
+	return _passage
+
+
+## Moves a scene position out of the end cap, whichever way is shorter: down the Way, or towards the
+## middle of the opening. Anywhere else it stays as it is.
+func keep_off_start(p: Vector3, clearance: float) -> Vector3:
+	var along: float = p.z + _origin
+	if along >= start_margin + clearance:
+		return p
+	var r: float = WayFrame.radius_of(p)
+	var limit: float = start_margin
+	if _opening > 0.0:
+		var most: float = maxf(_opening - clearance, 0.0)
+		if r < _brim:
+			limit = lerpf(_mouth, start_margin, clampf(inverse_lerp(_opening, _brim, r), 0.0, 1.0))
+		if r <= most or (along < _mouth + clearance and r - most < limit + clearance - along):
+			if r > most:
+				p.x *= most / r
+				p.y *= most / r
+			p.z = maxf(p.z, clearance - _passage - _origin)
+			return p
+	p.z = maxf(p.z, limit + clearance - _origin)
+	return p
+
+
 ## Moves a scene position back inside: at least clearance metres above the ground and the water,
-## and not behind the start.
+## and not in or behind the end cap.
 func keep_inside(p: Vector3, clearance: float) -> Vector3:
-	p.z = maxf(p.z, start_margin + clearance - _origin)
+	p = keep_off_start(p, clearance)
 	var most: float = _radius - get_surface_height(p) - clearance
 	var r: float = WayFrame.radius_of(p)
 	if r > most:
