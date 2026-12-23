@@ -1,8 +1,11 @@
 extends Camera3D
 ## Free-flight camera for the demo. Right mouse button (or Tab) to look, WASD to fly,
-## Q/E down/up, Z/C roll, Shift to go fast, mouse wheel to change speed, G for feet to the wall.
+## Q/E down/up, Z/C roll, Shift to go fast, mouse wheel to change speed, G for feet to the wall,
+## F to walk (see walker.gd), which borrows this camera and its looking about.
 
 @export var way: WayWorld
+## Takes over from flying when you press F.
+@export var walker: CharacterBody3D
 @export var speed: float = 300.0
 @export var boost: float = 8.0
 @export var min_clearance: float = 3.0
@@ -19,6 +22,7 @@ const _LOOK: float = 0.0025
 const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down, in radians.
 
 var _looking: bool = false
+var _walking: bool = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -34,6 +38,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_looking(not _looking)
 		elif event.keycode == KEY_G:
 			feet_to_wall = not feet_to_wall
+		elif event.keycode == KEY_F and walker != null:
+			set_walking(not _walking)
 	elif event is InputEventMouseMotion and _looking:
 		look(event.relative)
 
@@ -43,8 +49,23 @@ func _set_looking(on: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 
 
+## Changes between walking and flying.
+func set_walking(on: bool) -> void:
+	_walking = on
+	if on:
+		walker.start()
+	else:
+		walker.stop()
+
+
+func is_walking() -> bool:
+	return _walking
+
+
 ## How strongly the feet are held towards the wall here: 0 near the centre line, 1 well away.
 func hold() -> float:
+	if _walking:
+		return 1.0
 	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position)) if feet_to_wall else 0.0
 
 
@@ -75,8 +96,14 @@ func fly(offset: Vector3, delta: float) -> void:
 		var r: float = WayFrame.radius_of(before)
 		var around: float = offset.dot(Vector3(above.y, -above.x, 0.0))
 		after = after.lerp(WayFrame.point(WayFrame.angle_of(before) + around / r, r - offset.dot(above), after.z), held)
-	global_position = way.keep_inside(after, min_clearance) if way != null else after
-	held = hold()
+	move_to(way.keep_inside(after, min_clearance) if way != null else after, delta)
+
+
+## Puts the camera somewhere near, turning it with the land and levelling it where the feet are held.
+func move_to(p: Vector3, delta: float) -> void:
+	var before: Vector3 = global_position
+	global_position = p
+	var held: float = hold()
 	if held <= 0.0:
 		return
 	var turned: float = angle_difference(WayFrame.angle_of(before), WayFrame.angle_of(global_position))
@@ -94,6 +121,8 @@ func fly(offset: Vector3, delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _walking:
+		return
 	var move: Vector3 = Vector3.ZERO
 	if Input.is_key_pressed(KEY_W): move.z -= 1.0
 	if Input.is_key_pressed(KEY_S): move.z += 1.0

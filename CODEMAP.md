@@ -18,6 +18,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   sites, which `WayTowns` loads by itself.
 - Light and haze are worked out in the shaders. `WayWorld.push_look()` sends the values to every
   material given to `WayWorld.add_material()`.
+- `WayPhysics`, also a child, pulls every RigidBody3D in the scene outwards and makes the ground solid near
+  them and near characters. It switches off Godot's own gravity. Ask `way.physics.gravity_at()` for the pull.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -40,6 +42,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_placeholders.gd` | The built-in buildings. | Used by the prop set |
 | `way_city.gd` | The floating city's size, place, movement and gap in the line. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
 | `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
+| `way_physics.gd` | Gravity, solid ground near moving things, and moving those back with the world. | World, ground tile |
+| `way_ground_tile.gd` | One square of solid ground, matching the drawn cells. Built on a worker thread. | Settings; same points and triangles as `way_cell_builder.gd`, keep in step |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
@@ -66,7 +70,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 - `demo.tscn` (the main scene) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
-- `fly_camera.gd`: flying, and keeping the feet to the wall. `hud.gd`: the read-out.
+- `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking.
+- `walker.gd`: walking, jumping and swimming. It carries the fly camera, so there is only one camera.
+- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the read-out.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
 
@@ -78,9 +84,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
+| `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The five tests fail with an exit code.
+The six tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -93,5 +100,6 @@ The five tests fail with an exit code.
 - **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`.
+- **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

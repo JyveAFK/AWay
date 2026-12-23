@@ -4,9 +4,9 @@ For a new Claude project starting this from nothing. Written 22 December 2026, b
 exists. It holds what Jyve has decided, how Jyve likes to work, what we suggest, and which existing
 code is worth reusing.
 
-**Status, 23 December 2026: steps 1 to 3 of the suggested order are built, with lakes added to step 2.
-Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Do not build the later steps until
-Jyve says "build".**
+**Status, 23 December 2026: all four steps of the suggested order are built, with lakes added to step 2.
+Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Only the
+land is solid: not the city, buildings or trees. Do not build anything more until Jyve says "build".**
 
 ## The idea
 
@@ -196,8 +196,8 @@ main tunnel, and a straight tube has no need of it.
 Ask Jyve when each one matters. The suggestion is what to assume until then.
 
 1. **How big is the city, and how fast does it move?** Answered: both are settings, 1 km and parked to start.
-2. **With the gravity option off, what happens?** Suggest weightless.
-3. **Does gravity fade near the centre line?** Suggest yes, to weightless on the line.
+2. **With the gravity option off, what happens?** Answered: weightless.
+3. **Does gravity fade near the centre line?** Answered: yes, over 1500 m, as a setting.
 4. **What does the end cap look like?** Suggest a plain rock wall, with a slot for Jyve's own scene.
 5. **Rivers and lakes?** Suggest lakes first; the tunnel's river code does not fit here.
 6. **How far should you see?** Decide by eye and by frame rate in the first build.
