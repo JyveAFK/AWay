@@ -31,6 +31,7 @@ func _run() -> void:
 	var towns: WayTowns = way.get_node("Towns")
 	way.target_fps = 0
 	scene.get_node("HUD").visible = OS.get_cmdline_user_args().has("--hud")
+	scene.get_node("HUD/Info").shown = true
 	camera.set_process(false)
 	camera.set_process_unhandled_input(false)
 	var custom: Array = []

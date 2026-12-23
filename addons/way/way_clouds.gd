@@ -32,6 +32,9 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export_range(0.1, 1.0) var cloud_scale: float = 1.0
 ## Metres per second the clouds drift along the Way. Below 0 = towards the start.
 @export_range(-100.0, 100.0, 0.5) var drift: float = 8.0
+## Metres per second the clouds turn round the centre line, measured at their flat bases. Above 0 =
+## clockwise, looking down the Way. Together with drift they corkscrew.
+@export_range(-100.0, 100.0, 0.5) var spin: float = 0.0
 
 @export_group("Look")
 ## How quickly cloud stops light. Lower = mistier.
@@ -69,6 +72,7 @@ var _sheet: MeshInstance3D
 var _sheet_material: ShaderMaterial
 var _scale: float = 1.0 # Block metres to scene metres.
 var _drifted: float = 0.0 # Metres since the start.
+var _turned: float = 0.0 # Radians round the centre line since the start.
 var _frame: int = 0
 var _last_valid: bool = false
 var _last_view: Projection = Projection.IDENTITY
@@ -186,7 +190,9 @@ func _on_origin_shifted(offset: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	var turn_now: float = spin * delta / get_base_radius()
 	_drifted += drift * delta
+	_turned += turn_now
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var on: bool = enabled and amount > 0.0 and is_visible_in_tree() and camera != null
 	_sheet.visible = on
@@ -214,24 +220,30 @@ func _process(delta: float) -> void:
 	var m: ShaderMaterial = _marches[turn]
 	var image: ViewportTexture = _views[turn].get_texture()
 	var along: float = fposmod(_way.get_origin() - _drifted, data.tile_size * _scale)
+	var turn_round: float = fposmod(_turned, TAU)
 	m.set_shader_parameter("camera_position", eye.origin)
 	m.set_shader_parameter("camera_basis", eye.basis)
 	m.set_shader_parameter("inverse_projection", projection.inverse())
 	m.set_shader_parameter("last_view_projection", _last_view)
 	m.set_shader_parameter("last_image_valid", _last_valid)
 	m.set_shader_parameter("moved_along", drift * delta)
+	m.set_shader_parameter("moved_turn", Vector2.from_angle(turn_now))
 	m.set_shader_parameter("frame", _frame)
 	m.set_shader_parameter("color_size", color_size)
 	m.set_shader_parameter("cloud_along", along)
+	m.set_shader_parameter("cloud_turn", turn_round)
 	# The noise slides through the clouds a little, so they change shape as they go.
 	m.set_shader_parameter("billow_along", fposmod(_way.get_origin() - _drifted * 1.3, 600.0 * _scale))
 	m.set_shader_parameter("wisp_along", fposmod(_way.get_origin() - _drifted * 1.6, 170.0 * _scale))
+	m.set_shader_parameter("billow_turn", Vector2.from_angle(fposmod(_turned * 1.3, TAU)))
+	m.set_shader_parameter("wisp_turn", Vector2.from_angle(fposmod(_turned * 1.6, TAU)))
 	_push_look(m)
 	_views[turn].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 	_sheet_material.set_shader_parameter("cloud_image", image)
 	_sheet_material.set_shader_parameter("color_size", color_size)
 	_sheet_material.set_shader_parameter("cloud_along", along)
+	_sheet_material.set_shader_parameter("cloud_turn", turn_round)
 	_sheet_material.set_shader_parameter("cloud_amount", amount)
 	_sheet_material.set_shader_parameter("shadows", shadows)
 	_show_line(image, float(color_size.x) / float(image_size.x))

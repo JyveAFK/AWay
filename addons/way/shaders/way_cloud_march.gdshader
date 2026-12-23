@@ -25,6 +25,7 @@ uniform mat3 camera_basis;
 uniform mat4 inverse_projection;
 uniform mat4 last_view_projection;
 uniform float moved_along = 0.0; // Metres the clouds drifted since the last frame.
+uniform vec2 moved_turn = vec2(1.0, 0.0); // And how far they turned: cosine and sine.
 
 uniform vec3 light_color = vec3(1.5);
 uniform vec3 shade_color = vec3(0.3); // Light from all round, at the tops.
@@ -36,6 +37,8 @@ uniform float billow_size = 600.0;
 uniform float wisp_size = 170.0;
 uniform float billow_along = 0.0;
 uniform float wisp_along = 0.0;
+uniform vec2 billow_turn = vec2(1.0, 0.0); // Cosine and sine, like moved_turn.
+uniform vec2 wisp_turn = vec2(1.0, 0.0);
 uniform float draw_distance = 45000.0;
 
 uniform int max_steps = 96;
@@ -72,14 +75,19 @@ vec2 read_shape(vec3 world) {
 	return vec2((raw.r * 2.0 - 1.0) * shape_reach, raw.g);
 }
 
+// Where something turning with the clouds was before they turned this far (cosine and sine).
+vec3 turned_back(vec3 world, vec2 turn) {
+	return vec3(world.x * turn.x + world.y * turn.y, world.y * turn.x - world.x * turn.y, world.z);
+}
+
 float cloud_density(vec3 world, float base, float far, bool fine) {
 	if (base <= 0.0) {
 		return 0.0;
 	}
-	float low = textureLod(billows, (world + vec3(0.0, 0.0, billow_along)) / billow_size, 0.0).r;
+	float low = textureLod(billows, (turned_back(world, billow_turn) + vec3(0.0, 0.0, billow_along)) / billow_size, 0.0).r;
 	float d = above(base, (1.0 - low) * erosion);
 	if (fine && d > 0.0 && far < WISPS_UNTIL * 2.0) {
-		float high = textureLod(wisps, (world + vec3(0.0, 0.0, wisp_along)) / wisp_size, 0.0).r;
+		float high = textureLod(wisps, (turned_back(world, wisp_turn) + vec3(0.0, 0.0, wisp_along)) / wisp_size, 0.0).r;
 		d = above(d, (1.0 - high) * edge_erosion * (1.0 - smoothstep(WISPS_UNTIL, WISPS_UNTIL * 2.0, far)) * (1.0 - d));
 	}
 	return d;
@@ -144,10 +152,15 @@ vec2 cross_clouds(vec3 from, vec3 ray, bool far_side) {
 	return clamp(far_side ? vec2(max(inner.y, outer.x), outer.y) : vec2(outer.x, min(inner.x, outer.y)), 0.0, most);
 }
 
-// Where on the screen (0 to 1) a piece of cloud was last frame. Outside that if it was not in view.
+// Where on the screen (0 to 1) a place was last frame. Outside that if it was not in view.
 vec2 last_place(vec3 world) {
-	vec4 clip = last_view_projection * vec4(world - vec3(0.0, 0.0, moved_along), 1.0);
+	vec4 clip = last_view_projection * vec4(world, 1.0);
 	return clip.w > 0.0 ? vec2(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w) : vec2(-1.0);
+}
+
+// The same for a piece of cloud, which has moved since.
+vec2 last_cloud_place(vec3 world) {
+	return last_place(turned_back(world, moved_turn) - vec3(0.0, 0.0, moved_along));
 }
 
 void fragment() {
@@ -247,7 +260,7 @@ void fragment() {
 			now = vec4(steps >= max_steps ? vec3(1.0, 0.0, 0.0) : mix(vec3(0.02, 0.05, 0.3), vec3(1.0, 0.9, 0.1), heat), 1.0);
 		} else if (last_image_valid) {
 			// Where this piece of cloud was on the screen last frame.
-			vec2 was = last_place(camera_position + ray * distance_seen);
+			vec2 was = last_cloud_place(camera_position + ray * distance_seen);
 			if (was == clamp(was, 0.0, 1.0)) {
 				vec2 image = vec2(textureSize(last_image, 0));
 				float width = float(color_size.x);
@@ -259,7 +272,7 @@ void fragment() {
 				if ((entry_was < 0.0) != (entry < 0.0)) {
 					// Cloud on one side only. Trust it less if it has slid across what is behind it, or
 					// it would leave a trail. Otherwise it is thin cloud that some steps miss.
-					vec2 slid = last_place(camera_position + ray * max(entry, entry_was)) - last_place(camera_position + ray * draw_distance);
+					vec2 slid = last_cloud_place(camera_position + ray * max(entry, entry_was)) - last_place(camera_position + ray * draw_distance);
 					trust *= mix(1.0, 0.5, smoothstep(0.25, 1.5, length(slid * vec2(color_size))));
 				}
 				if (last.a >= 0.0 && last.a <= 1.01) { // Also false for a broken value.
