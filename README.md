@@ -33,6 +33,7 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `max_height`, `detail_height`, `height_limit` | How tall the hills are |
 | | `lakes`, `water_level`, `lake_scale`, `lake_curve` | Lakes on or off, how high the water is, how big and how common lakes are |
 | | `moisture_scale`, `temperature_scale` | How big the wet, dry, cold and hot regions are |
+| | `forest_amount` | About how much of the land is forest, from 0 to 1. How close together the trees stand is `tree_grid` on `Way/Trees` |
 | | `farmland`, `settled_share`, `settled_smoothing` | Farms on or off, how much land is farmed, how flat it is |
 | | `field_width`, `field_length` | Size of the fields |
 | | `towns`, `town_spacing`, `town_chance`, `town_radius` | Towns on or off, how many, how big |
@@ -44,6 +45,7 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | `Way/Water` | `clear_depth`, `ripples`, colours, `water_material` | Look of the water, or your own material |
 | `Way/Trees` | `forests`, `hedgerows` | Trees on or off |
 | | `tree_grid`, `tree_max_cell_size`, `tree_detail_boost`, `model_distance` | Quality against speed: how many trees, how far out, and how far they are full models |
+| | `ground_shade_strength`, `ground_shade_size`, `ground_shade_distance` | Darker ground under each tree: how dark (0 = off), how wide compared with its crown, and how far away it shows |
 | | `impostors`, `impostor_views`, `impostor_tile_size` | Distant trees as flat cards baked from the models, from how many sides, and how sharp |
 | | `impostor_layout`, `impostor_slices`, `impostor_triangles` | The shape of the cards: whole, cut to the outline, in bands or in triangles, and how many of those |
 | | `impostor_collapse_empty`, `impostor_blend`, `impostor_normal_map` | Skip empty bands, blend between views, and light the cards leaf by leaf |

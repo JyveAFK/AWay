@@ -1,6 +1,6 @@
 shader_type spatial;
 // Colours the ground from height, slope and the values WayCellBuilder stores per vertex
-// (COLOR = moisture, forest cover, farmland, temperature; CUSTOM1 = place in a town), lit from the centre line. From NoisyTerrain's
+// (COLOR = moisture, forest cover, farmland, temperature; CUSTOM1 = place in a town, shade under trees), lit from the centre line. From NoisyTerrain's
 // terrain.gdshader. Up is towards the centre line, height is measured from the tube wall, and
 // textures lie on (metres around, metres along).
 
@@ -38,7 +38,13 @@ uniform vec3 street_color : source_color = vec3(0.52, 0.49, 0.45);
 uniform vec3 garden_color : source_color = vec3(0.33, 0.47, 0.19);
 uniform vec3 roofs_color : source_color = vec3(0.60, 0.38, 0.29); // Buildings too far away to be drawn.
 
+// Shade under each tree; WayTrees sets how strong and how far.
+uniform vec3 tree_shade_color : source_color = vec3(0.27, 0.23, 0.16); // Multiplies the ground's colour at full strength.
+uniform float tree_shade_strength = 0.0;
+uniform float tree_shade_distance = 400.0;
+
 varying vec3 world_pos;
+varying float tree_shade;
 varying vec3 world_normal;
 varying vec3 light_from; // View space.
 varying vec3 town_spot; // Metres from the town's middle along its streets, and town or not.
@@ -66,6 +72,7 @@ void vertex() {
 		}
 	}
 	town_spot = CUSTOM1.xyz;
+	tree_shade = CUSTOM1.w;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
 }
@@ -142,6 +149,12 @@ void fragment() {
 		}
 		town = mix(town, street_color * (0.85 + 0.3 * n_fine), street);
 		colour = mix(colour, town, smoothstep(0.35, 0.65, town_spot.z + (n_mid - 0.5) * 0.5 + (n_big - 0.5) * 0.6));
+	}
+
+	if (tree_shade > 0.0) {
+		float eye = tree_metric(world_pos);
+		float shade = tree_shade * tree_shade_strength * smoothstep(tree_shade_distance, tree_shade_distance * 0.6, eye);
+		colour *= mix(vec3(1.0), tree_shade_color, shade);
 	}
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);

@@ -36,11 +36,11 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | --- | --- | --- |
 | `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building, materials and far haze. | Everything below |
 | `way_frame.gd` | Which way is up, angles and points in the tube. Anything that needs an "up" asks here. | Used by all |
-| `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`) and town sites (`town_on()`). | Read by all |
-| `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts and edge stitching. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
+| `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`) and town sites (`town_on()`). | Read by all |
+| `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
 | `way_water.gd` | The lakes' one curved sheet. | World, `way_water.gdshader` |
 | `way_trees.gd` | Tree settings and mesh slots, baking impostors, fade distances, and giving cells their trees. | World, tree placer, `impostor/` |
-| `way_tree_placer.gd` | Where trees grow and which kind. Runs on worker threads. | Settings, fields |
+| `way_tree_placer.gd` | Where trees grow, which kind, and how far each darkens the ground. Runs on worker threads. | Settings, fields |
 | `way_tree_models.gd` | The built-in conifer, broadleaf and palm, and simple solid shapes for any tree. | Used by trees |
 | `way_fields.gd` | The field pattern, for placing hedgerow trees. | Mirrors `way_fields.gdshaderinc`; keep in step |
 | `way_towns.gd` | Loads, shows and drops the buildings near the camera. | World, town plan, prop set |
@@ -102,7 +102,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
-| `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, towns are level, lakes |
+| `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in a 50 km tube |
@@ -125,6 +125,8 @@ The twelve tests fail with an exit code.
 - **Cracks:** `way_cell_builder.gd`, `_update_edge_drops()` and `way_ground.gdshader`, then `seam_test.gd`.
 - **What grows where:** `forest_cover()`, `farm_cover()` and `_find_town()` in `way_settings.gd`, then
   `way_tree_placer.gd` and `land_test.gd`.
+- **Darker ground under trees:** settings in `way_trees.gd`, `_shade_ground()` in `way_cell_builder.gd` (stored in the
+  ground's points, so no extra triangles), `tree_shade` in `way_ground.gdshader`.
 - **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.

@@ -37,6 +37,16 @@ extends Node3D
 ## Shadows from the tree models near the camera (the light has to have shadows on as well).
 @export var tree_shadows: bool = false
 
+@export_group("Ground under trees")
+## How much the ground is darkened round each tree. 0 = off. It is part of the ground's own colour, so
+## it adds no triangles and follows slopes; the cost is a little more time to build the nearest cells.
+@export_range(0.0, 1.0) var ground_shade_strength: float = 0.8
+## How wide the dark patch is: 1 = as wide as the tree's crown.
+@export_range(0.25, 3.0) var ground_shade_size: float = 1.5
+## Metres from the camera at which it has faded out. Further than about 400 (with the usual cell sizes)
+## more cells have to work it out, on coarser ground, so patches get blurrier.
+@export_range(50.0, 2000.0) var ground_shade_distance: float = 400.0
+
 @export_group("Impostors")
 ## Bake impostors at start-up (needs a display). OFF = models at every distance, which is slower.
 @export var impostors: bool = true
@@ -189,6 +199,11 @@ func _make_placer() -> void:
 		_placer.stride = 20
 	_placer.top_lod = _level_of(tree_max_cell_size)
 	_placer.top_level = _placer.tree_level(_placer.top_lod)
+	if ground_shade_strength > 0.0:
+		# A cell that can still split is never nearer than its size x lod_distance.
+		_placer.shade_lod = _way.max_lod
+		while _placer.shade_lod > 0 and _way.settings.cell_size() / float(1 << (_placer.shade_lod - 1)) * _way.lod_distance < ground_shade_distance:
+			_placer.shade_lod -= 1
 
 
 ## The first cell level no bigger than this many metres (at most the finest).
@@ -206,6 +221,8 @@ func _prepare_trees() -> void:
 		var own: bool = sources[kind] != null
 		var source: Mesh = sources[kind] if own else WayTreeModels.make(kind)
 		_models[kind] = _fading_copy(source)
+		var room: AABB = source.get_aabb()
+		_placer.crowns[kind] = (room.size.x + room.size.z) * 0.25 * ground_shade_size
 		if ground != null and ground.get_shader_parameter(_CANOPY[kind]) == null:
 			var colour: Color = WayTreeModels.average_colour(source)
 			if colour.a > 0.0: # Seen from above there are gaps between crowns, and shade in them.
@@ -314,6 +331,10 @@ func _push_fades() -> void:
 			var now: Variant = m.get_shader_parameter(key)
 			if now == null or now < _NEVER:
 				m.set_shader_parameter(key, fades[key])
+	if _way.ground_material is ShaderMaterial:
+		var ground: ShaderMaterial = _way.ground_material
+		ground.set_shader_parameter("tree_shade_strength", ground_shade_strength if forests or hedgerows else 0.0)
+		ground.set_shader_parameter("tree_shade_distance", ground_shade_distance)
 	if forests or hedgerows:
 		print("[Way] trees: all within %.0f m, models to impostors %.0f-%.0f m, gone by %.0f m" % [
 			fades.density_distance, fades.model_fade_start, fades.model_fade_end, fades.far_fade_end])

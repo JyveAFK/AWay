@@ -6,7 +6,7 @@ extends RefCounted
 ## A cell's node stands on the tube wall at the cell's middle angle, turned so its own Y is up
 ## (WayFrame.basis_at()). The curve inside the cell is baked into the mesh, so plain materials work.
 ## Vertex data: COLOR moisture, forest cover, farmland and temperature, CUSTOM1 the place in a town
-## (WayTown.spot()), UV.x which edge the point is on (1 to 4,
+## (WayTown.spot()) and how dark the ground is under trees, UV.x which edge the point is on (1 to 4,
 ## 0 inside), UV.y metres around the tube, CUSTOM0 edge stitching (see build()).
 ## Trees for the cell come from WayTreePlacer.
 
@@ -54,8 +54,8 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	normals.resize(total)
 	colours.resize(total)
 	uvs.resize(total)
-	var spots: PackedFloat32Array = PackedFloat32Array() # Place in a town (CUSTOM1).
-	spots.resize(total * 3)
+	var spots: PackedFloat32Array = PackedFloat32Array() # Place in a town, and shade under trees (CUSTOM1).
+	spots.resize(total * 4)
 	var climate: PackedVector3Array = _climate(s, key, n)
 	var has_towns: bool = s.has_towns()
 	var most_forest: float = 0.0
@@ -91,9 +91,18 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			normals[v] = (up - across * climb_x - Vector3(0.0, 0.0, climb_z)) * steep
 			colours[v] = Color(moist, forest, farm, warm)
 			uvs[v] = Vector2(0.0, around)
-			spots[v * 3] = spot.x
-			spots[v * 3 + 1] = spot.y
-			spots[v * 3 + 2] = spot.z
+			spots[v * 4] = spot.x
+			spots[v * 4 + 1] = spot.y
+			spots[v * 4 + 2] = spot.z
+
+	# Trees come before the skirts, which copy the shade under them.
+	var planted: Array[PackedFloat32Array] = []
+	if trees != null and trees.plants(key.x) and (most_forest > 0.0 or most_farm > 0.3):
+		var shade: PackedVector3Array = PackedVector3Array()
+		var least: float = step * 1.25 # A smaller patch could fall between the points.
+		var reach: float = maxf(trees.widest_shade(), least) if trees.shades(key.x) else 0.0
+		planted = trees.place(s, key, n, heights, most_farm > 0.3, Rect2(), reach, shade)
+		_shade_ground(spots, shade, n, step, least)
 
 	# Skirts: a strip hanging away from the centre line along each edge hides any crack left
 	# between cells of different detail. The side ones lean out under the next cell: hanging
@@ -112,8 +121,8 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			normals[dst] = normals[src]
 			colours[dst] = colours[src]
 			uvs[dst] = uvs[src]
-			for c: int in 3:
-				spots[dst * 3 + c] = spots[src * 3 + c]
+			for c: int in 4:
+				spots[dst * 4 + c] = spots[src * 4 + c]
 
 	# Edge stitching: where the cell next door is coarser, its edge is a straight line between
 	# its own (wider spaced) points, so this cell's edge points in between sit above or below it
@@ -164,14 +173,29 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var format: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	format |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	format |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	mesh.surface_set_material(0, material)
 	mesh.custom_aabb = mesh.get_aabb().grow(skirt) # Room for the stitching to move points.
-	var planted: Array[PackedFloat32Array] = []
-	if trees != null and trees.plants(key.x) and (most_forest > 0.0 or most_farm > 0.3):
-		planted = trees.place(s, key, n, heights, most_farm > 0.3)
 	return {"key": key, "mesh": mesh, "trees": planted}
+
+
+## Darkens the points near each tree (see WayTreePlacer.place() for shade), softly towards the edge. Where
+## trees stand close together it adds up, but never past fully dark.
+static func _shade_ground(spots: PackedFloat32Array, shade: PackedVector3Array, n: int, step: float, least: float) -> void:
+	for tree: Vector3 in shade:
+		if tree.z <= 0.0:
+			continue
+		var r: float = maxf(tree.z, least)
+		var most: float = tree.z * tree.z / (r * r) # A patch made wider is made fainter.
+		for j: int in range(maxi(ceili((tree.y - r) / step), 0), mini(floori((tree.y + r) / step), n) + 1):
+			for i: int in range(maxi(ceili((tree.x - r) / step), 0), mini(floori((tree.x + r) / step), n) + 1):
+				var dx: float = float(i) * step - tree.x
+				var dz: float = float(j) * step - tree.y
+				var inside: float = 1.0 - (dx * dx + dz * dz) / (r * r)
+				if inside > 0.0:
+					var at: int = (j * (n + 1) + i) * 4 + 3
+					spots[at] = 1.0 - (1.0 - spots[at]) * (1.0 - most * inside * inside)
 
 
 ## Moisture, temperature and how settled each point is. They change slowly, so small cells only work

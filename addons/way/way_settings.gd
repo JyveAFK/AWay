@@ -69,6 +69,12 @@ extends Resource
 @export var dune_height: float = 24.0
 @export var dune_scale: float = 420.0
 
+@export_group("Forest")
+## Share of the land that is forest, roughly: 0 = none, 1 = everywhere trees can grow. The wettest land
+## fills first. Farms, towns, water, steep and high ground still keep clear of it. For how close
+## together the trees stand, see tree_grid on WayTrees.
+@export_range(0.0, 1.0) var forest_amount: float = 0.45
+
 @export_group("Farmland")
 @export var farmland: bool = true
 ## Metres across one settled region (farms and towns) or wild one.
@@ -108,6 +114,8 @@ var _dune: FastNoiseLite = FastNoiseLite.new()
 var _height_lut: PackedFloat32Array = PackedFloat32Array()
 var _rough_lut: PackedFloat32Array = PackedFloat32Array()
 var _lake_lut: PackedFloat32Array = PackedFloat32Array()
+var _forest_from: float = 0.46 # Moisture where forest begins, and where it is full. Set by prepare().
+var _forest_full: float = 0.6
 var _townless: bool = false # Set by keep_towns_near().
 var _towns: Dictionary = {} # Vector2i(around, along) of each site looked at -> WayTown or null.
 
@@ -159,6 +167,11 @@ func prepare() -> void:
 	_height_lut = _bake(height_curve)
 	_rough_lut = _bake(roughness_curve)
 	_lake_lut = _bake(lake_curve)
+	# Turns the share into a moisture, from how moisture_at() is spread: 0.45 begins at 0.46.
+	var share: float = clampf(forest_amount, 0.0001, 0.9999)
+	var middle: float = 0.5 + 0.1495 * log((1.0 - share) / share)
+	_forest_from = middle - 0.07
+	_forest_full = middle + 0.07
 	_towns = {}
 
 
@@ -255,7 +268,7 @@ func land_at(x: float, y: float, along: float) -> float:
 
 # ---------------------------------------------------------------- biomes
 
-## 0 = dry, 1 = wet (forest above about 0.46), at a point on the tube wall. This and the two below
+## 0 = dry, 1 = wet (forest_amount sets where forest begins), at a point on the tube wall. This and the two below
 ## are safe on any thread after prepare().
 func moisture_at(x: float, y: float, along: float) -> float:
 	return clampf(_moist.get_noise_3d(x, y, along) * 0.9 + 0.5, 0.0, 1.0)
@@ -279,8 +292,17 @@ func above_water(h: float) -> float:
 
 ## Forest cover from 0 to 1. Colours the ground and places the trees.
 func forest_cover(moist: float, h: float, steep: float) -> float:
-	return smoothstep(0.46, 0.6, moist) * smoothstep(1.0, 5.0, above_water(h)) \
-			* smoothstep(tree_line * 1.2, tree_line * 0.8, h) * smoothstep(0.74, 0.88, steep)
+	return forest_wetness(moist) * tree_room(h) * smoothstep(0.74, 0.88, steep)
+
+
+## How much of the land this wet is forest, from 0 to 1, before height and slope are counted.
+func forest_wetness(moist: float) -> float:
+	return smoothstep(_forest_from, _forest_full, moist)
+
+
+## Whether trees can grow at this height, from 0 (in the water or above the tree line) to 1.
+func tree_room(h: float) -> float:
+	return smoothstep(1.0, 5.0, above_water(h)) * smoothstep(tree_line * 1.2, tree_line * 0.8, h)
 
 
 ## Farmland from 0 to 1 (fields show from about 0.5): settled, neither desert nor snow, off the
