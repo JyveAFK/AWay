@@ -110,11 +110,12 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
 | `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
+| `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The eleven tests fail with an exit code.
+The twelve tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -133,7 +134,8 @@ The eleven tests fail with an exit code.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.
 - **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
-  bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`.
+  bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`
+  and `cloud_image_test.gd`.
 - **Sound:** `way_sound.gd` for when and how loud, `way_sound_maker.gd` for what it sounds like, then `sound_test.gd`.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

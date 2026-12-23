@@ -163,6 +163,12 @@ vec2 last_cloud_place(vec3 world) {
 	return last_place(turned_back(world, moved_turn) - vec3(0.0, 0.0, moved_along));
 }
 
+// False if any part of a colour is infinite or not a number. It looks at the bits, because a graphics
+// card may skip a comparison that could only matter for broken values.
+bool is_sound(vec4 color) {
+	return all(notEqual(floatBitsToUint(color) & uvec4(0x7f800000u), uvec4(0x7f800000u)));
+}
+
 void fragment() {
 	ivec2 depth_size = (color_size + 1) / 2;
 	vec2 texel = UV * vec2(float(color_size.x * 2 + depth_size.x), float(color_size.y));
@@ -254,6 +260,10 @@ void fragment() {
 			alpha *= fade;
 		}
 		vec4 now = vec4(light, alpha);
+		// Each frame is mixed into the next, so one broken pixel would stay, and spread as you move.
+		if (!is_sound(now)) {
+			now = vec4(0.0);
+		}
 		if (show_steps) {
 			// Blue = few, yellow = many, red = ran out.
 			float heat = float(steps) / float(max_steps);
@@ -275,7 +285,7 @@ void fragment() {
 					vec2 slid = last_cloud_place(camera_position + ray * max(entry, entry_was)) - last_place(camera_position + ray * draw_distance);
 					trust *= mix(1.0, 0.5, smoothstep(0.25, 1.5, length(slid * vec2(color_size))));
 				}
-				if (last.a >= 0.0 && last.a <= 1.01) { // Also false for a broken value.
+				if (is_sound(last)) {
 					now = mix(now, last, trust);
 				}
 			}
