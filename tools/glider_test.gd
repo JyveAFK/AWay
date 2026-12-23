@@ -1,8 +1,9 @@
 extends SceneTree
-## Checks the glider: launching off the city, a steady hands-off glide all round the tube, diving,
+## Checks the glider: launching off the city, parked and moving, and landing in it, a steady hands-off glide all round the tube, diving,
 ## looping, turning, crossing the centre line, weightlessness, landing on ground, water and walls,
 ## taking off from your feet, and moving back with the world.
 ## Run: godot --headless --fixed-fps 60 --path . -s tools/glider_test.gd
+## Add "-- --only=landing,water" to pick tests: the names of the _test_ functions.
 
 const _STEP: float = 1.0 / 60.0
 const _GLIDER: GDScript = preload("res://demo/glider.gd")
@@ -40,18 +41,13 @@ func _run() -> void:
 	root.add_child(scene)
 	await process_frame
 	_glider.set_physics_process(false) # Stepped by hand.
-	await _test_city_launch()
-	await _test_glide()
-	await _test_dive()
-	await _test_loop()
-	await _test_turn()
-	await _test_centre()
-	await _test_weightless()
-	await _test_landing()
-	await _test_water()
-	await _test_wall()
-	await _test_feet()
-	await _test_moving_back()
+	var only: String = ""
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back]:
+		if only.is_empty() or test.get_method().trim_prefix("_test_") in only.split(","):
+			await test.call()
 	print("GLIDER TEST %s" % ("FAILED" if _failed else "PASSED"))
 	quit(1 if _failed else 0)
 
@@ -81,29 +77,68 @@ func _tilt() -> float:
 	return _glider.global_basis.y.angle_to(_glider.find_up(_glider.global_position))
 
 
+func _wait_for_city() -> void:
+	await physics_frame
+	while _physics.is_waiting_at(_city.global_position + Vector3(0.0, 300.0, 0.0)):
+		await physics_frame
+	await physics_frame
+
+
+## Launches with the nose let go, held down and pulled up, off a parked city and moving ones.
+## Pulling up all the way brings you back towards the centre line, and so the city.
 func _test_city_launch() -> void:
-	_camera.set_gliding(true)
-	var from: Vector3 = _glider.global_position
-	_check("launched %.0f m from the centre line, at the city" % _radius(), _radius() > _city.size * 0.5 and absf(from.z - _city.global_position.z) < 1.0)
-	_check("the flyer group and airspeed (%.0f m/s)" % _glider.get_airspeed(), get_nodes_in_group(&"way_flyer") == [_glider] and _glider.get_airspeed() > 20.0)
-	var nearest: Array[float] = [INF]
-	var hit: Array[bool] = [false]
-	var spin: Array[float] = [0.0]
-	var before: Array[Basis] = [_camera.global_basis]
-	var watch: Callable = func(_t: float) -> bool:
-		nearest[0] = minf(nearest[0], _radius())
-		hit[0] = hit[0] or _glider.phase != _GLIDER.Phase.FLYING
-		spin[0] = maxf(spin[0], before[0].get_rotation_quaternion().angle_to(_camera.global_basis.get_rotation_quaternion()))
-		before[0] = _camera.global_basis
-		return _radius() > 1500.0
-	await _fly(40.0, 0.0, 0.0, watch)
-	var gone: float = _way.get_along(_glider.global_position) - _city.along
-	_check("hands off for 40 s it clears the city: %.0f m along, never nearer the line than %.0f m" % [gone, nearest[0]], gone > _city.size * 0.6 and not hit[0])
-	var took: float = await _fly(60.0, 0.0, -1.0, watch)
-	await _fly(6.0, 0.0, 0.0)
-	_check("then dives for the land: 1500 m from the line %.0f s later" % took, took < 60.0 and not hit[0])
-	_check("and is upright there (%.0f degrees)" % rad_to_deg(_tilt()), _tilt() < 0.5)
-	_check("the view never jumps (%.1f degrees in a frame at most)" % rad_to_deg(spin[0]), spin[0] < deg_to_rad(6.0))
+	await _wait_for_city()
+	for speed: float in [0.0, 50.0, -50.0]:
+		_city.moving = speed != 0.0
+		_city.speed = speed
+		for nose: float in [0.0, -1.0, 1.0]:
+			_camera.global_position = WayFrame.point(1.0, 3000.0, _city.global_position.z)
+			_camera.set_gliding(true)
+			var start: float = _radius()
+			var nearest: Array[float] = [INF]
+			var hit: Array[bool] = [false]
+			var spin: Array[float] = [0.0]
+			var before: Array[Basis] = [_camera.global_basis]
+			var watch: Callable = func(_t: float) -> bool:
+				nearest[0] = minf(nearest[0], _radius())
+				hit[0] = hit[0] or _glider.phase != _GLIDER.Phase.FLYING
+				spin[0] = maxf(spin[0], before[0].get_rotation_quaternion().angle_to(_camera.global_basis.get_rotation_quaternion()))
+				before[0] = _camera.global_basis
+				return false
+			await _fly(6.0, 0.0, nose, watch)
+			await _fly(6.0, 0.0, 0.0, watch)
+			_check("city at %.0f m/s, nose %.0f: from %.0f m off the line to %.0f m in 12 s, never under %.0f m, tilted %.0f degrees, view turns %.1f degrees a frame at most" % [
+				speed, nose, start, _radius(), nearest[0], rad_to_deg(_tilt()), rad_to_deg(spin[0])],
+				absf(start - 506.0) < 2.0 and not hit[0] and (nose > 0.0 or nearest[0] > 500.0) and (nose > 0.0 or not _physics.is_aboard(_glider.global_position))
+				and _tilt() < 1.0 and spin[0] < deg_to_rad(6.0))
+	_city.moving = false
+	_check("the flyer group and airspeed (%.0f m/s)" % _glider.get_airspeed(), get_nodes_in_group(&"way_flyer") == [_glider] and _glider.get_airspeed() > 15.0)
+
+
+## Lands on the hub between the towers of a moving city, and walks there.
+func _test_city_landing() -> void:
+	_camera.global_position = WayFrame.point(1.0, 700.0, _city.global_position.z)
+	await _wait_for_city()
+	_city.moving = true
+	_city.speed = 50.0
+	var space: PhysicsDirectSpaceState3D = _way.get_world_3d().direct_space_state
+	for k: int in 60: # Look for a street with nothing over it.
+		var angle: float = TAU * float(k) / 60.0
+		var top: Vector3 = WayFrame.point(angle, 480.0, _city.global_position.z + 455.0)
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(top, WayFrame.point(angle, 50.0, top.z))
+		var hit: Dictionary = space.intersect_ray(ray)
+		if hit.is_empty() or absf(WayFrame.radius_of(hit.position) - 130.0) > 3.0:
+			continue
+		_camera._gliding = true
+		_glider.launch(WayFrame.point(angle, 142.0, top.z), Vector3.BACK * 0.3 + WayFrame.up_at(top) * 0.95, -WayFrame.up_at(top), 12.0)
+		break
+	await _fly(20.0, 0.0, 0.0, func(_t: float) -> bool: return _camera.is_walking())
+	for i: int in 60:
+		await physics_frame
+	var r: float = WayFrame.radius_of(_walker.global_position)
+	_check("lands in the moving city and walks there, %.0f m from the line" % r, _camera.is_walking() and _physics.is_aboard(_walker.global_position) and r > 125.0 and r < 145.0)
+	_camera.set_walking(false)
+	_city.moving = false
 
 
 func _test_glide() -> void:

@@ -35,6 +35,7 @@ func _ready() -> void:
 		push_warning("WayTowns: put this node under a WayWorld.")
 		set_process(false)
 		return
+	_way.towns = self
 	_library = (prop_set if prop_set != null else WayPropSet.new()).library()
 	for meshes: Array in _library:
 		_kinds.append(meshes.size())
@@ -55,6 +56,20 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	if _way != null and _way.towns == self:
+		_way.towns = null
+
+
+## The meshes for each WayTownPlan.Kind.
+func get_library() -> Array[Array]:
+	return _library
+
+
+## Where a site's node stands: on the tube wall at the site's middle, metres along from the start.
+static func site_transform(settings: WaySettings, site: Vector2i) -> Transform3D:
+	var size: float = settings.town_site_size()
+	var angle: float = (float(site.x) + 0.5) * size / settings.radius()
+	return Transform3D(WayFrame.basis_at(angle), WayFrame.point(angle, settings.radius(), (float(site.y) + 0.5) * size))
 
 
 ## Buildings laid out near the camera.
@@ -95,8 +110,7 @@ func _on_origin_shifted(offset: Vector3) -> void:
 
 
 func _site_middle(site: Vector2i) -> Vector3:
-	var size: float = _way.settings.town_site_size()
-	return WayFrame.point((float(site.x) + 0.5) * size / _way.get_radius(), _way.get_radius(), (float(site.y) + 0.5) * size - _way.get_origin())
+	return site_transform(_way.settings, site).origin - Vector3(0.0, 0.0, _way.get_origin())
 
 
 ## Finds the sites near enough to show, and drops those well out of range.

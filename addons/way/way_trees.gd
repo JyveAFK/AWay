@@ -101,6 +101,11 @@ func get_placer() -> WayTreePlacer:
 	return _placer if forests or hedgerows else null
 
 
+## A tree as solid triangles, 1 unit tall and simplified: its trunk, and its crown if wanted.
+func get_solid(kind: int, crown: bool) -> PackedVector3Array:
+	return WayTreeModels.solid(_models[kind], crown) if _models[kind] != null else PackedVector3Array()
+
+
 ## Every material that fades trees, for the eye position WayWorld sends each frame.
 func get_materials() -> Array[ShaderMaterial]:
 	return _materials

@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## Walking on the land, for the demo. The fly camera starts and stops it (F) and does the looking
+## Walking on the land and in the city, for the demo. The fly camera starts and stops it (F) and does the looking
 ## about; this moves the body and carries the camera at eye height.
 ## WASD to walk, Shift to run, Space to jump. In water too deep to stand in, it swims.
 
@@ -11,7 +11,7 @@ extends CharacterBody3D
 @export var run_boost: float = 4.0
 @export var jump_speed: float = 5.0
 @export var eye_height: float = 1.7
-## Metres above the land you drop from when you start walking higher up than that.
+## Metres above what is below you that you drop from when you start walking higher up than that.
 @export var drop_height: float = 30.0
 ## How much of you is under water when swimming, in metres. Keep it below eye_height.
 @export var swim_depth: float = 1.3
@@ -23,7 +23,13 @@ const _AIR_GRIP: float = 0.6 # and in the air.
 const _FASTEST_FALL: float = 90.0
 
 var _swimming: bool = false
-var _before: Vector3 = Vector3.ZERO # Where the feet were one physics frame ago.
+const _TALL: float = 1.8 # Of the body, in metres.
+
+var _before: Vector3 = Vector3.ZERO # Where the feet were one physics frame ago
+var _now: Vector3 = Vector3.ZERO # and where that frame left them.
+var _from: Vector3 = Vector3.ZERO # Where walking started.
+var _arriving: bool = false # Waiting for what is below to be solid.
+var _slack: Vector3 = Vector3.ZERO # How far the eyes still are from where they belong, after turning over.
 var _fly_near: float = 1.0
 
 
@@ -32,21 +38,27 @@ func _ready() -> void:
 	safe_margin = 0.02 # The usual 0.001 is too fine this far from the origin: you stick to the ground.
 	process_mode = Node.PROCESS_MODE_DISABLED # Not there at all until it walks.
 	if way != null:
-		way.origin_shifted.connect(func(offset: Vector3) -> void: _before -= offset)
+		way.origin_shifted.connect(func(offset: Vector3) -> void:
+			_before -= offset
+			_now -= offset
+			_from -= offset)
 
 
 ## Starts walking under the camera.
 func start() -> void:
 	var p: Vector3 = way.keep_inside(camera.global_position, 0.5)
-	var up: Vector3 = WayFrame.up_at(p, camera.global_basis.y)
-	var pull: Vector3 = _pull(p)
-	# With no gravity there would be no coming down, so start on the ground.
-	var highest: float = drop_height if pull != Vector3.ZERO or way.physics == null else 0.5
-	var above: float = way.get_radius() - way.get_surface_height(p) - WayFrame.radius_of(p)
-	global_position = p - up * maxf(above - highest, 0.0)
-	velocity = -up * 2.0
+	up_direction = _up(p)
+	_from = p
+	if not _in_city(p): # Down near the land, so that it becomes solid there.
+		var above: float = way.get_radius() - way.get_surface_height(p) - WayFrame.radius_of(p)
+		p -= up_direction * maxf(above - _highest(p), 0.0)
+	global_position = p
+	velocity = -up_direction * 2.0
 	_swimming = false
-	_before = global_position
+	_arriving = way.physics != null and way.physics.solid_ground
+	_slack = Vector3.ZERO
+	_before = p
+	_now = p
 	_fly_near = camera.near
 	camera.near = walk_near
 	process_mode = Node.PROCESS_MODE_INHERIT
@@ -66,9 +78,45 @@ func _pull(p: Vector3) -> Vector3:
 	return way.physics.gravity_at(p) if way.physics != null else Vector3.ZERO
 
 
+func _up(p: Vector3) -> Vector3:
+	return way.physics.up_at(p, up_direction) if way.physics != null else WayFrame.up_at(p, up_direction)
+
+
+func _in_city(p: Vector3) -> bool:
+	return way.physics != null and way.physics.is_aboard(p)
+
+
+## How far up walking may start. With no gravity there would be no coming down, so on the ground.
+func _highest(p: Vector3) -> float:
+	return drop_height if _pull(p) != Vector3.ZERO or way.physics == null else 0.5
+
+
+## Once what is below is solid: starts above a roof or a street, not inside or under it.
+func _arrive() -> void:
+	_arriving = false
+	var up: Vector3 = up_direction
+	var far: float = 2.0 * WayFrame.radius_of(_from) if _in_city(_from) else (_from - global_position).length() + drop_height + 5.0
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_from, _from - up * far, way.physics.ground_layer, [get_rid()])
+	ray.hit_back_faces = false
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return
+	var to: Vector3 = hit.position + up * minf((_from - (hit.position as Vector3)).length(), _highest(_from))
+	if (to - global_position).dot(up) > 0.0 or _in_city(_from): # (On land it may have been above water.)
+		global_position = to
+		_now = to
+
+
+## Stands the body up. Where the city's gravity and the Way's meet, up turns right over: the body
+## stays where it is, with the feet at the other end, and the eyes follow gently.
 func _face_up() -> void:
-	global_basis = WayFrame.basis_at(WayFrame.angle_of(global_position))
-	up_direction = global_basis.y
+	var was: Vector3 = up_direction
+	up_direction = _up(global_position)
+	if was.dot(up_direction) < 0.0:
+		global_position += was * _TALL
+		_now += was * _TALL
+		_slack += was * (2.0 * eye_height - _TALL)
+	global_basis = WayFrame.basis_at(WayFrame.angle_of(global_position) + (0.0 if up_direction.dot(WayFrame.up_at(global_position)) > 0.0 else PI))
 
 
 func _physics_process(delta: float) -> void:
@@ -82,10 +130,13 @@ func _physics_process(delta: float) -> void:
 
 ## One physics frame of walking. wish = to the right and ahead, 1 = walking speed.
 func step(wish: Vector2, jump: bool, delta: float) -> void:
-	_before = global_position
 	_face_up()
-	if way.physics != null and way.physics.solid_ground and not way.physics.is_solid_at(global_position):
-		return # The ground here is still on its way.
+	_before = _now
+	_now = global_position
+	if way.physics != null and way.physics.is_waiting_at(global_position):
+		return # What is solid here is still on its way.
+	if _arriving:
+		_arrive()
 	var up: Vector3 = up_direction
 	var standing: bool = is_on_floor()
 	var rise: float = velocity.dot(up)
@@ -101,7 +152,9 @@ func step(wish: Vector2, jump: bool, delta: float) -> void:
 	velocity = level + up * rise
 	floor_snap_length = 0.0 if _swimming else 0.3 + level.length() * delta # Stay on the ground when running downhill.
 	move_and_slide()
-	_stay_up()
+	if not _in_city(global_position):
+		_stay_up()
+	_now = global_position
 
 
 ## Floats at the surface of deep water, and stays out of the ground and the end cap whatever happens.
@@ -122,5 +175,6 @@ func _stay_up() -> void:
 
 ## Carries the camera, smoothly between physics frames.
 func _process(delta: float) -> void:
-	var feet: Vector3 = _before.lerp(global_position, Engine.get_physics_interpolation_fraction())
-	camera.move_to(feet + WayFrame.up_at(feet) * eye_height, delta)
+	_slack *= exp(-4.0 * delta)
+	var feet: Vector3 = _before.lerp(_now, Engine.get_physics_interpolation_fraction())
+	camera.move_to(feet + up_direction * eye_height + _slack, delta)

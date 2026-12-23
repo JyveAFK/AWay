@@ -1,13 +1,18 @@
 @tool
 class_name WayCity
 extends Node3D
-## The floating city on the centre line: where it is, how big, and whether it moves. Put its scene
+## The floating city on the centre line: where it is, how big, whether it moves, and its gravity. Put its scene
 ## (city/city.tscn) under a WayWorld.
 ##
 ## Everything you see is under the Buildings node, so other buildings can replace the placeholder
 ## there. The city's origin is on the centre line at its middle, Z runs down the Way, 1 unit = 1 metre.
 ## A node directly under Buildings that has fit_city(size: float) is called with the size, and again
 ## whenever it changes. ShaderMaterials found under Buildings get the Way's light and haze.
+##
+## With a WayPhysics in the Way, the city is solid and has gravity of its own towards the hub in its
+## middle, and everything in that gravity is carried along when the city moves.
+## What is solid is every mesh under Buildings, except in a node directly under it that has collision
+## objects of its own, or a method get_solid_faces() -> PackedVector3Array (triangles, in its own space).
 
 ## Metres across the city, from tip to tip. The placeholder is as long as it is wide.
 @export_range(100.0, 6000.0, 10.0) var size: float = 1000.0:
@@ -24,6 +29,17 @@ extends Node3D
 ## Metres per second while moving is on. Below 0 it goes back towards the start, and stops there.
 @export_range(-1000.0, 1000.0, 1.0) var speed: float = 50.0
 
+@export_group("Gravity and solid")
+## Off = you can fly through it. Set it before the start, or call fit() after.
+@export var solid: bool = true
+## The city's own pull towards its hub, in metres per second, per second. 9.8 = Earth. 0 = none: only
+## the Way's own, very weak here, which pulls outwards.
+@export_range(0.0, 50.0, 0.1) var gravity_strength: float = 9.8
+## Metres past the tallest tower, and past each end, over which the city's gravity gives way to the Way's.
+@export_range(1.0, 2000.0, 1.0) var gravity_reach: float = 100.0
+## Radius of the hub you stand on, as a share of the city's size. Inside it there is no city gravity.
+@export_range(0.0, 0.5, 0.005) var hub_radius: float = 0.13
+
 @export_group("Centre line")
 ## How much the centre line and its glow are dimmed around the city. 0 = not at all, 1 = a gap.
 @export_range(0.0, 1.0) var line_dimming: float = 1.0
@@ -32,7 +48,13 @@ extends Node3D
 ## Length of the dimmed part in metres, without the fades. 0 = as long as the city is wide.
 @export_range(0.0, 20000.0, 10.0) var line_gap_length: float = 0.0
 
+## Goes up each time the buildings change, so that WayPhysics makes them solid again.
+var fitted: int = 0
+
+const _HULL: float = 0.75 # The hub's gravity ends this far in, as a share of its radius.
+
 var _way: WayWorld
+var _before: float = 0.0 # Along, one physics frame ago.
 
 
 func _ready() -> void:
@@ -45,38 +67,103 @@ func _ready() -> void:
 			if size > most:
 				push_warning("WayCity: %.0f m is too big for this Way; using %.0f m." % [size, most])
 				size = most
+			_way.city = self
+			process_physics_priority = -20 # Moves first, then WayPhysics, then everything else.
 	set_process(_way != null)
+	set_physics_process(_way != null)
 	fit()
 	if _way != null:
+		_before = along
 		_place()
 
 
 func _exit_tree() -> void:
 	if _way != null:
 		_way.set_line_gap(0.0, 0.0, 0.0, 0.0)
+		if _way.city == self:
+			_way.city = null
 
 
 func _enter_tree() -> void:
 	if _way != null: # Back after being taken out.
+		_way.city = self
 		_place()
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_keep_in()
+	_before = along
 	if moving:
 		along += speed * delta
+		_keep_in()
+
+
+func _process(_delta: float) -> void:
 	_place()
 
 
-## Puts the city, and the gap in the line, where along says. The world moves back before this runs
+func _keep_in() -> void:
+	along = maxf(along, _way.start_margin + size * 0.5) # Not into the end cap.
+
+
+## Puts the city, and the gap in the line, where along says, smoothly between physics frames. The world moves back before this runs
 ## in each frame, so the city always follows it.
 func _place() -> void:
-	along = maxf(along, _way.start_margin + size * 0.5) # Not into the end cap.
-	position = Vector3(0.0, 0.0, along - _way.get_origin())
+	_keep_in()
+	var shown: float = along
+	if moving and absf(along - _before) < 100.0: # (Further is not moving but being put elsewhere.)
+		shown = lerpf(_before, along, Engine.get_physics_interpolation_fraction())
+	position = Vector3(0.0, 0.0, shown - _way.get_origin())
 	var gap: float = line_gap_length if line_gap_length > 0.0 else size
-	_way.set_line_gap(along, gap * 0.5, line_fade, line_dimming if visible else 0.0)
+	_way.set_line_gap(shown, gap * 0.5, line_fade, line_dimming if visible else 0.0)
 
 
-## Tells the buildings how big the city is and gives their materials the Way's light and haze.
+## How much of the gravity at a scene position is the city's: 1 among the towers, 0 far away and in
+## the hole through the hub. The rest is the Way's.
+func gravity_share(p: Vector3) -> float:
+	var hub: float = hub_radius * size
+	return field_at(p) * (smoothstep(hub * _HULL, hub * (_HULL + 1.0) * 0.5, WayFrame.radius_of(p)) if hub > 0.0 else 1.0)
+
+
+## How far a scene position is into the city's surroundings: 1 anywhere in the city, 0 outside.
+func field_at(p: Vector3) -> float:
+	var out: Vector2 = Vector2(WayFrame.radius_of(p), absf(_way.get_along(p) - along)) - Vector2.ONE * size * 0.5
+	return 1.0 - smoothstep(0.0, gravity_reach, out.max(Vector2.ZERO).length())
+
+
+## Everything solid under Buildings, as triangles around the city's middle.
+func get_solid_faces() -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	var buildings: Node = get_node_or_null("Buildings")
+	if not solid or buildings == null:
+		return out
+	for child: Node in buildings.get_children():
+		if child.has_method("get_solid_faces"):
+			out.append_array(_transform_to(child) * (child.call("get_solid_faces") as PackedVector3Array))
+		elif not child is CollisionObject3D and child.find_children("*", "CollisionObject3D", true, false).is_empty():
+			_add_faces(child, out)
+	return out
+
+
+func _add_faces(node: Node, out: PackedVector3Array) -> void:
+	if node is MeshInstance3D and node.mesh != null:
+		out.append_array(_transform_to(node) * node.mesh.get_faces())
+	elif node is MultiMeshInstance3D and node.multimesh != null and node.multimesh.mesh != null and node.multimesh.transform_format == MultiMesh.TRANSFORM_3D:
+		var faces: PackedVector3Array = node.multimesh.mesh.get_faces()
+		var place: Transform3D = _transform_to(node)
+		var shown: int = node.multimesh.visible_instance_count
+		for i: int in (shown if shown >= 0 else node.multimesh.instance_count):
+			out.append_array(place * node.multimesh.get_instance_transform(i) * faces)
+	for child: Node in node.get_children():
+		_add_faces(child, out)
+
+
+func _transform_to(node: Node) -> Transform3D:
+	return global_transform.affine_inverse() * (node as Node3D).global_transform if node is Node3D else Transform3D.IDENTITY
+
+
+## Tells the buildings how big the city is, gives their materials the Way's light and haze, and has
+## them made solid.
 ## Call it after putting other buildings under Buildings while running.
 func fit() -> void:
 	var buildings: Node = get_node_or_null("Buildings")
@@ -87,6 +174,7 @@ func fit() -> void:
 		var script: Script = child.get_script()
 		if child.has_method("fit_city") and (not Engine.is_editor_hint() or (script != null and script.is_tool())):
 			child.call("fit_city", size)
+	fitted += 1
 	if _way != null:
 		_light(buildings)
 

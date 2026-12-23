@@ -56,6 +56,12 @@ enum Phase { AWAY, FLYING, LANDED }
 @export var launch_speed: float = 28.0
 ## Starting from your feet, how steeply it takes you up.
 @export var launch_climb_degrees: float = 20.0
+## Launching from the city throws you clear of its own gravity: how fast, and how steeply.
+@export var city_launch_speed: float = 45.0
+@export var city_climb_degrees: float = 50.0
+## For this many seconds after that the nose stays where it was thrown, so diving at once does not
+## take you down into the towers.
+@export var launch_grace: float = 2.0
 ## Metres off the city's tallest tower at which you start.
 @export var tower_clearance: float = 6.0
 ## How quickly it slows down on the ground.
@@ -88,7 +94,9 @@ var _pitch_rate: float = 0.0
 var _yaw_rate: float = 0.0
 var _lean: float = 0.0 # How far the nose is above the flight path.
 var _landed_for: float = 0.0
+var _grace: float = 0.0 # Seconds left of launch_grace.
 var _before: Vector3 = Vector3.ZERO # One physics frame ago, for smooth drawing.
+var _after: Vector3 = Vector3.ZERO # Where the last physics frame ended. A moving city carries it on from there.
 var _basis_before: Basis = Basis.IDENTITY
 var _view: Basis = Basis.IDENTITY
 var _look: Vector2 = Vector2.ZERO
@@ -112,7 +120,9 @@ func _ready() -> void:
 	_model.top_level = true # Placed by hand, between physics frames.
 	add_child(_model)
 	if way != null:
-		way.origin_shifted.connect(func(offset: Vector3) -> void: _before -= offset)
+		way.origin_shifted.connect(func(offset: Vector3) -> void:
+			_before -= offset
+			_after -= offset)
 	stop()
 
 
@@ -120,14 +130,19 @@ func _ready() -> void:
 
 ## Launches off the top of the city, down the Way. With no city, from where the camera is.
 func launch_from_city() -> void:
-	var city: WayCity = find_city()
+	var city: WayCity = way.city
 	if city == null:
 		launch(camera.global_position, -camera.global_basis.z)
 		return
 	# The side of the city nearest the camera. Out from the hub is up here.
 	var out: Vector3 = -WayFrame.up_at(camera.global_position, Vector3.UP)
-	var ride: Vector3 = Vector3(0.0, 0.0, city.speed if city.moving else 0.0)
-	launch(city.global_position + out * (city.size * 0.5 + tower_clearance), Vector3.BACK, out, ride)
+	var from: Vector3 = city.global_position + out * (city.size * 0.5 + tower_clearance)
+	var along: Vector3 = Vector3(0.0, 0.0, -1.0 if city.moving and city.speed < 0.0 else 1.0) # The way it is going.
+	var steep: float = deg_to_rad(city_climb_degrees)
+	launch(from, along * cos(steep) + out * sin(steep), out, city_launch_speed)
+	_grace = launch_grace
+	if city.moving and not (way.physics != null and way.physics.is_aboard(from)):
+		velocity.z += city.speed # Aboard, WayPhysics adds it on the way out.
 
 
 ## Opens the glider where someone stands, facing where they look.
@@ -139,14 +154,15 @@ func launch_from_feet(feet: Vector3) -> void:
 	launch(feet + up * 0.5, ahead.normalized().rotated(ahead.normalized().cross(up), deg_to_rad(launch_climb_degrees)), up)
 
 
-## Starts flying from a scene position. ride = the speed of what you launch from.
-func launch(p: Vector3, ahead: Vector3, up: Vector3 = Vector3.ZERO, ride: Vector3 = Vector3.ZERO) -> void:
+## Starts flying from a scene position. push = metres per second, 0 = launch_speed.
+func launch(p: Vector3, ahead: Vector3, up: Vector3 = Vector3.ZERO, push: float = 0.0) -> void:
 	if up == Vector3.ZERO:
 		up = find_up(p, camera.global_basis.y)
 	if absf(ahead.normalized().dot(up)) > 0.999:
 		up = camera.global_basis.y
 	_frame = Basis.looking_at(ahead, up)
-	velocity = ahead.normalized() * launch_speed + ride
+	velocity = ahead.normalized() * (push if push > 0.0 else launch_speed)
+	_grace = 0.0
 	bank = 0.0
 	climb = 0.0
 	_roll_rate = 0.0
@@ -157,6 +173,7 @@ func launch(p: Vector3, ahead: Vector3, up: Vector3 = Vector3.ZERO, ride: Vector
 	global_position = way.keep_inside(p, 0.1)
 	_pose()
 	_before = global_position
+	_after = global_position
 	_basis_before = global_basis
 	_view = _frame
 	_model.visible = true
@@ -182,18 +199,9 @@ func get_airspeed() -> float:
 	return velocity.length()
 
 
-## The first city under the Way, or null.
-func find_city() -> WayCity:
-	for child: Node in way.get_children():
-		if child is WayCity:
-			return child
-	return null
-
-
-## Which way is up: against the pull, or towards the centre line where there is none.
+## Which way is up: towards the centre line, or away from it in the city's own gravity.
 func find_up(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
-	var pull: Vector3 = _pull(p)
-	return -pull.normalized() if pull.length() > 0.001 else WayFrame.up_at(p, fallback)
+	return way.physics.up_at(p, fallback) if way.physics != null else WayFrame.up_at(p, fallback)
 
 
 func _pull(p: Vector3) -> Vector3:
@@ -217,21 +225,25 @@ func _physics_process(delta: float) -> void:
 
 ## One physics frame. steer and turn: -1 = left, 1 = right. nose: -1 = down, 1 = up.
 func step(steer: float, nose: float, turn: float, delta: float) -> void:
-	_before = global_position
+	_before = _after
 	_basis_before = global_basis
 	if phase == Phase.FLYING:
 		_fly(steer, nose, turn, delta)
 	elif phase == Phase.LANDED:
 		_slide(delta)
+	_after = global_position
 
 
 func _fly(steer: float, nose: float, turn: float, delta: float) -> void:
+	if velocity.length() > 0.5:
+		_turn_to(velocity.normalized()) # Something else may have changed it, such as leaving a moving city.
 	var pull: Vector3 = _pull(global_position)
 	var g: float = pull.length()
 	var up: Vector3 = find_up(global_position, _frame.y)
 	var hold: float = clampf(g / _FULL_HOLD, 0.0, 1.0) # How much there is an up to go by.
 	var speed: float = velocity.length()
 	var ahead: Vector3 = -_frame.z
+	_grace = maxf(_grace - delta, 0.0)
 	var climbing: float = asin(clampf(ahead.dot(up), -1.0, 1.0)) # The flight path, up from level.
 	var upright: bool = _frame.y.dot(up) > 0.0
 
@@ -245,7 +257,9 @@ func _fly(steer: float, nose: float, turn: float, delta: float) -> void:
 	var drag: float = _drag(maxf(speed, 1.0), g)
 	var most_pitch: float = deg_to_rad(pitch_rate_degrees)
 	var want_pitch: float = nose * most_pitch
-	if nose < 0.0 and upright and g > 0.0: # Ease into the steepest dive.
+	if _grace > 0.0:
+		want_pitch = maxf(want_pitch, 0.0)
+	elif nose < 0.0 and upright and g > 0.0: # Ease into the steepest dive.
 		want_pitch = maxf(want_pitch, minf(-(climbing + deg_to_rad(max_dive_degrees)) * settle, 0.0))
 	elif nose == 0.0 and hold > 0.0:
 		# Steep enough for gravity to make up for the drag, flatter when too fast, steeper when too slow.
