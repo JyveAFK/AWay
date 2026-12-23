@@ -80,7 +80,9 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `launch_speed`, `launch_climb_degrees` | The push when you start from your feet, and how steeply |
 | | `city_launch_speed`, `city_climb_degrees` | The same from the city. Too little and its gravity pulls you back |
 | | `invert_pitch` | W pulls up and S pushes down |
+| | `shadow_darkness`, `shadow_size`, `shadow_height`, `shadow_spread` | The round shadow below you: how dark and how wide as you land, how low it starts to show, and how much wider it is up there |
 | | `glider_scene`, `view_distance`, `bank_follow` | Your own glider, how far behind the camera is, and how much it leans |
+| | `landing_view_degrees` | How far the view tilts down near the ground, to show your shadow and landing place |
 | `Way/EndCap` | `opening_radius`, `passage_length` | How big the opening is, and how far back you can fly into it. A radius of 0 closes it |
 | | `terraces`, `buttresses`, `rock_depth`, `rock_scale` | The shape of the stonework and the rock |
 | | `chamber_scene` | Your own scene at the far end of the passage |
@@ -146,6 +148,8 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
   With gravity off (H) it flies where it points, and slowly loses speed.
 - You can fly into the passage in the end cap. You glance off its walls, as there is nothing to land on in there.
 - Land anywhere level, on water, or in the city, moving or not. When it stops you are walking, and L takes off again from there.
+- The shadow below you gets smaller and darker as you come down. It is part of the shaders for the land, water,
+  buildings and city, so a `ground_material` of your own needs `blob_shade()` from `way_light.gdshaderinc` to show it.
 - Your own `glider_scene` faces -Z, with its origin under the pilot's feet. If its root has
   `pose(standing: bool, lean: float, delta: float)`, that is called every frame; lean is -1 (left) to 1 (right).
 
