@@ -139,7 +139,7 @@ All in `addons/noise_terrain/`.
 | --- | --- | --- |
 | Streaming, detail levels, cache | `noise_terrain.gd`: `_select()`, `_visit()`, `_resolve()`, `_retire()`, `_trim_cache()` | Cell numbers around the tube must wrap, in neighbour lookups too (`_update_edge_drops()`). `_cell_distance()` must measure in 3D. No cells behind the end cap. |
 | Cell building, hidden cracks | `_build()` in the same file | Bake the curve. Skirts drop away from the centre line. Bounding boxes must fit the curved cell. |
-| Moving the world back | `_shift_origin()`, `origin_shifted` | Along the length only. |
+| Moving the world back | `_shift_origin()`, `origin_shifted` | Along the length, and sideways in wide tubes. |
 | Holding a steady frame rate | `noise_terrain_pacer.gd` | Nothing. |
 | The land recipe | `noise_terrain_settings.gd` | 3D noise, lower hills. Keep `thread_copy()`: sharing one settings object between threads is much slower. |
 | Cheap forests | Tree part of `_build()`, `impostor/`, `shaders/tree*` | Tree positions, their hashes and "up" must follow the tube. `tree_metric()` in `tree_fade.gdshaderinc` measures flat distance. |

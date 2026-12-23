@@ -191,7 +191,7 @@ func _make_placer() -> void:
 	var s: WaySettings = _way.settings
 	_placer = WayTreePlacer.new()
 	_placer.grid = tree_grid
-	_placer.max_lod = _way.max_lod
+	_placer.max_lod = _way.get_levels()
 	_placer.boost = tree_detail_boost
 	_placer.height = tree_height
 	_placer.forests = forests
@@ -206,7 +206,7 @@ func _make_placer() -> void:
 	_placer.top_level = _placer.tree_level(_placer.top_lod)
 	if ground_shade_strength > 0.0:
 		# A cell that can still split is never nearer than its size x lod_distance.
-		_placer.shade_lod = _way.max_lod
+		_placer.shade_lod = _way.get_levels()
 		while _placer.shade_lod > 0 and _way.settings.cell_size() / float(1 << (_placer.shade_lod - 1)) * _way.lod_distance < ground_shade_distance:
 			_placer.shade_lod -= 1
 
@@ -214,7 +214,7 @@ func _make_placer() -> void:
 ## The first cell level no bigger than this many metres (at most the finest).
 func _level_of(size: float) -> int:
 	var level: int = 0
-	while level < _way.max_lod and _way.settings.cell_size() / float(1 << level) > size:
+	while level < _way.get_levels() and _way.settings.cell_size() / float(1 << level) > size:
 		level += 1
 	return level
 
@@ -314,9 +314,9 @@ func _surface_material(original: Material, index: int) -> ShaderMaterial:
 ## happens before the cell holding those trees can swap. A cell of size S only ever shows
 ## things at least S x lod_distance away, which gives safe limits.
 func _push_fades() -> void:
-	var smallest: float = _way.settings.cell_size() / float(1 << _way.max_lod)
+	var smallest: float = _way.settings.cell_size() / float(1 << _way.get_levels())
 	var reach: float = 2.0 * _way.lod_distance * _way.settings.cell_size()
-	var model_end: float = minf(model_distance, reach / float(1 << _way.max_lod) * 0.75)
+	var model_end: float = minf(model_distance, reach / float(1 << _way.get_levels()) * 0.75)
 	# Room for the target to move before the cells are chosen again.
 	_models_until = model_end + smallest * 0.5
 	var far_limit: float = reach / float(1 << _placer.top_lod)

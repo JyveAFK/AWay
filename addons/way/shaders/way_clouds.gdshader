@@ -12,6 +12,9 @@ uniform sampler2D cloud_image : filter_nearest, repeat_disable;
 uniform ivec2 color_size = ivec2(8, 8);
 uniform float shadows = 0.5;
 
+// Metres above the tube wall between which shadows fade out. Higher than any land there is only the end cap,
+// where the shadow of a cloud beside it runs all the way down: in a wide tube that is a streak many kilometres long.
+const vec2 SHADOWS_UP_TO = vec2(1200.0, 2500.0);
 const float SOFTEST = 60.0; // Metres over which even the thinnest cloud closes round something solid.
 
 void vertex() {
@@ -84,7 +87,7 @@ void fragment() {
 	float solid = length(behind.xyz);
 
 	vec3 world = (INV_VIEW_MATRIX * vec4(behind.xyz, 1.0)).xyz;
-	bool past_line = dot(world.xy, world.xy - CAMERA_POSITION_WORLD.xy) > 0.0;
+	bool past_line = dot(way_out(world), world.xy - CAMERA_POSITION_WORLD.xy) > 0.0;
 	vec4 clouds = read_clouds(SCREEN_UV, solid, past_line);
 
 	// The light comes straight from the centre line, so one look at the map says how much cloud
@@ -94,7 +97,8 @@ void fragment() {
 		vec3 place = cloud_place(world);
 		vec2 overhead = textureLod(cloud_map, place.xz, 0.0).rg;
 		float cover = overhead.r * (1.0 - cloud_thinning(overhead.g));
-		shadow = shadows * (1.0 - exp(-cover * 6.0)) * (1.0 - smoothstep(0.0, 0.6, place.y)) * (1.0 - haze_amount(world, CAMERA_POSITION_WORLD));
+		shadow = shadows * (1.0 - exp(-cover * 6.0)) * (1.0 - smoothstep(0.0, 0.6, place.y))
+				* (1.0 - smoothstep(SHADOWS_UP_TO.x, SHADOWS_UP_TO.y, way_radius - length(way_out(world)))) * (1.0 - haze_amount(world, CAMERA_POSITION_WORLD));
 	}
 	float alpha = 1.0 - (1.0 - clouds.a) * (1.0 - shadow);
 	ALBEDO = clouds.rgb / max(alpha, 0.0001);

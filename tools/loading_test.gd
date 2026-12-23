@@ -41,6 +41,9 @@ func _test_title(on: bool) -> void:
 	_check(title.get_node("%Name").text == "The Way" and title.get_node("%Seed").value == 1.0, "the title page shows the name and the seed")
 	await _shoot("title")
 	title.get_node("%Seed").get_line_edit().text = "7" # Typed, without pressing Enter.
+	_check(title.get_node("%Size").item_count == 4 and title.get_node("%Size").selected == 0, "it offers four sizes, and starts at the one in the settings")
+	if on:
+		title.get_node("%Size").select(3)
 	title.get_node("%Clouds").button_pressed = on
 	title.get_node("%Trees").button_pressed = on
 	title.start()
@@ -57,6 +60,11 @@ func _test_title(on: bool) -> void:
 	_check(not is_instance_valid(title) and current_scene != null and current_scene.name == "Demo" and not paused, "the main scene has taken over")
 	var way: WayWorld = current_scene.get_node("Way")
 	_check(way.settings.seed == 7 and load("res://demo/way_settings.tres").seed == 1, "it has the seed that was typed, and the settings file is left alone")
+	var width: float = 90000.0 if on else 10000.0
+	var camera: Camera3D = current_scene.get_node("FlyCamera")
+	_check(way.settings.width == width and is_equal_approx(way.get_radius(), width * 0.5) and load("res://demo/way_settings.tres").width == 10000.0, "it is %.0f km across" % (width / 1000.0))
+	_check(absf(way.get_radius() - way.radius_of(camera.global_position) - 1300.0) < 1.0 and camera.global_position.length() < 9000.0, "the camera starts 1300 m up, near the scene's origin")
+	_check(camera.far > way.get_view_distance(), "it sees to the end of the view")
 	var clouds: WayClouds = way.get_node("Clouds")
 	_check((clouds._sheet != null) == on and (way.trees.get_placer() != null) == on, "clouds and trees are %s" % ("made" if on else "never made"))
 	_check(texts.has("Gathering the clouds") == on and (on or not texts.has("Preparing the trees")), "the progress only names what is made")

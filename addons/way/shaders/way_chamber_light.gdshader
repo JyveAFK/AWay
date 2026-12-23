@@ -16,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	float out_from_middle = length(world_pos.xy) / opening_radius;
+	float out_from_middle = length(way_out(world_pos)) / opening_radius;
 	vec3 colour = mix(chamber_color, haze_color, smoothstep(0.0, 1.0, out_from_middle)) * brightness;
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = colour * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);

@@ -7,7 +7,7 @@
 // are kept, so trees thin out gradually by distance instead of per cell, and the trees a
 // coarse cell drops are already faded out before that cell swaps in.
 //
-// WayTrees fills these in. Left as they are, no trees are drawn and the ground paints all forest.
+// Needs way_light.gdshaderinc first. WayTrees fills these in. Left as they are, no trees are drawn and the ground paints all forest.
 
 uniform vec3 tree_eye = vec3(0.0); // The point the ground's detail follows (scene space).
 uniform float tree_eye_ground = 5000.0; // Distance from the centre line to the ground there.
@@ -22,8 +22,9 @@ uniform vec3 forest_floor_color : source_color = vec3(0.18, 0.23, 0.11); // Grou
 // Distance to a tree as WayWorld._cell_distance() measures it: to the ground at the height it has
 // under the camera, whatever the height here. So the fades always match the cells.
 float tree_metric(vec3 world) {
-	float r = max(length(tree_eye.xy), 0.001);
-	vec2 turn = normalize(world.xy) - tree_eye.xy / r;
+	vec2 eye = way_out(tree_eye);
+	float r = max(length(eye), 0.001);
+	vec2 turn = normalize(way_out(world)) - eye / r;
 	float dz = world.z - tree_eye.z;
 	return sqrt((tree_eye_ground - r) * (tree_eye_ground - r) + tree_eye_ground * r * dot(turn, turn) + dz * dz);
 }

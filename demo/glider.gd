@@ -158,7 +158,7 @@ func launch_from_city() -> void:
 		launch(camera.global_position, -camera.global_basis.z)
 		return
 	# The side of the city nearest the camera. Out from the hub is up here.
-	var out: Vector3 = -WayFrame.up_at(camera.global_position, Vector3.UP)
+	var out: Vector3 = -way.up_at(camera.global_position, Vector3.UP)
 	var from: Vector3 = city.global_position + out * (city.size * 0.5 + tower_clearance)
 	var along: Vector3 = Vector3(0.0, 0.0, -1.0 if city.get_velocity() < 0.0 else 1.0) # The way it is going.
 	var steep: float = deg_to_rad(city_climb_degrees)
@@ -238,7 +238,7 @@ func get_airspeed() -> float:
 
 ## Which way is up: towards the centre line, or away from it in the city's own gravity.
 func find_up(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
-	return way.physics.up_at(p, fallback) if way.physics != null else WayFrame.up_at(p, fallback)
+	return way.physics.up_at(p, fallback) if way.physics != null else way.up_at(p, fallback)
 
 
 func _pull(p: Vector3) -> Vector3:
@@ -368,7 +368,7 @@ func _pose() -> void:
 
 ## Metres above the land or the water.
 func _altitude(p: Vector3) -> float:
-	return way.get_radius() - WayFrame.radius_of(p) - way.get_surface_height(p)
+	return way.get_radius() - way.radius_of(p) - way.get_surface_height(p)
 
 
 # ---------------------------------------------------------------- touching things
@@ -411,9 +411,9 @@ func _stay_inside(arriving: Vector3) -> void:
 			_glance(out, velocity)
 	var wet: bool = is_on_water()
 	var sunk: float = way.get_surface_height(p) if wet else _ground_height(p)
-	sunk -= way.get_radius() - WayFrame.radius_of(p)
+	sunk -= way.get_radius() - way.radius_of(p)
 	if sunk > (0.0 if wet else 0.3): # The solid ground is a little off the exact height.
-		var up: Vector3 = WayFrame.up_at(p)
+		var up: Vector3 = way.up_at(p)
 		global_position = p + up * sunk
 		if phase == Phase.FLYING:
 			_land(maxf(-arriving.dot(up), 0.0))

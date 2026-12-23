@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 		_speed = lerpf(_speed, moved.length() / delta, 1.0 - exp(-delta * 6.0))
 	_camera = camera
 	_camera_at = p
-	var height: float = _way.get_radius() - WayFrame.radius_of(p)
+	var height: float = _way.get_radius() - _way.radius_of(p)
 	var sunk: bool = _way.settings.lakes and height < _way.settings.water_level
 	_blow(height, sunk, delta)
 	_fade(_hum, hum_db + linear_to_db(_find_hum(p)), 3.0, delta)
@@ -182,7 +182,7 @@ func _find_hum(p: Vector3) -> float:
 	var gap: Vector4 = _way.get_line_gap()
 	var dark: float = maxf(gap.y + gap.z * 0.5 - absf(p.z - gap.x), 0.0) * gap.w
 	dark = maxf(dark, -_way.get_along(p)) # The line begins at the start.
-	var near: float = clampf(1.0 - Vector2(WayFrame.radius_of(p), dark).length() / hum_reach, 0.0, 1.0)
+	var near: float = clampf(1.0 - Vector2(_way.radius_of(p), dark).length() / hum_reach, 0.0, 1.0)
 	return near * near
 
 
@@ -190,7 +190,7 @@ func _find_hum(p: Vector3) -> float:
 func _look_for_water(p: Vector3) -> void:
 	var settings: WaySettings = _way.settings
 	var level: float = _way.get_radius() - settings.water_level
-	var above: float = level - WayFrame.radius_of(p)
+	var above: float = level - _way.radius_of(p)
 	if not settings.lakes or above > water_reach:
 		_water_near = 0.0
 		_look = 0
@@ -204,11 +204,11 @@ func _look_for_water(p: Vector3) -> void:
 			_shore = false
 		var out: float = _RINGS[0 if _look == 0 else 1 + (_look - 1) / _SPOKES] * water_reach
 		var way_out: Vector2 = Vector2.from_angle(TAU * float(_look % _SPOKES) / _SPOKES) * out
-		var angle: float = WayFrame.angle_of(p) + way_out.x / level
+		var angle: float = _way.angle_of(p) + way_out.x / level
 		var along: float = _way.get_along(p) + way_out.y
 		if along >= 0.0:
 			if settings.height(angle, along) < settings.water_level:
-				var to: Vector3 = WayFrame.point(angle, level, along - _way.get_origin()) - p
+				var to: Vector3 = _way.point(angle, level, along - _way.get_origin()) - p
 				var near: float = clampf(1.0 - to.length() / water_reach, 0.0, 1.0)
 				near *= near
 				_nearest = maxf(_nearest, near)

@@ -23,7 +23,7 @@ void vertex() {
 	on_wall = vec2(abs(NORMAL.x) > 0.5 ? metres.z : metres.x, metres.y);
 	windows = COLOR.a < 0.75 && abs(NORMAL.y) < 0.5 ? 1.0 : 0.0;
 	which = float(INSTANCE_ID % 1024) + NORMAL.x * 0.3 + NORMAL.z * 0.7;
-	inward = (VIEW_MATRIX * vec4(-normalize(world_pos.xy + vec2(1e-4)), 0.0, 0.0)).xyz;
+	inward = (VIEW_MATRIX * vec4(-normalize(way_out(world_pos) + vec2(1e-4)), 0.0, 0.0)).xyz;
 }
 
 float random(vec2 p) {

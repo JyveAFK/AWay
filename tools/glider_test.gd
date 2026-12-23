@@ -1,9 +1,10 @@
 extends SceneTree
 ## Checks the glider: launching off the city, parked and moving, and landing in it, a steady hands-off glide all round the tube, diving,
 ## looping, turning, crossing the centre line, weightlessness, landing on ground, water and walls,
-## taking off from your feet, moving back with the world, and the opening in the end cap.
+## taking off from your feet, moving with the world along the Way and sideways, and the opening in the end cap.
 ## Run: godot --headless --fixed-fps 60 --path . -s tools/glider_test.gd
-## Add "-- --only=landing,water" to pick tests: the names of the _test_ functions.
+## Add "-- --only=landing,water" to pick tests: the names of the _test_ functions, and "--width=90" for a tube
+## that many kilometres across.
 
 const _STEP: float = 1.0 / 60.0
 const _GLIDER: GDScript = preload("res://demo/glider.gd")
@@ -34,6 +35,9 @@ func _run() -> void:
 		_way.get_node(part).free()
 	_way.view_distance = 5000.0
 	_way.max_jobs = 1
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--width="):
+			_way.settings.width = float(a.trim_prefix("--width=")) * 1000.0
 	_physics = _way.get_node("Physics")
 	_city = _way.get_node("City")
 	_camera = scene.get_node("FlyCamera")
@@ -46,7 +50,7 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
-	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back, _test_end_cap, _test_shadow]:
+	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back, _test_moving_sideways, _test_end_cap, _test_shadow]:
 		if only.is_empty() or test.get_method().trim_prefix("_test_") in only.split(","):
 			await test.call()
 	print("GLIDER TEST %s" % ("FAILED" if _failed else "PASSED"))
@@ -65,13 +69,13 @@ func _fly(seconds: float, steer: float, nose: float, each: Callable = Callable()
 
 func _start(angle: float, radius: float, along: float, ahead: Vector3) -> void:
 	_camera._gliding = true
-	var p: Vector3 = WayFrame.point(angle, radius, along - _way.get_origin())
+	var p: Vector3 = _way.point(angle, radius, along - _way.get_origin())
 	_camera.global_position = p
-	_glider.launch(p, ahead, WayFrame.up_at(p))
+	_glider.launch(p, ahead, _way.up_at(p))
 
 
 func _radius() -> float:
-	return WayFrame.radius_of(_glider.global_position)
+	return _way.radius_of(_glider.global_position)
 
 
 func _tilt() -> float:
@@ -95,7 +99,7 @@ func _test_city_launch() -> void:
 		await physics_frame # For it to get going.
 		await physics_frame
 		for nose: float in [0.0, -1.0, 1.0]:
-			_camera.global_position = WayFrame.point(1.0, 3000.0, _city.global_position.z)
+			_camera.global_position = _way.point(1.0, 3000.0, _city.global_position.z)
 			_camera.set_gliding(true)
 			var start: float = _radius()
 			var nearest: Array[float] = [INF]
@@ -120,25 +124,25 @@ func _test_city_launch() -> void:
 
 ## Lands on the hub between the towers of a moving city, and walks there.
 func _test_city_landing() -> void:
-	_camera.global_position = WayFrame.point(1.0, 700.0, _city.global_position.z)
+	_camera.global_position = _way.point(1.0, 700.0, _city.global_position.z)
 	await _wait_for_city()
 	_city.moving = true
 	_city.speed = 50.0
 	var space: PhysicsDirectSpaceState3D = _way.get_world_3d().direct_space_state
 	for k: int in 60: # Look for a street with nothing over it.
 		var angle: float = TAU * float(k) / 60.0
-		var top: Vector3 = WayFrame.point(angle, 480.0, _city.global_position.z + 455.0)
-		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(top, WayFrame.point(angle, 50.0, top.z))
+		var top: Vector3 = _way.point(angle, 480.0, _city.global_position.z + 455.0)
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(top, _way.point(angle, 50.0, top.z))
 		var hit: Dictionary = space.intersect_ray(ray)
-		if hit.is_empty() or absf(WayFrame.radius_of(hit.position) - 130.0) > 3.0:
+		if hit.is_empty() or absf(_way.radius_of(hit.position) - 130.0) > 3.0:
 			continue
 		_camera._gliding = true
-		_glider.launch(WayFrame.point(angle, 142.0, top.z), Vector3.BACK * 0.3 + WayFrame.up_at(top) * 0.95, -WayFrame.up_at(top), 12.0)
+		_glider.launch(_way.point(angle, 142.0, top.z), Vector3.BACK * 0.3 + _way.up_at(top) * 0.95, -_way.up_at(top), 12.0)
 		break
 	await _fly(20.0, 0.0, 0.0, func(_t: float) -> bool: return _camera.is_walking())
 	for i: int in 60:
 		await physics_frame
-	var r: float = WayFrame.radius_of(_walker.global_position)
+	var r: float = _way.radius_of(_walker.global_position)
 	_check("lands in the moving city and walks there, %.0f m from the line" % r, _camera.is_walking() and _physics.is_aboard(_walker.global_position) and r > 125.0 and r < 145.0)
 	_camera.set_walking(false)
 	_city.moving = false
@@ -150,7 +154,7 @@ func _test_glide() -> void:
 	var speeds: Vector2 = Vector2(INF, 0.0)
 	for k: int in 8:
 		var angle: float = TAU * k / 8.0
-		_start(angle, 2500.0, 20000.0, Vector3.BACK.rotated(WayFrame.up_at(WayFrame.point(angle, 1.0, 0.0)), PI * 0.25 * k))
+		_start(angle, 2500.0, 20000.0, Vector3.BACK.rotated(_way.up_at(_way.point(angle, 1.0, 0.0)), PI * 0.25 * k))
 		await _fly(40.0, 0.0, 0.0)
 		var r: float = _radius()
 		var gone: Array[float] = [0.0]
@@ -160,7 +164,7 @@ func _test_glide() -> void:
 		var ratio: float = gone[0] / maxf(_radius() - r, 0.001)
 		ratios = Vector2(minf(ratios.x, ratio), maxf(ratios.y, ratio))
 		speeds = Vector2(minf(speeds.x, _glider.get_airspeed()), maxf(speeds.y, _glider.get_airspeed()))
-		worst = maxf(worst, _glider._frame.y.angle_to(WayFrame.up_at(_glider.global_position)))
+		worst = maxf(worst, _glider._frame.y.angle_to(_way.up_at(_glider.global_position)))
 	_check("hands off, 8 ways round the tube: %.1f to %.1f forward for 1 down, %.1f to %.1f m/s" % [ratios.x, ratios.y, speeds.x, speeds.y],
 		ratios.x > 15.0 and ratios.y < 23.0 and speeds.x > 20.0 and speeds.y < 28.0)
 	_check("level with the land (%.1f degrees out)" % rad_to_deg(worst), worst < 0.12)
@@ -189,7 +193,7 @@ func _test_loop() -> void:
 	await _fly(6.0, 0.0, -1.0)
 	var inverted: Array[bool] = [false]
 	var took: float = await _fly(30.0, 0.0, 1.0, func(_t: float) -> bool:
-		var up: float = _glider._frame.y.dot(WayFrame.up_at(_glider.global_position))
+		var up: float = _glider._frame.y.dot(_way.up_at(_glider.global_position))
 		inverted[0] = inverted[0] or up < -0.9
 		return inverted[0] and up > 0.95)
 	_check("loops in %.1f s" % took, inverted[0] and took < 30.0)
@@ -202,7 +206,7 @@ func _test_turn() -> void:
 	var signs: Array[float] = [0.0]
 	await _fly(10.0, 1.0, 0.0, func(_t: float) -> bool:
 		turned[0] += before[0].angle_to(_glider.velocity)
-		signs[0] += _glider.velocity.dot(before[0].cross(WayFrame.up_at(_glider.global_position)))
+		signs[0] += _glider.velocity.dot(before[0].cross(_way.up_at(_glider.global_position)))
 		before[0] = _glider.velocity
 		return false)
 	_check("right turns right, %.0f degrees in 10 s" % rad_to_deg(turned[0]), signs[0] > 0.0 and turned[0] > PI)
@@ -274,8 +278,8 @@ func _test_landing() -> void:
 	# Straight down, flat out.
 	_approach(place, 0.0, 900.0)
 	hits.clear()
-	_glider._frame = Basis.looking_at(-WayFrame.up_at(_glider.global_position), Vector3.BACK)
-	_glider.velocity = -WayFrame.up_at(_glider.global_position) * 115.0
+	_glider._frame = Basis.looking_at(-_way.up_at(_glider.global_position), Vector3.BACK)
+	_glider.velocity = -_way.up_at(_glider.global_position) * 115.0
 	await _fly(20.0, 0.0, -1.0, func(_t: float) -> bool: return _glider.phase == _GLIDER.Phase.LANDED)
 	await _fly(1.0, 0.0, 0.0)
 	_check("diving into the ground at %.0f m/s it stops on it (%.1f m up)" % [hits[0] if not hits.is_empty() else -1.0, _way.get_altitude(_glider.global_position)],
@@ -315,7 +319,7 @@ func _test_feet() -> void:
 	var place: Vector2 = _find(false)
 	_camera.set_gliding(false)
 	var ground: float = _way.settings.height(place.x, place.y)
-	_camera.global_position = WayFrame.point(place.x, _way.get_radius() - ground - 2.0, place.y - _way.get_origin())
+	_camera.global_position = _way.point(place.x, _way.get_radius() - ground - 2.0, place.y - _way.get_origin())
 	_camera.global_basis = WayFrame.basis_at(place.x) * Basis(Vector3.UP, 0.5)
 	_camera.set_walking(true)
 	for i: int in 120:
@@ -342,6 +346,33 @@ func _test_moving_back() -> void:
 	var moved: float = _way.get_along(_glider.global_position) - at
 	_check("the world moved back %.0f m: the glider flew %.1f m, camera at most %.1f m away" % [_way.get_origin() - origin, moved, apart[0]],
 		_way.get_origin() > origin and moved > 20.0 and moved < 32.0 and apart[0] < 18.0)
+
+
+## Diving away from the centre line, the world moves sideways to keep up. The dive must not show it.
+func _test_moving_sideways() -> void:
+	_way.shift_distance = 200.0
+	_start(2.0, 2500.0, 20000.0, Vector3.BACK)
+	await _fly(1.0, 0.0, 0.0)
+	var moves: Array[int] = [0]
+	var count: Callable = func(offset: Vector3) -> void: moves[0] += int(offset.x != 0.0 or offset.y != 0.0)
+	_way.origin_shifted.connect(count)
+	var apart: Array[float] = [0.0]
+	var jump: Array[float] = [0.0]
+	var before: Array[Vector3] = [Vector3(_way.angle_of(_glider.global_position), _radius(), _way.get_along(_glider.global_position))]
+	var furthest: Array[float] = [0.0]
+	await _fly(12.0, 0.0, -1.0, func(_t: float) -> bool:
+		var p: Vector3 = _glider.global_position
+		apart[0] = maxf(apart[0], _camera.global_position.distance_to(p))
+		furthest[0] = maxf(furthest[0], Vector2(p.x, p.y).length())
+		var now: Vector3 = Vector3(_way.angle_of(p), _radius(), _way.get_along(p))
+		var moved: float = Vector3((now.x - before[0].x) * now.y, now.y - before[0].y, now.z - before[0].z).length()
+		jump[0] = maxf(jump[0], absf(moved - _glider.get_airspeed() * _STEP))
+		before[0] = now
+		return false)
+	_check("diving outwards the world moved sideways %d times: the glider's way jumps %.3f m at most, camera at most %.1f m away, never over %.0f m aside of the origin" % [moves[0], jump[0], apart[0], furthest[0]],
+		moves[0] >= 2 and jump[0] < 0.05 and apart[0] < 20.0 and furthest[0] < 300.0)
+	_way.origin_shifted.disconnect(count)
+	_way.shift_distance = 8192.0
 
 
 ## Through the opening in the end cap and along the passage to its end, and into the rock beside it.
@@ -379,7 +410,7 @@ func _test_shadow() -> void:
 	var down: Vector4 = look.get_shader_parameter("blob_down")
 	var p: Vector3 = _glider.global_position
 	_check("the shadow falls from the glider to the wall", Vector3(at.x, at.y, at.z).distance_to(p) < 1.0
-		and Vector3(down.x, down.y, down.z).dot(-WayFrame.up_at(p)) > 0.999 and down.w > 0.5)
+		and Vector3(down.x, down.y, down.z).dot(-_way.up_at(p)) > 0.999 and down.w > 0.5)
 	var hub: Vector3 = _city.global_position
 	_glider.launch(hub + Vector3(0.0, -300.0, 0.0), Vector3.BACK, Vector3.DOWN)
 	_glider._process(0.1)

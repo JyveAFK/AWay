@@ -100,7 +100,7 @@ func _place(around: float, along: float, h: float, turn: float, kind: int, pick:
 	var radius: float = _s.radius()
 	var angle: float = (around - _middle.x) / radius
 	var basis: Basis = WayFrame.basis_at(angle) * Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1.0, stretch, 1.0))
-	var p: Vector3 = WayFrame.point(angle, radius - h + 0.2, along - _middle.y) + Vector3(0.0, radius, 0.0)
+	var p: Vector3 = WayFrame.point(angle, radius - h + 0.2, along - _middle.y, Vector2(0.0, radius))
 	var number: float = pick * float(kinds[kind])
 	var key: Vector2i = Vector2i(kind, int(number))
 	var tint: float = 0.86 + 0.2 * fposmod(number * 7.0, 1.0)

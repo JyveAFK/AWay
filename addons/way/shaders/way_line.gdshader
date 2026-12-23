@@ -21,7 +21,8 @@ void fragment() {
 	// How far off the middle of the tube the view passes, 0 to 1: worked out rather than read from
 	// the normal, which is no use on so long and thin a shape.
 	vec3 ray = normalize(world_pos - CAMERA_POSITION_WORLD);
-	float side = abs(CAMERA_POSITION_WORLD.x * ray.y - CAMERA_POSITION_WORLD.y * ray.x) / max(length(ray.xy), 1e-5);
+	vec2 eye = way_out(CAMERA_POSITION_WORLD);
+	float side = abs(eye.x * ray.y - eye.y * ray.x) / max(length(ray.xy), 1e-5);
 	float soft = 1.0 - smoothstep(0.35, 1.0, side / line_radius);
 	float d = distance(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = line_color * brightness;

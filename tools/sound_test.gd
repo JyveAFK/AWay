@@ -143,16 +143,16 @@ func _test_water(sound: WaySound) -> void:
 			dry = 0
 			if not wide:
 				continue
-			var shore: Vector3 = _way.keep_inside(WayFrame.point((k - 1) * step, level, z), 2.0)
+			var shore: Vector3 = _way.keep_inside(_way.point((k - 1) * step, level, z), 2.0)
 			_listen(shore)
 			var by: float = sound._water.volume_db
 			var side: float = sound._water_way.dot(WayFrame.basis_at(k * step).x)
 			_check("water %.1f dB by a lake, from its side (%.2f)" % [by, side], by > sound.water_db - 6.0 and side > 0.2)
-			_listen(shore + WayFrame.up_at(shore) * 200.0)
+			_listen(shore + _way.up_at(shore) * 200.0)
 			var over: float = sound._water.volume_db
-			_listen(shore + WayFrame.up_at(shore) * 600.0)
+			_listen(shore + _way.up_at(shore) * 600.0)
 			_check("water %.1f dB from 200 m up, %.1f from 600 m" % [over, sound._water.volume_db], over < by - 4.0 and sound._water.volume_db < -75.0)
-			_listen(WayFrame.point((k + 5) * step, level + 1.0, z))
+			_listen(_way.point((k + 5) * step, level + 1.0, z))
 			_check("under water, the wind is silent", sound._wind.volume_db < -70.0)
 			var from: int = Time.get_ticks_usec()
 			for i: int in 1000:

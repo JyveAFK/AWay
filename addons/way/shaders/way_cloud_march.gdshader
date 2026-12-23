@@ -75,9 +75,11 @@ vec2 read_shape(vec3 world) {
 	return vec2((raw.r * 2.0 - 1.0) * shape_reach, raw.g);
 }
 
-// Where something turning with the clouds was before they turned this far (cosine and sine).
+// Where something turning with the clouds was before they turned this far (cosine and sine). Its x and y
+// count from the centre line.
 vec3 turned_back(vec3 world, vec2 turn) {
-	return vec3(world.x * turn.x + world.y * turn.y, world.y * turn.x - world.x * turn.y, world.z);
+	vec2 p = way_out(world);
+	return vec3(p.x * turn.x + p.y * turn.y, p.y * turn.x - p.x * turn.y, world.z);
 }
 
 float cloud_density(vec3 world, float base, float far, bool fine) {
@@ -106,7 +108,7 @@ float cloud_towards_light(vec3 world, vec3 to_light) {
 	float t = 0.0;
 	for (int i = 0; i < light_steps; i++) {
 		vec3 p = world + to_light * (t + size * 0.5);
-		if (length(p.xy) < cloud_top) {
+		if (length(way_out(p)) < cloud_top) {
 			break;
 		}
 		sum += cloud_density(p, read_shape(p).y, 1e9, false) * size;
@@ -119,8 +121,9 @@ float cloud_towards_light(vec3 world, vec3 to_light) {
 // Where the view enters and leaves a tube round the centre line: x > y if it misses.
 vec2 cross_tube(vec3 from, vec3 ray, float radius) {
 	float a = dot(ray.xy, ray.xy);
-	float b = dot(from.xy, ray.xy);
-	float c = dot(from.xy, from.xy) - radius * radius;
+	vec2 eye = way_out(from);
+	float b = dot(eye, ray.xy);
+	float c = dot(eye, eye) - radius * radius;
 	if (a < 1e-9) {
 		return c < 0.0 ? vec2(-1e9, 1e9) : vec2(1e9, -1e9);
 	}
@@ -143,7 +146,7 @@ vec2 cross_clouds(vec3 from, vec3 ray, bool far_side) {
 	}
 	vec2 inner = cross_tube(from, ray, cloud_top);
 	if (inner.x > inner.y) {
-		inner = vec2(-dot(from.xy, ray.xy) / max(dot(ray.xy, ray.xy), 1e-9)); // Closest to the line.
+		inner = vec2(-dot(way_out(from), ray.xy) / max(dot(ray.xy, ray.xy), 1e-9)); // Closest to the line.
 	}
 	float most = draw_distance;
 	if (ray.z < -1e-5) {
@@ -160,7 +163,7 @@ vec2 last_place(vec3 world) {
 
 // The same for a piece of cloud, which has moved since.
 vec2 last_cloud_place(vec3 world) {
-	return last_place(turned_back(world, moved_turn) - vec3(0.0, 0.0, moved_along));
+	return last_place(turned_back(world, moved_turn) + vec3(way_centre, -moved_along));
 }
 
 // False if any part of a colour is infinite or not a number. It looks at the bits, because a graphics
@@ -223,7 +226,7 @@ void fragment() {
 				float lit = exp(-cover) * mix(scatter(facing, 0.6), scatter(facing, -0.2), 0.4)
 					+ 0.5 * exp(-cover * 0.25) * scatter(facing, 0.3) + 0.25 * exp(-cover * 0.0625);
 				lit *= mix(1.0, 1.0 - exp(-sigma * 250.0), 0.5); // Thin edges glow less.
-				float height = clamp((cloud_base - length(p.xy)) / (cloud_base - cloud_top), 0.0, 1.0);
+				float height = clamp((cloud_base - length(way_out(p))) / (cloud_base - cloud_top), 0.0, 1.0);
 				float open = exp(min(shape.x, 0.0) / 400.0); // Dimmer deep inside.
 				vec3 around = mix(bounce_color, shade_color, sqrt(height)) * mix(0.35, 1.0, open);
 				float seen = through * (1.0 - stays);

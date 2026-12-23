@@ -136,6 +136,10 @@ vec3 farm_ground(vec2 p, vec2 near, float n_fine, float n_mid, vec3 canopy, floa
 		crop = under;
 	}
 	float pw = max(fwidth(p.x) + fwidth(p.y), 0.05);
+	// Fields smaller than a pixel or so turn into their average, so the far side of a wide tube does not sparkle.
+	vec3 all_crops = mix(pasture_color_a, pasture_color_b, 0.52) * 0.47 + rapeseed_color * 0.12 + hay_color * 0.16
+			+ ploughed_color * 0.12 + young_crop_color * 0.13;
+	crop = mix(crop, mix(all_crops * (0.85 + 0.3 * n_mid), under, field_shares.z), smoothstep(0.3, 1.0, pw / field_grid.x));
 	int ek = int(f.z + 0.5);
 	if (ek == 1) {
 		crop = mix(crop, hedge_color * (0.8 + 0.4 * n_fine), farm_strip(f.y, 2.0 + n_fine * 0.8, pw));

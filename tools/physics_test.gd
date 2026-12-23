@@ -1,8 +1,9 @@
 extends SceneTree
 ## Checks gravity, solid ground and walking: which way things fall and how it fades, balls landing
 ## and coming to rest all round the tube, weightlessness, moving back with the world, and the walker
-## standing, walking, jumping and swimming, and walking evenly in a very wide tube.
+## standing, walking, jumping and swimming, and all of it again where the world has moved sideways, in a very wide tube.
 ## Run: godot --headless --fixed-fps 60 --path . -s tools/physics_test.gd
+## Add "-- --only=10" for one of its three tubes: 10, 50 or 90 km across.
 
 const _START: float = 3000.0 # Metres along.
 
@@ -30,12 +31,12 @@ func _wait(seconds: float) -> void:
 
 ## A scene position this many metres above the ground.
 func _above(angle: float, height: float, along: float) -> Vector3:
-	return WayFrame.point(angle, _way.get_radius() - _way.settings.height(angle, along) - height, along - _way.get_origin())
+	return _way.point(angle, _way.get_radius() - _way.settings.height(angle, along) - height, along - _way.get_origin())
 
 
 ## Metres from something's middle to the solid ground under it.
 func _clearance(p: Vector3) -> float:
-	return _way.get_radius() - WayFrame.radius_of(p) - _physics.get_ground_height(p)
+	return _way.get_radius() - _way.radius_of(p) - _physics.get_ground_height(p)
 
 
 func _drop(p: Vector3, velocity: Vector3 = Vector3.ZERO) -> RigidBody3D:
@@ -80,19 +81,31 @@ func _make(width: float) -> void:
 
 
 func _run() -> void:
-	await _make(10000.0)
-	_test_pull()
-	await _test_balls()
-	await _test_weightless()
-	await _test_walking()
-	await _test_swimming()
-	await _test_moving_back()
-	for node: Node in [_way, _camera, _walker, _balls]:
-		node.queue_free()
-	await process_frame
-	await process_frame
-	await _make(50000.0)
-	await _test_far_out()
+	var only: String = ""
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+	for across: String in ["10", "50", "90"]:
+		if not only.is_empty() and not across in only.split(","):
+			continue
+		await _make(float(across) * 1000.0)
+		if across == "10":
+			_test_pull()
+			await _test_balls()
+			await _test_weightless()
+			await _test_walking()
+			await _test_swimming()
+			await _test_moving_back()
+		else:
+			await _test_far_out()
+		if across == "90":
+			await _test_falling_far_out()
+			await _test_swimming()
+			await _test_moving_back()
+		for node: Node in [_way, _camera, _walker, _balls]:
+			node.queue_free()
+		await process_frame
+		await process_frame
 	print("PHYSICS TEST %s" % ("FAILED" if _failed else "PASSED"))
 	quit(1 if _failed else 0)
 
@@ -100,8 +113,8 @@ func _run() -> void:
 func _test_pull() -> void:
 	var out: bool = true
 	for k: int in 12:
-		var p: Vector3 = WayFrame.point(TAU * k / 12.0, 4000.0, 0.0)
-		out = out and _physics.gravity_at(p).distance_to(-WayFrame.up_at(p) * 9.8) < 0.001
+		var p: Vector3 = _way.point(TAU * k / 12.0, 4000.0, 0.0)
+		out = out and _physics.gravity_at(p).distance_to(-_way.up_at(p) * 9.8) < 0.001
 	_check("pulls straight out to the wall at 9.8 all the way round", out)
 	var near: float = _physics.gravity_at(Vector3(50.0, 0.0, 0.0)).length()
 	var half: float = _physics.gravity_at(Vector3(750.0, 0.0, 0.0)).length()
@@ -114,7 +127,7 @@ func _test_balls() -> void:
 	for k: int in 12:
 		dropped.append(_drop(_above(TAU * k / 12.0, 20.0, _START)))
 		dropped[k].angular_damp = 4.0 # Or they roll downhill for minutes.
-	var fast: RigidBody3D = _drop(_above(1.0, 300.0, _START), WayFrame.point(1.0, 400.0, 0.0))
+	var fast: RigidBody3D = _drop(_above(1.0, 300.0, _START), _way.point(1.0, 400.0, 0.0))
 	await _wait(40.0)
 	var worst: float = 0.0
 	var asleep: int = 0
@@ -141,21 +154,23 @@ func _test_balls() -> void:
 
 func _test_weightless() -> void:
 	_physics.gravity = false
-	var from: Vector3 = WayFrame.point(2.0, 3000.0, _START)
+	var from: Vector3 = _way.point(2.0, 3000.0, _START)
 	var ball: RigidBody3D = _drop(from, Vector3(0.0, 0.0, 10.0))
 	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	await _wait(5.0)
 	_check("weightless, a ball drifts straight on (%s in 5 s)" % (ball.global_position - from), ball.global_position.distance_to(from + Vector3(0.0, 0.0, 50.0)) < 0.5)
 	_physics.gravity = true
 	await _wait(5.0)
-	_check("and falls %.0f m in 5 s when gravity comes back" % (WayFrame.radius_of(ball.global_position) - 3000.0),
-		absf(WayFrame.radius_of(ball.global_position) - 3122.5) < 5.0)
+	_check("and falls %.0f m in 5 s when gravity comes back" % (_way.radius_of(ball.global_position) - 3000.0),
+		absf(_way.radius_of(ball.global_position) - 3122.5) < 5.0)
 	ball.queue_free()
 
 
 ## Starts the walker by hand at a place and lets it land.
 func _land(angle: float, along: float) -> void:
 	_camera.global_position = _above(angle, 200.0, along)
+	for i: int in 2: # Lets the world move first, or places noted before that would be wrong.
+		await process_frame
 	_camera.global_basis = WayFrame.basis_at(angle) * Basis(Vector3.UP, PI * 0.5) # Facing round the tube.
 	_camera.set_walking(true)
 	_walker.set_physics_process(false)
@@ -211,7 +226,7 @@ func _test_walking() -> void:
 			swam = swam or _walker.is_swimming()
 			if not _walker.is_swimming():
 				worst = maxf(worst, absf(_clearance(_walker.global_position)))
-			worst_tilt = maxf(worst_tilt, _walker.global_basis.y.angle_to(WayFrame.up_at(_walker.global_position)))
+			worst_tilt = maxf(worst_tilt, _walker.global_basis.y.angle_to(_way.up_at(_walker.global_position)))
 		if not swam:
 			shortest = minf(shortest, _walker.global_position.distance_to(from))
 		_camera.set_walking(false)
@@ -228,11 +243,11 @@ func _test_walking() -> void:
 	_check("stands still (%.3f m in 3 s)" % _walker.global_position.distance_to(still), _walker.is_on_floor() and _walker.global_position.distance_to(still) < 0.02)
 	_check("the camera is at eye height, %.2f m" % _clearance(_camera.global_position), absf(_clearance(_camera.global_position) - 1.7) < 0.2)
 	var highest: float = 0.0
-	var ground: float = WayFrame.radius_of(_walker.global_position)
+	var ground: float = _way.radius_of(_walker.global_position)
 	for i: int in 90:
 		await physics_frame
 		_walker.step(Vector2.ZERO, i == 0, 1.0 / 60.0)
-		highest = maxf(highest, ground - WayFrame.radius_of(_walker.global_position))
+		highest = maxf(highest, ground - _way.radius_of(_walker.global_position))
 	_check("jumps %.2f m and lands" % highest, highest > 1.0 and highest < 1.5 and _walker.is_on_floor())
 	_physics.gravity = false
 	for i: int in 120:
@@ -242,7 +257,7 @@ func _test_walking() -> void:
 	for i: int in 180:
 		await physics_frame
 		_walker.step(Vector2.ZERO, i == 0, 1.0 / 60.0)
-	_check("until it jumps, and floats away (%.1f m in 3 s)" % (ground - WayFrame.radius_of(_walker.global_position)), ground - WayFrame.radius_of(_walker.global_position) > 14.0)
+	_check("until it jumps, and floats away (%.1f m in 3 s)" % (ground - _way.radius_of(_walker.global_position)), ground - _way.radius_of(_walker.global_position) > 14.0)
 	_physics.gravity = true
 	_camera.set_walking(false)
 	_check("flying again, the near plane is back", _camera.near == 1.0 and not _walker.can_process())
@@ -257,7 +272,7 @@ func _test_swimming() -> void:
 	for i: int in 300:
 		await physics_frame
 		_walker.step(Vector2(0.0, 1.0), false, 1.0 / 60.0)
-		var up: float = _way.get_radius() - WayFrame.radius_of(_walker.global_position) - _way.settings.water_level
+		var up: float = _way.get_radius() - _way.radius_of(_walker.global_position) - _way.settings.water_level
 		worst = maxf(worst, absf(up + 1.3))
 		swam += int(_walker.is_swimming())
 	_check("swims at the surface (within %.2f m, %d of 300 frames)" % [worst, swam], worst < 0.1 and swam > 290)
@@ -293,21 +308,47 @@ func _test_moving_back() -> void:
 	_way.target = null
 
 
-## Every step is as long as the last, even 25 km from the centre line, where numbers get coarse.
+## Every step is as long as the last, even 45 km from the centre line, because the world has moved.
 func _test_far_out() -> void:
 	var town: Vector2 = _find_town()
 	var shortest: float = INF
 	var longest: float = 0.0
+	var roughest: float = 0.0 # Most the height changes from one step to the next, in millimetres.
 	for turned: float in [PI * 0.5, 0.0]: # Round the tube, then along it.
 		await _land(town.x, town.y)
 		_camera.global_basis = WayFrame.basis_at(town.x) * Basis(Vector3.UP, turned)
+		var rise_before: float = NAN
 		for i: int in 600:
 			await _solid(_walker.global_position)
 			var from: Vector3 = _walker.global_position
 			_walker.step(Vector2(0.0, 1.0), false, 1.0 / 60.0)
 			if i > 60:
-				var step: float = _walker.global_position.distance_to(from) * 1000.0
-				shortest = minf(shortest, step)
-				longest = maxf(longest, step)
+				var moved: Vector3 = _walker.global_position - from
+				shortest = minf(shortest, moved.length() * 1000.0)
+				longest = maxf(longest, moved.length() * 1000.0)
+				var rise: float = moved.dot(_way.up_at(from)) * 1000.0
+				roughest = maxf(roughest, absf(rise - rise_before)) if not is_nan(rise_before) else 0.0
+				rise_before = rise
 		_camera.set_walking(false)
-	_check("in a 50 km tube steps are even, %.0f to %.0f mm" % [shortest, longest], shortest > 70.0 and longest < 100.0)
+	_check("in a %.0f km tube the scene's origin is %.1f km away, and steps are even, %.1f to %.1f mm, up and down by %.1f mm more or less than the last" % [
+			_way.settings.width / 1000.0, _walker.global_position.length() / 1000.0, shortest, longest, roughest],
+		_walker.global_position.length() < _way.shift_distance * 1.5 and shortest > 75.0 and longest < 95.0)
+
+
+func _test_falling_far_out() -> void:
+	var worst: float = 0.0
+	var out: bool = true
+	for k: int in 6:
+		var angle: float = TAU * k / 6.0 + 0.2
+		_camera.global_position = _above(angle, 500.0, _START) # The world follows the camera.
+		await process_frame
+		await process_frame
+		var p: Vector3 = _above(angle, 5.0, _START)
+		out = out and _physics.gravity_at(p).distance_to(_way.up_at(p) * -9.8) < 0.001 and p.length() < _way.shift_distance * 1.5
+		var ball: RigidBody3D = _drop(p)
+		ball.angular_damp = 4.0
+		await _solid(p)
+		await _wait(8.0)
+		worst = maxf(worst, absf(_clearance(ball.global_position) - 0.5))
+		ball.queue_free()
+	_check("there it pulls straight out all the way round, and balls land on the ground (within %.2f m)" % worst, out and worst < 0.6)

@@ -120,7 +120,8 @@ func is_loading() -> bool:
 
 
 func _place() -> void:
-	position.z = -_way.get_origin()
+	var centre: Vector2 = _way.get_centre()
+	position = Vector3(centre.x, centre.y, -_way.get_origin())
 
 
 ## Waits for the meshes to be built, then shows them.

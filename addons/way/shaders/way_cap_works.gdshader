@@ -53,8 +53,8 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;
 	// The line runs down the passage too, so it is lit from the middle all the way along.
-	float nearer = min(way_radius / max(length(world_pos.xy), 1.0), 3.0);
-	vec3 inward = vec3(-normalize(world_pos.xy + vec2(1e-4)), 0.0);
+	float nearer = min(way_radius / max(length(way_out(world_pos)), 1.0), 3.0);
+	vec3 inward = vec3(-normalize(way_out(world_pos) + vec2(1e-4)), 0.0);
 	light_from = (VIEW_MATRIX * vec4(mix(way_light_from(world_pos) * nearer, inward, in_passage), 0.0)).xyz;
 }
 
