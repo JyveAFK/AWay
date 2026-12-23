@@ -29,6 +29,7 @@ func _init() -> void:
 func _run() -> void:
 	var scene: Node = load("res://demo/demo.tscn").instantiate()
 	scene.get_node("Loading").free()
+	scene.get_node("Autoplay").free()
 	var way: WayWorld = scene.get_node("Way")
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--width="):

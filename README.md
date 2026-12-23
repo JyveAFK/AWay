@@ -7,6 +7,9 @@ Open the project and press Play. On the title page, set the seed (another seed i
 30, 50 or 90 km across), and turn clouds and trees on or off. Start brings up a loading screen, until everything around the start is made. What is off is never made,
 so it loads faster. K can still turn the clouds on later.
 
+Touch nothing for 5 seconds and the camera swoops down and flies along the Way by itself, 150 feet up, over the hills. The first key,
+click or mouse movement stops it there and you have the controls. To see it again, start again.
+
 To skip the title page, open `demo/demo.tscn` and run that scene (F6).
 
 | Key | Does |
@@ -117,6 +120,8 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `solid_buildings` | Off, boxes or exact. Boxes are cheaper if your own meshes are very detailed |
 | `Walker` | `walk_speed`, `run_boost`, `jump_speed`, `eye_height` | How you walk |
 | | `drop_height` | Start walking from higher up than this and you drop from here instead |
+| `Autoplay` | `enabled`, `wait` | The flight at the start: on or off, and how many seconds without input before it begins |
+| | `height`, `speed` | Metres above the ground and the water (46 is 150 feet), and metres per second. Faster also means it follows the smaller hills less closely |
 | `Glider` | `trim_speed`, `max_speed`, `glide_ratio`, `stall_speed` | How fast it goes, hands off and in a dive, how far it glides, and how slow it can go |
 | | `most_pull`, `max_bank_degrees`, `max_dive_degrees`, the `rate` settings | How tightly it turns, loops and dives, and how quickly it answers |
 | | `launch_speed`, `launch_climb_degrees` | The push when you start from your feet, and how steeply |

@@ -108,6 +108,7 @@ func _test_materials() -> void:
 func _test_world() -> void:
 	var scene: Node = load("res://demo/demo.tscn").instantiate()
 	scene.get_node("Loading").free()
+	scene.get_node("Autoplay").free()
 	_way = scene.get_node("Way")
 	_way.max_lod = 0
 	_way.view_distance = 8000.0
