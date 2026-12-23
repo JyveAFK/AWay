@@ -145,7 +145,7 @@ void fragment() {
 	}
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = colour * (1.0 - haze);
+	ALBEDO = colour * blob_shade(world_pos, n) * (1.0 - haze);
 	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -13,6 +13,12 @@ uniform float glow_strength = 0.1;
 // Where the line is dimmed for the city: scene z of the middle, half the length, metres of fade at
 // each end, and how much is taken away (0 = no gap).
 uniform vec4 line_gap = vec4(0.0);
+// One round shadow under something in the air, such as the glider: where that is and the shadow's
+// radius when it touches down; which way is down for it and how dark; and the height at which the
+// shadow is gone, with how many times wider it has become by then.
+uniform vec4 blob_at = vec4(0.0);
+uniform vec4 blob_down = vec4(0.0); // Darkness 0 = no shadow.
+uniform vec2 blob_fade = vec2(200.0, 4.0);
 
 // Which way the light comes from at a point, and how much of it. This is the exact sum over a
 // glowing line that starts at way_start and never ends: length 1, straight from the centre line
@@ -64,4 +70,20 @@ vec3 haze_glow(vec3 world, vec3 camera) {
 // The haze colour at a point with its glow, to add on top of a colour already dimmed by (1 - haze_amount).
 vec3 haze_light(vec3 world, vec3 camera, float amount) {
 	return haze_color * amount + haze_glow(world, camera);
+}
+
+// What the round shadow leaves of the light at a point, on a surface facing this way in the scene:
+// 1 outside it, and on walls.
+float blob_shade(vec3 world, vec3 normal) {
+	if (blob_down.w <= 0.0) {
+		return 1.0;
+	}
+	vec3 to = world - blob_at.xyz;
+	float below = dot(to, blob_down.xyz);
+	float high = max(below, 0.0) / blob_fade.x;
+	if (high >= 1.0 || below < -2.0 * blob_at.w) { // The land beside it can rise above it.
+		return 1.0;
+	}
+	float off = length(to - blob_down.xyz * below) / (blob_at.w * mix(1.0, blob_fade.y, high));
+	return 1.0 - blob_down.w * (1.0 - high) * smoothstep(1.0, 0.3, off) * smoothstep(0.0, 0.4, -dot(normal, blob_down.xyz));
 }

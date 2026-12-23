@@ -45,7 +45,7 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
-	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back, _test_end_cap]:
+	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back, _test_end_cap, _test_shadow]:
 		if only.is_empty() or test.get_method().trim_prefix("_test_") in only.split(","):
 			await test.call()
 	print("GLIDER TEST %s" % ("FAILED" if _failed else "PASSED"))
@@ -364,3 +364,26 @@ func _test_end_cap() -> void:
 	_start(0.0, 3500.0, 900.0, Vector3.FORWARD)
 	await _fly(12.0, 0.0, 0.0, watch)
 	_check("glances off the rock beside it (%.0f m along)" % _way.get_along(_glider.global_position), inside[0] and _way.get_along(_glider.global_position) > 700.0)
+
+
+## The shadow below: under the glider, towards the wall over land and the hub in the city, and gone afterwards.
+func _test_shadow() -> void:
+	var look: ShaderMaterial = _way.ground_material as ShaderMaterial
+	if look == null:
+		look = _way._materials[0]
+	_start(1.0, 4000.0, 20000.0, Vector3.BACK)
+	await _fly(1.0, 0.0, 0.0)
+	_glider._process(0.1)
+	var at: Vector4 = look.get_shader_parameter("blob_at")
+	var down: Vector4 = look.get_shader_parameter("blob_down")
+	var p: Vector3 = _glider.global_position
+	_check("the shadow falls from the glider to the wall", Vector3(at.x, at.y, at.z).distance_to(p) < 1.0
+		and Vector3(down.x, down.y, down.z).dot(-WayFrame.up_at(p)) > 0.999 and down.w > 0.5)
+	var hub: Vector3 = _city.global_position
+	_glider.launch(hub + Vector3(0.0, -300.0, 0.0), Vector3.BACK, Vector3.DOWN)
+	_glider._process(0.1)
+	down = look.get_shader_parameter("blob_down")
+	_check("in the city it falls to the hub", down.y > 0.999)
+	_camera.set_gliding(false)
+	down = look.get_shader_parameter("blob_down")
+	_check("put away, there is no shadow", down.w == 0.0)

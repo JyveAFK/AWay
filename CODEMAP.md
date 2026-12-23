@@ -69,7 +69,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 **`shaders/`**
 
-- `way_light.gdshaderinc`: light from the centre line, haze, glow and the gap for the city. Included by all the others.
+- `way_light.gdshaderinc`: light from the centre line, haze, glow, the gap for the city, and the round shadow below the glider (`WayWorld.set_blob_shadow()`). Included by all the others.
 - `way_fields.gdshaderinc` (fields) and `way_tree_fade.gdshaderinc` (which trees show at a distance) are
   included by the ground too, so it paints what is too far away to be drawn.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
@@ -108,7 +108,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in a 50 km tube |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
-| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening |
+| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening, the shadow |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |

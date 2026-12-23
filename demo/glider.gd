@@ -69,6 +69,16 @@ enum Phase { AWAY, FLYING, LANDED }
 ## Touching down, you change to walking once it has nearly stopped.
 @export var walk_after_landing: bool = true
 
+@export_group("Shadow")
+## How dark the round shadow below you is as you touch down. 0 = none.
+@export_range(0.0, 1.0) var shadow_darkness: float = 0.65
+## Metres across as you touch down.
+@export_range(1.0, 50.0, 0.5) var shadow_size: float = 9.0
+## It shows below this many metres, getting darker and smaller as you come down.
+@export_range(10.0, 1000.0, 10.0) var shadow_height: float = 200.0
+## How many times wider it is up there.
+@export_range(1.0, 10.0, 0.1) var shadow_spread: float = 4.0
+
 @export_group("View")
 @export var view_distance: float = 13.0
 @export var view_height: float = 3.2
@@ -76,11 +86,15 @@ enum Phase { AWAY, FLYING, LANDED }
 @export var follow_rate: float = 3.0
 ## How much the view leans in a turn.
 @export_range(0.0, 1.0) var bank_follow: float = 0.35
+## Close to the ground the view rises and looks down this much, so you see your shadow and where you
+## will land. 0 = it stays behind you.
+@export_range(0.0, 60.0, 1.0) var landing_view_degrees: float = 20.0
 
 const _G: float = 9.8
 const _FULL_HOLD: float = 3.0 # Gravity, in m/s², from which the glider is held level completely.
 const _LOOK: float = 0.004
 const _FLOOR: float = 0.55 # Steeper than this (the slope's normal against up) is a wall.
+const _LANDING: Vector2 = Vector2(15.0, 70.0) # Metres up at which the view is all the way down, and starts to go.
 const _BODY: float = 0.9 # Radius of the solid part, round the pilot.
 const _FLYER: StringName = &"way_flyer"
 
@@ -100,7 +114,10 @@ var _after: Vector3 = Vector3.ZERO # Where the last physics frame ended. A movin
 var _basis_before: Basis = Basis.IDENTITY
 var _view: Basis = Basis.IDENTITY
 var _look: Vector2 = Vector2.ZERO
+var _look_down: float = 0.0 # For landing, in radians.
 var _model: Node3D
+var _shadow: float = 0.0 # How much of the shadow shows: it goes out for a moment when down turns over.
+var _shadow_down: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -170,6 +187,7 @@ func launch(p: Vector3, ahead: Vector3, up: Vector3 = Vector3.ZERO, push: float 
 	_yaw_rate = 0.0
 	_lean = 0.0
 	_look = Vector2.ZERO
+	_look_down = 0.0
 	global_position = way.keep_inside(p, 0.1)
 	_pose()
 	_before = global_position
@@ -177,6 +195,7 @@ func launch(p: Vector3, ahead: Vector3, up: Vector3 = Vector3.ZERO, push: float 
 	_basis_before = global_basis
 	_view = _frame
 	_model.visible = true
+	_shadow = 0.0
 	process_mode = Node.PROCESS_MODE_INHERIT
 	phase = Phase.FLYING
 	add_to_group(_FLYER)
@@ -192,6 +211,18 @@ func stop() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED
 	if is_in_group(_FLYER):
 		remove_from_group(_FLYER)
+	if way != null:
+		way.set_blob_shadow(Vector3.ZERO, Vector3.ZERO, shadow_size, 0.0)
+
+
+## Shows the shadow below the glider: always the wall's side, or the hub's in the city.
+func _cast_shadow(p: Vector3, delta: float) -> void:
+	var down: Vector3 = -find_up(p, _frame.y)
+	var over: bool = _shadow > 0.0 and down.dot(_shadow_down) < 0.0
+	if not over:
+		_shadow_down = down
+	_shadow = move_toward(_shadow, 0.0 if over else 1.0, delta * 3.0)
+	way.set_blob_shadow(p, _shadow_down, shadow_size, shadow_darkness * _shadow, shadow_height, shadow_spread)
 
 
 ## Metres per second through the air.
@@ -440,10 +471,13 @@ func _process(delta: float) -> void:
 	_model.global_transform = Transform3D(_basis_before.slerp(global_basis, between), p)
 	if _model.has_method("pose"):
 		_model.call("pose", phase == Phase.LANDED, bank / deg_to_rad(max_bank_degrees), delta)
+	_cast_shadow(p, delta)
 	if not camera.is_looking():
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 1.5))
 	_view = _view.slerp(_frame, 1.0 - exp(-delta * follow_rate)).orthonormalized()
-	var turned: Basis = _view * Basis.from_euler(Vector3(_look.y, _look.x, 0.0))
+	var landing: float = 1.0 - smoothstep(_LANDING.x, _LANDING.y, _altitude(p))
+	_look_down = lerpf(_look_down, landing * deg_to_rad(landing_view_degrees), 1.0 - exp(-delta * 1.5))
+	var turned: Basis = _view * Basis.from_euler(Vector3(_look.y - _look_down, _look.x, 0.0))
 	var pilot: Vector3 = p + _frame.y * 1.0
 	var eye: Vector3 = pilot + turned.z * view_distance + turned.y * view_height
 	camera.global_position = way.keep_inside(_clear_view(pilot, eye), 1.5)

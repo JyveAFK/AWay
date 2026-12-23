@@ -283,6 +283,18 @@ func get_line_gap() -> Vector4:
 	return Vector4(_gap.x - _origin, _gap.y, _gap.z, _gap.w)
 
 
+## Puts a soft round shadow on the land, water, buildings and city below a scene position. There is one,
+## for whatever is flown. down = which way it falls, size = metres across at touchdown. It gets wider and
+## fainter with height, and is gone at fade_height. Set it every frame while it shows; darkness 0 = none.
+func set_blob_shadow(p: Vector3, down: Vector3, size: float, darkness: float, fade_height: float = 200.0, spread: float = 4.0) -> void:
+	var at: Vector4 = Vector4(p.x, p.y, p.z, maxf(size * 0.5, 0.01))
+	var way_down: Vector4 = Vector4(down.x, down.y, down.z, darkness)
+	for m: ShaderMaterial in _materials:
+		m.set_shader_parameter("blob_at", at)
+		m.set_shader_parameter("blob_down", way_down)
+		m.set_shader_parameter("blob_fade", Vector2(maxf(fade_height, 1.0), spread))
+
+
 ## Sends the light and haze settings to every material. Call it after changing them while running.
 func push_look() -> void:
 	for m: ShaderMaterial in _materials:
