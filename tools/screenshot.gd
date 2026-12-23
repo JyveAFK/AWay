@@ -4,6 +4,7 @@ extends SceneTree
 ## Add "-- --only=start,cap" to pick shots, or "--view=name:angle:height:along:pitch:yaw" for your
 ## own (repeatable): degrees around the tube, metres above the tube wall, metres along, then
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
+## "--width=90" renders a tube that many kilometres across.
 
 var shots: Array = [
 	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
@@ -28,8 +29,11 @@ func _init() -> void:
 func _run() -> void:
 	var scene: Node = load("res://demo/demo.tscn").instantiate()
 	scene.get_node("Loading").free()
-	root.add_child(scene)
 	var way: WayWorld = scene.get_node("Way")
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--width="):
+			way.settings.width = float(a.trim_prefix("--width=")) * 1000.0
+	root.add_child(scene)
 	var camera: Camera3D = scene.get_node("FlyCamera")
 	var towns: WayTowns = way.get_node("Towns")
 	way.target_fps = 0
@@ -55,7 +59,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("user://shots")
 	for shot: Array in shots:
 		var angle: float = deg_to_rad(shot[1])
-		camera.global_position = way.keep_inside(WayFrame.point(angle, way.get_radius() - shot[2], shot[3] - way.get_origin()), 12.0)
+		camera.global_position = way.keep_inside(way.point(angle, way.get_radius() - shot[2], shot[3] - way.get_origin()), 12.0)
 		camera.global_basis = WayFrame.basis_at(angle) * Basis.from_euler(Vector3(deg_to_rad(shot[4]), PI + deg_to_rad(shot[5]), 0.0))
 		var t: int = Time.get_ticks_msec()
 		for i: int in 4:

@@ -87,7 +87,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			most_forest = maxf(most_forest, forest)
 			most_farm = maxf(most_farm, farm)
 			var v: int = j * vw + i
-			vertices[v] = Vector3(0.0, radius, float(j) * step) - up * r
+			vertices[v] = WayFrame.point(angle, r, float(j) * step, Vector2(0.0, radius))
 			normals[v] = (up - across * climb_x - Vector3(0.0, 0.0, climb_z)) * steep
 			colours[v] = Color(moist, forest, farm, warm)
 			uvs[v] = Vector2(0.0, around)
@@ -199,13 +199,14 @@ static func _shade_ground(spots: PackedFloat32Array, shade: PackedVector3Array, 
 
 
 ## Moisture, temperature and how settled each point is. They change slowly, so small cells only work
-## them out every 1/128 of a big cell (about 60 m) and blend in between: the same places in every
+## them out about every 60 m and blend in between: the same places in every
 ## cell, so neighbours agree.
 static func _climate(s: WaySettings, key: Vector3i, n: int) -> PackedVector3Array:
 	var size: float = s.cell_size() / float(1 << key.x)
 	var step: float = size / float(n)
-	var stride: int = maxi((n << key.x) >> 7, 1)
-	if stride << 7 != n << key.x or n % stride != 0:
+	var parts: int = 7 + s.get_extra_levels() # A big cell is cut into 2 to the power of this.
+	var stride: int = maxi((n << key.x) >> parts, 1)
+	if stride << parts != n << key.x or n % stride != 0:
 		stride = 1
 	var vw: int = n + 1
 	var out: PackedVector3Array = PackedVector3Array()

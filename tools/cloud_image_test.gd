@@ -52,7 +52,7 @@ func _run() -> void:
 		_clouds.quality = quality as WayClouds.Quality
 		var most: int = 0
 		for i: int in _FRAMES:
-			_camera.position = WayFrame.point(0.7, _way.get_radius() * 0.62, 3000.0 + float(i) * 25.0)
+			_camera.position = _way.point(0.7, _way.get_radius() * 0.62, 3000.0 + float(i) * 25.0)
 			_camera.basis = WayFrame.basis_at(0.7) * Basis.from_euler(Vector3(-0.1, PI + 0.5, 0.0))
 			await process_frame
 			if i % 8 == 7:

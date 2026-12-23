@@ -19,7 +19,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = world_pos.xy;
+	vec2 p = way_out(world_pos);
 	float n_fine = texture(detail_noise, p / 220.0).r;
 	float n_mid = texture(detail_noise, p / 1500.0).r;
 	float n_big = texture(detail_noise, p / 7000.0).r;

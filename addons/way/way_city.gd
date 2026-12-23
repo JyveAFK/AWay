@@ -113,7 +113,8 @@ func _place() -> void:
 	var shown: float = along
 	if moving and absf(along - _before) < 100.0: # (Further is not moving but being put elsewhere.)
 		shown = lerpf(_before, along, Engine.get_physics_interpolation_fraction())
-	position = Vector3(0.0, 0.0, shown - _way.get_origin())
+	var centre: Vector2 = _way.get_centre()
+	position = Vector3(centre.x, centre.y, shown - _way.get_origin())
 	var gap: float = line_gap_length if line_gap_length > 0.0 else size
 	_way.set_line_gap(shown, gap * 0.5, line_fade, line_dimming if visible else 0.0)
 
@@ -127,12 +128,12 @@ func get_velocity() -> float:
 ## the hole through the hub. The rest is the Way's.
 func gravity_share(p: Vector3) -> float:
 	var hub: float = hub_radius * size
-	return field_at(p) * (smoothstep(hub * _HULL, hub * (_HULL + 1.0) * 0.5, WayFrame.radius_of(p)) if hub > 0.0 else 1.0)
+	return field_at(p) * (smoothstep(hub * _HULL, hub * (_HULL + 1.0) * 0.5, _way.radius_of(p)) if hub > 0.0 else 1.0)
 
 
 ## How far a scene position is into the city's surroundings: 1 anywhere in the city, 0 outside.
 func field_at(p: Vector3) -> float:
-	var out: Vector2 = Vector2(WayFrame.radius_of(p), absf(_way.get_along(p) - along)) - Vector2.ONE * size * 0.5
+	var out: Vector2 = Vector2(_way.radius_of(p), absf(_way.get_along(p) - along)) - Vector2.ONE * size * 0.5
 	return 1.0 - smoothstep(0.0, gravity_reach, out.max(Vector2.ZERO).length())
 
 

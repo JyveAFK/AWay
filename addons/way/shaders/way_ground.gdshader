@@ -13,6 +13,7 @@ uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropi
 uniform float around_fit = 1.0; // Makes a whole number of textures fit around the tube.
 uniform float along_wrap = 0.0; // How far the world has been moved back, within one texture.
 uniform float water_height = -10000.0; // Metres above the tube wall; far below it with lakes off.
+uniform vec3 water_color : source_color = vec3(0.02, 0.11, 0.24); // Of far lakes, see water_painted(). WayWater sets it.
 uniform vec3 town_grid = vec3(66.0, 46.0, 7.0); // Street to street, both ways, and street width.
 // Above 1 makes slopes darker than they would really be, to bring out the shape of the land:
 // light from straight overhead is flat.
@@ -78,7 +79,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 up = vec3(-normalize(world_pos.xy), 0.0);
+	vec3 up = vec3(-normalize(way_out(world_pos)), 0.0);
 	vec3 across = vec3(-up.y, up.x, 0.0);
 	vec3 n = normalize(world_normal);
 	vec2 ground = vec2(UV.y * around_fit, world_pos.z + along_wrap);
@@ -94,7 +95,7 @@ void fragment() {
 	float slope = 1.0 - dot(n, up);
 	float moist = COLOR.r + (n_big - 0.5) * 0.25 + (n_mid - 0.5) * 0.1;
 
-	float height = way_radius - length(world_pos.xy);
+	float height = way_radius - length(way_out(world_pos));
 	float above = height - water_height; // Metres above the water.
 	float warm = COLOR.a + (n_big - 0.5) * 0.06 + (n_mid - 0.5) * 0.03;
 	float hot = smoothstep(0.52, 0.64, warm);
@@ -157,9 +158,18 @@ void fragment() {
 		colour *= mix(vec3(1.0), tree_shade_color, shade);
 	}
 
+	vec3 mirror = vec3(0.0); // What a far lake reflects: much the same as in way_water.gdshader.
+	float painted = water_painted(dist) * step(above, 0.0);
+	if (painted > 0.0) {
+		float shine = 0.02 + 0.98 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - world_pos), up), 0.0, 1.0), 5.0);
+		colour = mix(colour, water_color * (1.0 - shine), painted);
+		mirror = mix(vec3(0.30, 0.36, 0.22), haze_color, 0.6) * shine * painted;
+		n = normalize(mix(n, up, painted));
+	}
+
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = colour * blob_shade(world_pos, n) * (1.0 - haze);
-	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	EMISSION = mirror * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

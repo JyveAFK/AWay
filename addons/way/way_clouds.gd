@@ -21,7 +21,8 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export_range(0.2, 1.0, 0.05) var resolution_scale: float = 0.5
 ## How much of each frame is kept from the one before. Lower = grainier, but nothing smears.
 @export_range(0.0, 0.97) var smoothing: float = 0.9
-## Clouds fade out before this many metres. Shorter is faster.
+## Clouds fade out before this many metres, and further in tubes wider than 10 km (haze_scaling on WayWorld).
+## Shorter is faster.
 @export_range(5000.0, 80000.0, 1000.0) var draw_distance: float = 45000.0
 
 @export_group("Place")
@@ -280,7 +281,7 @@ func _push_look(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("thickness", thickness / _scale)
 	m.set_shader_parameter("erosion", erosion)
 	m.set_shader_parameter("edge_erosion", edge_erosion)
-	m.set_shader_parameter("draw_distance", minf(draw_distance, _way.view_distance))
+	m.set_shader_parameter("draw_distance", minf(draw_distance * _way.get_look_scale(), _way.get_view_distance()))
 	m.set_shader_parameter("max_steps", _STEPS[quality])
 	m.set_shader_parameter("light_steps", _LIGHT_STEPS[quality])
 	m.set_shader_parameter("step_length", _STEP_LENGTHS[quality] * _scale)

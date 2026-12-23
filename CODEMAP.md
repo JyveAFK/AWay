@@ -5,10 +5,11 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 ## How it fits together
 
-- The centre line is the scene's Z axis. The Way runs from its start towards +Z; angle 0 is the bottom.
+- The centre line runs along Z. The Way runs from its start towards +Z; angle 0 is the bottom. Where the line is in the
+  scene changes (`WayWorld.get_centre()`, `way_centre` in the shaders): never take x = 0, y = 0 for granted.
 - `WayWorld` (node) follows a target or the camera, picks ground cells by distance, has them built on
-  worker threads, then shows, hides and caches them. It moves the world back along Z as you fly
-  (`origin_shifted`).
+  worker threads, then shows, hides and caches them. It moves the world, along Z and in wide tubes
+  sideways, to keep you near the scene's origin (`_shift_origin()`, `origin_shifted`).
 - `WayLight` and `WayEndCap` are children of `WayWorld`. They ask it for sizes in `_ready()`.
 - `WayWater`, `WayTrees` and `WayTowns` are children too, and each can be left out. What the land needs to
   know about them (lakes, fields, town sites) is in `WaySettings`, because it shapes the ground.
@@ -33,6 +34,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   shows one kind of thing at a time behind its cover, so that shaders compile a few at a time.
 - The project opens on `demo/title.tscn`, which is small. Start puts up the loading screen (`standby`), loads
   `demo/demo.tscn`, sets the choices on it and calls `begin()`.
+- Wide tubes: `WayWorld.get_look_scale()` is how much further you see than at 10 km (`haze_scaling`), and
+  `WaySettings.get_extra_levels()` how much bigger the biggest cells are, so that this takes few more cells. Use
+  `get_view_distance()` and `get_levels()`, not the settings `view_distance` and `max_lod`.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -40,7 +44,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | File | What it does | Connects to |
 | --- | --- | --- |
 | `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building, materials and far haze. | Everything below |
-| `way_frame.gd` | Which way is up, angles and points in the tube. Anything that needs an "up" asks here. | Used by all |
+| `way_frame.gd` | Which way is up, angles and points in the tube, round a centre line at 0, 0 or anywhere else. For scene positions use the functions of the same names on `WayWorld`. | Used by all |
 | `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`) and town sites (`town_on()`). | Read by all |
 | `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
 | `way_water.gd` | The lakes' one curved sheet. | World, `way_water.gdshader` |
@@ -75,7 +79,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 **`shaders/`**
 
-- `way_light.gdshaderinc`: light from the centre line, haze, glow, the gap for the city, and the round shadow below the glider (`WayWorld.set_blob_shadow()`). Included by all the others.
+- `way_light.gdshaderinc`: light from the centre line, haze, glow, straight out from the line (`way_out()`), the gap for the city, where the ground paints far lakes in Compatibility (`water_painted()`), and the round shadow below the glider (`WayWorld.set_blob_shadow()`). Included by all the others.
 - `way_fields.gdshaderinc` (fields) and `way_tree_fade.gdshaderinc` (which trees show at a distance) are
   included by the ground too, so it paints what is too far away to be drawn.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
@@ -93,7 +97,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 ## `demo/`
 
-- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, clouds and trees on or off, Start.
+- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, size, clouds and trees on or off, Start.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
 - `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
@@ -113,16 +117,16 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
-| `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in a 50 km tube |
+| `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in 50 and 90 km tubes, and falling, swimming and moving with the world in the 90 km one |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
-| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening, the shadow |
+| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving with the world along and sideways, the end cap's opening, the shadow. `--width=90` for another size |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
-| `screenshot.gd` | Demo shots (needs a display) |
+| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size |
 
 The thirteen tests fail with an exit code.
 

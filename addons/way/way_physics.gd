@@ -94,8 +94,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	if _way == null:
 		return
-	_tile_size = _way.settings.cell_size() / float(1 << _way.max_lod)
-	_tiles_around = _way.settings.cells_around() << _way.max_lod
+	_tile_size = _way.settings.cell_size() / float(1 << _way.get_levels())
+	_tiles_around = _way.settings.cells_around() << _way.get_levels()
 	_squares = _way.cell_resolution
 	while _squares % 2 == 0 and _squares > _MOST_SQUARES:
 		_squares /= 2
@@ -127,18 +127,18 @@ func _exit_tree() -> void:
 ## The pull at a scene position, in metres per second, per second: straight away from the centre line,
 ## or straight towards it among the city's towers.
 func gravity_at(p: Vector3) -> Vector3:
-	return -WayFrame.up_at(p, Vector3.ZERO) * _pull_out(p) if gravity else Vector3.ZERO
+	return -_way.up_at(p, Vector3.ZERO) * _pull_out(p) if gravity else Vector3.ZERO
 
 
 ## Up for someone standing at a scene position: towards the centre line, or away from it among the
 ## city's towers. The same with gravity off. It turns right over where the two pulls meet.
 func up_at(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
-	return WayFrame.up_at(p, fallback) * (-1.0 if _pull_out(p) < 0.0 else 1.0)
+	return _way.up_at(p, fallback) * (-1.0 if _pull_out(p) < 0.0 else 1.0)
 
 
 ## The pull away from the centre line, gravity on or off. Below 0 = the city pulls inwards.
 func _pull_out(p: Vector3) -> float:
-	var r: float = WayFrame.radius_of(p)
+	var r: float = _way.radius_of(p)
 	var out: float = strength * (smoothstep(0.0, fade_radius, r) if fade_radius > 0.0 else 1.0)
 	var city: WayCity = _way.city
 	if city == null or not city.visible or city.gravity_strength <= 0.0:
@@ -158,7 +158,7 @@ func is_waiting_at(p: Vector3) -> bool:
 		return false
 	if is_aboard(p):
 		return _way.city != _city or _way.city.fitted != _city_fitted or _city_task >= 0 or not _city_pieces.is_empty()
-	return not is_solid_at(p) and _way.get_radius() - WayFrame.radius_of(p) - _way.get_height(p) < _reach
+	return not is_solid_at(p) and _way.get_radius() - _way.radius_of(p) - _way.get_height(p) < _reach
 
 
 ## True once the ground under a scene position is solid, with what stands on it.
@@ -236,9 +236,9 @@ func _on_origin_shifted(offset: Vector3) -> void:
 	if followed != null:
 		followed.global_position = followed_at
 	for tile: WayGroundTile in _tiles.values():
-		tile.body.position -= offset
+		tile.body.position = _tile_place(tile.key)
 	if _city_body != null:
-		_city_body.position -= offset
+		_city_body.position = _city_place()
 
 
 # ---------------------------------------------------------------- the city
@@ -263,7 +263,7 @@ func _move_city(delta: float) -> void:
 	var step: Vector3 = Vector3(0.0, 0.0, city.along - _city_along)
 	_city_along = city.along
 	if _city_body != null:
-		_city_body.position = Vector3(0.0, 0.0, city.along - _way.get_origin())
+		_city_body.position = _city_place()
 	var speed: Vector3 = step / delta
 	if absf(step.z) >= 100.0:
 		step = Vector3.ZERO # Put elsewhere, not moving: nothing goes with it.
@@ -282,6 +282,12 @@ func _move_city(delta: float) -> void:
 			places[body] = p + step
 	for body: PhysicsBody3D in places: # Noted first: some may be inside others.
 		body.global_position = places[body]
+
+
+## Where the solid city stands in the scene.
+func _city_place() -> Vector3:
+	var centre: Vector2 = _way.get_centre()
+	return Vector3(centre.x, centre.y, _city_along - _way.get_origin())
 
 
 static func _velocity_of(body: PhysicsBody3D) -> Vector3:
@@ -339,11 +345,16 @@ func _prepare_solids() -> void:
 
 
 func _around_of(p: Vector3) -> float:
-	return fposmod(WayFrame.angle_of(p), TAU) * _way.get_radius()
+	return fposmod(_way.angle_of(p), TAU) * _way.get_radius()
 
 
 func _tile_at(p: Vector3) -> Vector2i:
 	return Vector2i(posmod(floori(_around_of(p) / _tile_size), _tiles_around), floori(_way.get_along(p) / _tile_size))
+
+
+## Where a tile's body stands in the scene: on the tube wall, at its middle angle and its start.
+func _tile_place(key: Vector2i) -> Vector3:
+	return _way.point((float(key.x) + 0.5) * _tile_size / _way.get_radius(), _way.get_radius(), float(key.y) * _tile_size - _way.get_origin())
 
 
 ## Finds the ground needed under and just ahead of each body, drops what nobody is near, and lifts
@@ -358,10 +369,10 @@ func _look_around() -> void:
 		var rigid: RigidBody3D = body as RigidBody3D
 		var velocity: Vector3 = _velocity_of(body)
 		var height: float = get_ground_height(p)
-		var above: float = _way.get_radius() - WayFrame.radius_of(p) - height
+		var above: float = _way.get_radius() - _way.radius_of(p) - height
 		if rigid != null and not rigid.freeze and above < -_SUNK:
-			rigid.global_position = WayFrame.point(WayFrame.angle_of(p), _way.get_radius() - height - 0.5, p.z)
-			var up: Vector3 = WayFrame.up_at(p)
+			rigid.global_position = _way.point(_way.angle_of(p), _way.get_radius() - height - 0.5, p.z)
+			var up: Vector3 = _way.up_at(p)
 			rigid.linear_velocity = velocity - up * minf(velocity.dot(up), 0.0)
 		if above > maxf(_reach * 2.0, _solids.tallest + _reach if _solids != null else 0.0) + velocity.length() * 2.0:
 			continue # Too high to land soon.
@@ -397,7 +408,7 @@ func _start_job() -> void:
 	_building.key = _waiting.pop_front()
 	_building.size = _tile_size
 	_building.squares = _squares
-	_task = WorkerThreadPool.add_task(_building.build.bind(_way.settings, _indices, _solids, _way.max_lod), true, "Way solid ground")
+	_task = WorkerThreadPool.add_task(_building.build.bind(_way.settings, _indices, _solids, _way.get_levels()), true, "Way solid ground")
 
 
 func _collect() -> void:
@@ -411,8 +422,7 @@ func _collect() -> void:
 	_add_shape(tile.body, tile.faces)
 	tile.faces = PackedVector3Array()
 	var angle: float = (float(tile.key.x) + 0.5) * _tile_size / _way.get_radius()
-	tile.body.transform = Transform3D(WayFrame.basis_at(angle),
-			WayFrame.point(angle, _way.get_radius(), float(tile.key.y) * _tile_size - _way.get_origin()))
+	tile.body.transform = Transform3D(WayFrame.basis_at(angle), _tile_place(tile.key))
 	tile.last_needed = Engine.get_physics_frames()
 	add_child(tile.body)
 	_tiles[tile.key] = tile

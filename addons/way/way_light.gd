@@ -73,9 +73,10 @@ func _process(_delta: float) -> void:
 	var p: Vector3 = camera.global_position
 	# From the start of the Way (or of the passage behind it), or as far back as the view goes, to as
 	# far ahead.
-	var from: float = maxf(p.z - _way.view_distance, -_way.get_origin() - _way.get_passage_length())
-	var to: float = p.z + _way.view_distance
-	_line.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, to - from, 1.0)), Vector3(0.0, 0.0, (from + to) * 0.5))
+	var from: float = maxf(p.z - _way.get_view_distance(), -_way.get_origin() - _way.get_passage_length())
+	var to: float = p.z + _way.get_view_distance()
+	var centre: Vector2 = _way.get_centre()
+	_line.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, to - from, 1.0)), Vector3(centre.x, centre.y, (from + to) * 0.5))
 	# On the line itself every way is down: keep the last direction there.
-	if sun != null and WayFrame.radius_of(p) > 1.0:
-		sun.global_basis = Basis.looking_at(-WayFrame.up_at(p), Vector3.BACK)
+	if sun != null and _way.radius_of(p) > 1.0:
+		sun.global_basis = Basis.looking_at(-_way.up_at(p), Vector3.BACK)

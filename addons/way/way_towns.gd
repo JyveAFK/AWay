@@ -117,11 +117,13 @@ func _on_origin_shifted(offset: Vector3) -> void:
 	_looked_from -= offset
 	for site: Vector2i in _sites:
 		if _sites[site] != null:
-			_sites[site].position -= offset
+			_sites[site].position = _site_middle(site)
 
 
 func _site_middle(site: Vector2i) -> Vector3:
-	return site_transform(_way.settings, site).origin - Vector3(0.0, 0.0, _way.get_origin())
+	var size: float = _way.settings.town_site_size()
+	var angle: float = (float(site.x) + 0.5) * size / _way.get_radius()
+	return _way.point(angle, _way.get_radius(), (float(site.y) + 0.5) * size - _way.get_origin())
 
 
 ## Finds the sites near enough to show, and drops those well out of range.
@@ -158,7 +160,7 @@ func _add_site() -> void:
 		return
 	var middle: Vector3 = _site_middle(_plan_site)
 	var node: Node3D = Node3D.new()
-	node.transform = Transform3D(WayFrame.basis_at(WayFrame.angle_of(middle)), middle)
+	node.transform = Transform3D(WayFrame.basis_at(_way.angle_of(middle)), middle)
 	var total: int = 0
 	for key: Vector2i in _plan.buffers:
 		var buffer: PackedFloat32Array = _plan.buffers[key]

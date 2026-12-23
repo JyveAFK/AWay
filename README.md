@@ -3,8 +3,8 @@
 An endless straight tube with land all round the inside, lit from its centre line, after the Way in
 Greg Bear's *Eon*. Godot 4.8, Forward+.
 
-Open the project and press Play. On the title page, set the seed (another seed is another land), and turn clouds and
-trees on or off. Start brings up a loading screen, until everything around the start is made. What is off is never made,
+Open the project and press Play. On the title page, set the seed (another seed is another land) and the size (10,
+30, 50 or 90 km across), and turn clouds and trees on or off. Start brings up a loading screen, until everything around the start is made. What is off is never made,
 so it loads faster. K can still turn the clouds on later.
 
 To skip the title page, open `demo/demo.tscn` and run that scene (F6).
@@ -33,7 +33,7 @@ run is slower while shaders compile, and each start spends a moment baking the d
 
 | Where | Setting | What it does |
 | --- | --- | --- |
-| `Way` > settings | `width` | Metres across the tube |
+| `Way` > settings | `width` | Metres across the tube. The title page sets it too: its `sizes` are yours to change |
 | | `max_height`, `detail_height`, `height_limit` | How tall the hills are |
 | | `lakes`, `water_level`, `lake_scale`, `lake_curve` | Lakes on or off, how high the water is, how big and how common lakes are |
 | | `moisture_scale`, `temperature_scale` | How big the wet, dry, cold and hot regions are |
@@ -43,6 +43,7 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `towns`, `town_spacing`, `town_chance`, `town_radius` | Towns on or off, how many, how big |
 | `Way` | `view_distance` | How far you see. The main speed setting, with `lod_distance` |
 | | `haze_distance`, `haze_curve`, `haze_color` | How soon the haze takes over, and its colour |
+| | `haze_scaling` | How much further you see in tubes wider than 10 km. 1 keeps the far side as clear as it is at 10 km, 0 keeps the haze the same in metres, and in between is hazier. It moves the haze, the end of the view, the softness of the glow and how far clouds are drawn |
 | | `lod_distance`, `cell_resolution` | How detailed the ground is |
 | | `ground_material` | Your own ground material |
 | `Way/Light` | `line_radius`, `line_brightness`, `glow_strength` | The line and the glow round it |
@@ -143,12 +144,12 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
   ground. Its mass, `gravity_scale` and damping work as usual, and it moves back with the world.
 - Your own `CharacterBody3D` gets solid ground too, but moves itself: add `way.physics.gravity_at(position)`
   to its velocity, use `way.physics.up_at(position)` as its `up_direction`, and set its `safe_margin` to about
-  0.02, or it can stick to the ground this far from the origin. `demo/walker.gd` is an example.
+  0.02, or it can stick to the ground up to 8 km from the origin. `demo/walker.gd` is an example.
 - The land, buildings, trees and the city are solid to these bodies, all on the physics layer `ground_layer`. Land,
   buildings and trees are only solid near one. The flying camera is not a body: it goes through all but the land.
 - In deep water the walker swims. Other things sink to the bottom.
 - The project uses Jolt Physics (Project Settings > Physics > 3D). Keep it for wide tubes: at 50 km, Godot's own
-  physics throws you about while you walk. With Jolt, things at rest never go to sleep, so many of them cost more.
+  physics threw you about while you walked, before the world moved sideways as well. With Jolt, things at rest never go to sleep, so many of them cost more.
 
 ## Gliding
 
@@ -185,6 +186,17 @@ It also runs in the Compatibility renderer, which web exports use. To see it on 
   page freezes while it works on one thing for long.
 - For the web, turn on Thread Support in the export options if your host sends the cross-origin isolation
   headers it needs. Without it the land is built on the main thread, which can stutter.
+
+## Your own scripts and shaders
+
+The world moves so that what you follow stays near the scene's origin, where numbers are finest: back along the Way,
+and in tubes more than 16 km across sideways as well. So the centre line is not always at x = 0, y = 0.
+
+- In a script, ask the `Way` node about scene positions: `up_at()`, `angle_of()`, `radius_of()`, `point()`,
+  `get_along()`, `get_centre()`. What you place in the scene yourself should move by `-offset` on its signal
+  `origin_shifted(offset)`. Physics bodies are moved for you.
+- In a shader that includes `way_light.gdshaderinc`, use `way_out(world)` instead of `world.xy`: straight out from
+  the centre line, as long as the distance to it. Its other functions take scene positions as before.
 
 ## Good to know
 

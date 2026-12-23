@@ -19,8 +19,10 @@ extends Resource
 @export var seed: int = 1
 ## Metres across the tube, from ground to ground.
 @export_range(500.0, 50000.0, 100.0, "or_greater") var width: float = 10000.0
-## About how many metres the biggest (most distant) cells should be. The real size is worked out
-## so that a whole number of them, at least 4, fits around the tube.
+## About how many metres the biggest (most distant) cells should be in a tube 10 km across. The real size
+## is worked out so that a whole number of them, at least 4, fits around the tube. In much wider tubes
+## they are 2, 4 or 8 times bigger and split that many more times (get_extra_levels()), so that seeing further
+## does not take many more cells. The smallest ones stay the same size.
 @export_range(500.0, 16000.0) var wanted_cell_size: float = 8000.0
 
 @export_group("Biome noise (large)")
@@ -100,6 +102,7 @@ extends Resource
 @export var town_block: Vector2 = Vector2(66.0, 46.0)
 @export var street_width: float = 7.0
 
+const USUAL_WIDTH: float = 10000.0 ## Metres across: distances on other nodes are meant for this.
 const _LUT: int = 256
 const _TOWN_START: float = 1800.0 # No town nearer the start than this.
 
@@ -127,7 +130,18 @@ func radius() -> float:
 
 ## How many of the biggest cells fit around the tube.
 func cells_around() -> int:
-	return maxi(4, roundi(PI * width / wanted_cell_size))
+	return maxi(4, roundi(PI * width / wanted_cell_size / float(1 << get_extra_levels())))
+
+
+## How many times more than usual the biggest cells split, because the tube is wide. Only where a whole
+## number of the bigger cells fits round it without changing the size of the smallest by more than 5%.
+func get_extra_levels() -> int:
+	var count: float = PI * width / wanted_cell_size
+	for extra: int in range(roundi(log(maxf(width / USUAL_WIDTH, 1.0)) / log(2.0)), 0, -1):
+		var bigger: float = count / float(1 << extra)
+		if roundf(bigger) >= 4.0 and absf(roundf(bigger) / bigger - 1.0) < 0.05:
+			return extra
+	return 0
 
 
 ## Size in metres of the biggest cell, around and along.

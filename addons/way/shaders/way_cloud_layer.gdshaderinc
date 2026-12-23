@@ -1,5 +1,6 @@
 // Where the clouds are: a flat, repeating block of cloud (WayCloudData) rolled into a shell round
 // the centre line. Shared by the march and by what draws its image. WayClouds fills these in.
+// Needs way_light.gdshaderinc first.
 
 uniform sampler2D cloud_map : filter_linear, repeat_enable; // R = cloud overhead, G = where clouds thin out last.
 uniform float cloud_base = 3600.0; // Distance from the centre line to the bottom of the clouds.
@@ -12,8 +13,9 @@ uniform float cloud_amount = 0.5;
 
 // Around the tube, height through the shell, along the Way: all 0 to 1 over one block.
 vec3 cloud_place(vec3 world) {
-	float r = length(world.xy);
-	return vec3((atan(world.x, -world.y) - cloud_turn) / TAU * cloud_tiles, (cloud_base - r) / (cloud_base - cloud_top), (world.z + cloud_along) / cloud_tile_length);
+	vec2 out_from_line = way_out(world);
+	float r = length(out_from_line);
+	return vec3((atan(out_from_line.x, -out_from_line.y) - cloud_turn) / TAU * cloud_tiles, (cloud_base - r) / (cloud_base - cloud_top), (world.z + cloud_along) / cloud_tile_length);
 }
 
 // How much the amount setting takes away here: 0 nothing, 1 all.
@@ -25,7 +27,7 @@ float cloud_thinning(float keep) {
 // closest to the centre line, and the far ones beyond it, so that the line and the city can be drawn
 // between them. First near colour, then far colour; the third column is half as wide, with
 // near depth at the top and far depth below: where the cloud starts and where it is half opaque.
-const float CLOUD_DEPTH_MOST = 80000.0;
+const float CLOUD_DEPTH_MOST = 600000.0;
 const float NO_CLOUD = -1.0;
 
 vec2 pack_cloud_depth(float d) {
