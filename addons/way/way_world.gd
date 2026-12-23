@@ -75,6 +75,8 @@ signal progress(done: int, total: int)
 var start_margin: float = 0.0
 ## Set by a WayTrees node under this one.
 var trees: WayTrees
+## Set by a WayPhysics node under this one.
+var physics: WayPhysics
 
 const _SHADERS: String = "res://addons/way/shaders/"
 const TEXTURE_WRAP: float = 1024.0 # Ground and water textures repeat within this many metres.

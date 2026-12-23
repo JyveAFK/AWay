@@ -45,6 +45,10 @@ func _init() -> void:
 	towns.name = "Towns"
 	way.add_child(towns)
 
+	var physics: WayPhysics = WayPhysics.new()
+	physics.name = "Physics"
+	way.add_child(physics)
+
 	var clouds: WayClouds = WayClouds.new()
 	clouds.name = "Clouds"
 	way.add_child(clouds)
@@ -80,6 +84,29 @@ func _init() -> void:
 	camera.way = way
 	camera.current = true
 
+	var walker: CharacterBody3D = CharacterBody3D.new()
+	walker.name = "Walker"
+	walker.set_script(load("res://demo/walker.gd"))
+	root.add_child(walker)
+	var body: CollisionShape3D = CollisionShape3D.new()
+	body.name = "Body"
+	body.position = Vector3(0.0, 0.9, 0.0) # The walker's origin is at its feet.
+	var capsule: CapsuleShape3D = CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.8
+	body.shape = capsule
+	walker.add_child(body)
+	walker.way = way
+	walker.camera = camera
+	camera.walker = walker
+
+	var balls: Node3D = Node3D.new()
+	balls.name = "Balls"
+	balls.set_script(load("res://demo/ball_thrower.gd"))
+	root.add_child(balls)
+	balls.way = way
+	balls.camera = camera
+
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "HUD"
 	root.add_child(layer)
@@ -93,7 +120,7 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	for node: Node in [way, line, cap, water, trees, towns, clouds, city, sun, world, camera, layer, label]:
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, city, sun, world, camera, walker, body, balls, layer, label]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

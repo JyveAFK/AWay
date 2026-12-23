@@ -13,6 +13,10 @@ Open the project and press Play.
 | G | Feet to the wall on or off |
 | K | Clouds: off, low, medium, high quality |
 | Z C | Roll (it levels itself again while feet to the wall is on) |
+| F | Change between flying and walking |
+| W A S D, Shift, Space | While walking: walk, run, jump |
+| B | Throw a ball, to see gravity at work |
+| H | Gravity on or off (off is weightless) |
 
 Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
 run is slower while shaders compile, and each start spends a moment baking the distant trees.
@@ -49,6 +53,11 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `along` | How far along the Way it is |
 | | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
 | | `line_dimming`, `line_fade`, `line_gap_length` | How much the line is dimmed around the city (1 = a gap), how softly, and how long the gap is |
+| `Way/Physics` | `gravity` | On pulls things out to the walls, off is weightless |
+| | `strength`, `fade_radius` | How hard it pulls, and how far from the centre line it starts to fade. It is nothing on the line |
+| | `solid_ground`, `ground_reach` | Whether the land is solid, and how far around each thing |
+| `Walker` | `walk_speed`, `run_boost`, `jump_speed`, `eye_height` | How you walk |
+| | `drop_height` | Start walking from higher up than this and you drop from here instead |
 | `Way/EndCap` | `cap_scene` | Your own scene instead of the rock wall |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
@@ -56,9 +65,9 @@ run is slower while shaders compile, and each start spends a moment baking the d
 The rock wall's `cap_scene` is placed on the centre line at the very start with +Z pointing down the Way.
 If its root has `fit_way(radius: float)`, that is called with the distance to the ground.
 
-Most settings are read once, at the start: change them, then press Play. The clouds can be changed while
-it runs, except where the inspector says otherwise. Deleting the `Water`, `Trees`, `Towns`, `Clouds` or `City` node
-removes that part.
+Most settings are read once, at the start: change them, then press Play. The `Physics` and `Walker` ones can be
+changed while it runs, and so can the clouds', except where the inspector says otherwise. Deleting the `Water`,
+`Trees`, `Towns`, `Clouds` or `City` node removes that part.
 
 If it runs slowly, press K to see what the clouds cost. Then try these: the clouds' `resolution_scale` 0.35, `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
 
@@ -72,6 +81,17 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - ShaderMaterials that include `way_light.gdshaderinc` get the Way's light and haze by themselves. After adding
   buildings while the game runs, call `fit()` on the city.
 - Nothing in it is solid yet: you can fly through it, and down the hole in the middle.
+
+## Gravity and walking
+
+- Any `RigidBody3D` you add, anywhere in the scene, is pulled to the nearest wall by itself and lands on the
+  ground. Its mass, `gravity_scale` and damping work as usual, and it moves back with the world.
+- Your own `CharacterBody3D` gets solid ground too, but moves itself: add `way.physics.gravity_at(position)`
+  to its velocity, use `WayFrame.up_at(position)` as its `up_direction`, and set its `safe_margin` to about
+  0.02, or it can stick to the ground this far from the origin. `demo/walker.gd` is an example.
+- Only the land is solid. You walk through buildings, trees and the city.
+- In deep water the walker swims. Other things sink to the bottom.
+- It also works with Jolt Physics, but there things at rest never go to sleep, so many of them cost more.
 
 ## Good to know
 

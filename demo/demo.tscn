@@ -11,6 +11,13 @@
 [ext_resource type="PackedScene" path="res://city/city.tscn" id="10_c1ty0"]
 [ext_resource type="Script" path="res://demo/fly_camera.gd" id="8_svvho"]
 [ext_resource type="Script" path="res://demo/hud.gd" id="9_x31ta"]
+[ext_resource type="Script" path="res://addons/way/way_physics.gd" id="11_ph4ys"]
+[ext_resource type="Script" path="res://demo/walker.gd" id="12_wa1kr"]
+[ext_resource type="Script" path="res://demo/ball_thrower.gd" id="13_ba11s"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_b0dy1"]
+radius = 0.4
+height = 1.8
 
 [sub_resource type="Environment" id="Environment_d1m6b"]
 background_mode = 1
@@ -44,6 +51,9 @@ script = ExtResource("6_nk31j")
 [node name="Towns" type="Node3D" parent="Way" unique_id=169608391]
 script = ExtResource("7_fy1p0")
 
+[node name="Physics" type="Node3D" parent="Way" unique_id=1530846217]
+script = ExtResource("11_ph4ys")
+
 [node name="Clouds" type="Node3D" parent="Way" unique_id=1530284417]
 script = ExtResource("11_cl0ud")
 
@@ -57,7 +67,7 @@ light_energy = 1.5
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=904393450]
 environment = SubResource("Environment_d1m6b")
 
-[node name="FlyCamera" type="Camera3D" parent="." unique_id=1478719579 node_paths=PackedStringArray("way")]
+[node name="FlyCamera" type="Camera3D" parent="." unique_id=1478719579 node_paths=PackedStringArray("way", "walker")]
 transform = Transform3D(-1, -9.1381684e-09, -8.694387e-08, 0, 0.9945219, -0.104528464, 8.742278e-08, -0.104528464, -0.9945219, 0, -3700, 2500)
 current = true
 fov = 70.0
@@ -65,6 +75,21 @@ near = 1.0
 far = 120000.0
 script = ExtResource("8_svvho")
 way = NodePath("../Way")
+walker = NodePath("../Walker")
+
+[node name="Walker" type="CharacterBody3D" parent="." unique_id=907351842 node_paths=PackedStringArray("way", "camera")]
+script = ExtResource("12_wa1kr")
+way = NodePath("../Way")
+camera = NodePath("../FlyCamera")
+
+[node name="Body" type="CollisionShape3D" parent="Walker" unique_id=1147208563]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_b0dy1")
+
+[node name="Balls" type="Node3D" parent="." unique_id=668120945 node_paths=PackedStringArray("way", "camera")]
+script = ExtResource("13_ba11s")
+way = NodePath("../Way")
+camera = NodePath("../FlyCamera")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=2068292590]
 

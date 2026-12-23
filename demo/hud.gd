@@ -35,13 +35,29 @@ func _process(_delta: float) -> void:
 	var state: String = "ready"
 	if way.is_loading():
 		state = "building cells %d / %d" % [_done, _total]
-	text = "%d fps   %s\nalong %.2f km   around %.0f°   height %.0f m   from centre line %.0f m   speed %.0f m/s\ncells %d   waiting %d   kept %d (%.0f MB)   built %d\nbuilding %d of %d at once (target %s)   late frames %d\nbuildings near %d   feet to wall: %s   clouds: %s%s\nRight mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   K: clouds" % [
+	text = "%d fps   %s\nalong %.2f km   around %.0f°   height %.0f m   from centre line %.0f m   %s\ncells %d   waiting %d   kept %d (%.0f MB)   built %d\nbuilding %d of %d at once (target %s)   late frames %d\nbuildings near %d   feet to wall: %s   clouds: %s%s\n%s\n%s" % [
 		Engine.get_frames_per_second(), state,
-		way.get_along(p) / 1000.0, rad_to_deg(WayFrame.angle_of(p)), way.get_altitude(p), WayFrame.radius_of(p), camera.speed,
+		way.get_along(p) / 1000.0, rad_to_deg(WayFrame.angle_of(p)), way.get_altitude(p), WayFrame.radius_of(p), _find_movement(),
 		way.get_cell_count(), way.get_pending_count(), way.get_cached_count(), way.get_cache_mb(), way.get_build_count(),
 		way.get_builder_count(), way.get_max_builders(),
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
-		"on" if camera.feet_to_wall else "off", _cloud_state(), _find_city(p)]
+		"on" if camera.feet_to_wall else "off", _cloud_state(), _find_city(p),
+		_find_gravity(p),
+		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   B: throw a ball   H: gravity   K: clouds" if camera.is_walking()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   B: throw a ball   H: gravity   K: clouds"]
+
+
+func _find_movement() -> String:
+	if not camera.is_walking():
+		return "flying speed %.0f m/s" % camera.speed
+	return "%s %.1f m/s" % ["swimming" if camera.walker.is_swimming() else "walking", camera.walker.velocity.length()]
+
+
+func _find_gravity(p: Vector3) -> String:
+	if way.physics == null:
+		return "no gravity node"
+	return "gravity %s, %.1f here   solid ground: %d squares" % ["on" if way.physics.gravity else "off (weightless)",
+		way.physics.gravity_at(p).length(), way.physics.get_tile_count()]
 
 
 func _find_city(p: Vector3) -> String:
