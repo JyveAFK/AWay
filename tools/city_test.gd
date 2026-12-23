@@ -39,7 +39,7 @@ func _run() -> void:
 	await process_frame
 	for size: float in [100.0, 300.0, 1000.0, 3000.0]:
 		city.size = size
-		var across: float = _across(city.get_node("Buildings/Placeholder"))
+		var across: float = _across(city.get_node("Buildings/CityModel/Placeholder"))
 		_check("size %.0f m is %.0f m across" % [size, across], absf(across - size) < size * 0.01)
 	city.size = 1000.0
 

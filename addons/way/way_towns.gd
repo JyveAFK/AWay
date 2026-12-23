@@ -12,14 +12,24 @@ extends Node3D
 @export_range(500.0, 20000.0, 100.0) var draw_distance: float = 5000.0
 ## Shadows from buildings (the light has to have shadows on as well).
 @export var building_shadows: bool = false
-## Replaces the built-in material of all buildings.
+## Replaces the built-in material of the placeholders, and of the meshes in prop_set.
 @export var building_material: Material
+
+@export_group("Your own models")
+## For your ModelOverride buildings (ids town/... and farm/...), wherever they have no texture of their
+## own. Used once it has an albedo texture. Empty = materials/building.tres in your models folder, or
+## else addons/way/materials/way_building.tres.
+@export var model_material: Material
+## Make simpler versions of your models, which Godot uses for towns further away. Off = every triangle
+## at any distance, and a quicker start.
+@export var model_lods: bool = true
 
 const _MOVE: float = 150.0 # Metres flown before looking again at which sites are near.
 
 var _way: WayWorld
 var _library: Array[Array] = [] # Meshes for each WayTownPlan.Kind.
 var _kinds: Array[int] = []
+var _is_yours: Array[bool] = [] # For each WayTownPlan.Kind: from ModelOverride, with materials of its own.
 var _sites: Dictionary = {} # Vector2i -> Node3D, or null for one with nothing on it.
 var _waiting: Array[Vector2i] = [] # Nearest last.
 var _task: int = -1
@@ -38,6 +48,15 @@ func _ready() -> void:
 		return
 	_way.towns = self
 	_library = (prop_set if prop_set != null else WayPropSet.new()).library()
+	var models: WayModels = WayModels.new()
+	models.use_spare(model_material)
+	for kind: int in _library.size():
+		var yours: Array[Mesh] = models.buildings(WayModels.TOWN_IDS[kind], model_lods)
+		_is_yours.append(not yours.is_empty())
+		if _is_yours[kind]:
+			_library[kind] = yours
+	for m: ShaderMaterial in models.materials:
+		_way.add_material(m)
 	for meshes: Array in _library:
 		_kinds.append(meshes.size())
 	if building_material == null and (prop_set == null or not prop_set.use_mesh_materials):
@@ -171,7 +190,10 @@ func _add_site() -> void:
 		total += multi.instance_count
 		var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		instance.multimesh = multi
-		instance.material_override = building_material
+		if _is_yours[key.x]:
+			instance.set_instance_shader_parameter("fade_range", Vector2(0.8, 0.95) * draw_distance)
+		else:
+			instance.material_override = building_material
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if building_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(instance)
 	node.set_meta("buildings", total)

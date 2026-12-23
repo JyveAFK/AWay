@@ -2,6 +2,7 @@ class_name WayPropSet
 extends Resource
 ## Your own meshes for towns and farms. Any list left empty uses the built-in placeholders
 ## (WayPlaceholders). With several meshes in a list, each building picks one.
+## Your ModelOverride models (README, "Your own models") come before these.
 ##
 ## Buildings are used at their real size in metres: origin at the middle of the footprint on the
 ## ground, front facing +Z (the street). A town plot is about 14 m along the street and 13 m deep.

@@ -13,7 +13,7 @@ extends Node3D
 
 @export_group("Your own trees")
 ## Any of these replaces the built-in tree: about 1 unit tall, base at the origin. Its colours are
-## also read for the distant forest.
+## also read for the distant forest. Your ModelOverride trees (ids tree/...) come before these.
 @export var conifer_mesh: Mesh
 @export var broadleaf_mesh: Mesh
 @export var palm_mesh: Mesh
@@ -224,8 +224,13 @@ func _prepare_trees() -> void:
 	var ground: ShaderMaterial = _way.ground_material as ShaderMaterial
 	for kind: int in 3: # One after the other, so no frame has to do much.
 		await get_tree().process_frame
-		var own: bool = sources[kind] != null
-		var source: Mesh = sources[kind] if own else WayTreeModels.make(kind)
+		var source: Mesh = WayModels.mesh(WayModels.TREE_IDS[kind])
+		if source != null:
+			source = WayTreeModels.normalize(source)
+		elif sources[kind] != null:
+			source = sources[kind]
+		else:
+			source = WayTreeModels.make(kind)
 		_models[kind] = _fading_copy(source)
 		var room: AABB = source.get_aabb()
 		_placer.crowns[kind] = (room.size.x + room.size.z) * 0.25 * ground_shade_size

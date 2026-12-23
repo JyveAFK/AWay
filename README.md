@@ -29,6 +29,40 @@ To skip the title page, open `demo/demo.tscn` and run that scene (F6).
 Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
 run is slower while shaders compile, and each start spends a moment baking the distant trees.
 
+## Your own models
+
+The placeholders can be swapped for your own models without touching the project, with the
+[ModelOverride](https://github.com/JyveAFK/ModelOverride) addon. Your files go in `user_models/`, which Git ignores, and
+nothing has to be set up in a scene. Name a file after its id and it is used: `user_models/scenes/town/cottage.glb`.
+Or pick any file for an id in the **Models** dock, next to the Inspector, where you can also turn, scale and move it.
+
+| Id | How to make it, in metres |
+| --- | --- |
+| `town/cottage`, `town/house`, `town/block`, `town/landmark` | Origin on the ground in the middle, front facing +Z. A plot is about 14 wide and 13 deep. Blocks are drawn 0.8 to 1.5 times as tall as you make them |
+| `farm/house`, `farm/barn`, `farm/silo`, `farm/shed` | The same, without the plot |
+| `tree/conifer`, `tree/broadleaf`, `tree/palm` | Any size, as it is made to fit `tree_height`. One of each. Distant ones are baked from it |
+| `glider` | Faces -Z, origin under the pilot's feet |
+| `city` | Origin in its middle on the centre line, Z down the Way. It is scaled to the city's `size` across, so to have it as you made it, set `size` to its width. Set `hub_radius` to match its hub |
+| `end_cap` | Origin on the centre line at the very start, +Z down the Way. Make it for the 10 km Way, so the ground is 5000 from the middle; it is scaled for other widths. It replaces the opening and passage too |
+
+- **Several of one building:** add `town/cottage_2`, `town/cottage_3` and so on, up to 9, and each plot picks one.
+- **In Blender:** the front view is the front of a building. The glider has to face away from you, or be turned 180
+  degrees in the dock.
+- **Textures:** a model's own albedo, normal, roughness and emissive textures are carried into the Way's shader, so it gets
+  the haze, the centre line's light and the glider's shadow. Metal and see-through materials are not: glass is
+  drawn solid, and a texture's transparent parts are cut out. Trees take only the albedo. The glider keeps its materials.
+- **One texture for all the buildings:** copy `addons/way/materials/way_building.tres` to
+  `user_models/materials/building.tres`, open it and drop your textures into `albedo_texture`, `normal_texture`,
+  `roughness_texture` and `emission_texture`. Only albedo is needed. `emission_strength` sets how brightly windows glow.
+  Every town and farm surface without a texture of its own then uses it. This is also the fastest way to draw them.
+- **A material for one model:** make a ShaderMaterial with `addons/way/shaders/way_model.gdshader`, and pick it for that id in the dock.
+- **Speed:** each different building is one draw for each material in a town, however many there are, but each is drawn in
+  full near you. Simpler versions for towns further away are made at the start (`model_lods` on `Way/Towns`). If detailed
+  buildings make walking slow, set `solid_buildings` on `Way/Physics` to boxes.
+- Buildings and trees are drawn as many copies of one mesh, so animations, particles and scripts in them are left out.
+  They work in the city, end cap and glider.
+- When you export a game with the placeholders, add `user_models/*` to the export's exclude filter. To have your models in it, leave that out.
+
 ## Settings worth trying
 
 | Where | Setting | What it does |
@@ -53,8 +87,9 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `impostors`, `impostor_views`, `impostor_tile_size` | Distant trees as flat cards baked from the models, from how many sides, and how sharp |
 | | `impostor_layout`, `impostor_slices`, `impostor_triangles` | The shape of the cards: whole, cut to the outline, in bands or in triangles, and how many of those |
 | | `impostor_collapse_empty`, `impostor_blend`, `impostor_normal_map` | Skip empty bands, blend between views, and light the cards leaf by leaf |
-| | `conifer_mesh`, `broadleaf_mesh`, `palm_mesh` | Your own trees, 1 unit tall |
-| `Way/Towns` | `prop_set` | Your own buildings: a `WayPropSet` with a list for each kind |
+| | `conifer_mesh`, `broadleaf_mesh`, `palm_mesh` | Your own trees, 1 unit tall, if they should be in the project |
+| `Way/Towns` | `prop_set` | Your own buildings, if they should be in the project: a `WayPropSet` with a list for each kind |
+| | `model_material`, `model_lods` | The material for your own models that have no texture, and simpler versions of them far away |
 | | `draw_distance`, `farmsteads` | How far away buildings are drawn, and farms among the fields |
 | `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |
 | `Way/Clouds` | `enabled`, `amount` | Clouds on or off, and how cloudy it is |
@@ -124,7 +159,8 @@ chambers. You can fly in and down the passage as far as its end. The chambers ar
 ## The city
 
 The city is its own scene, `city/city.tscn`, and shows in the editor when you open it. Everything in it is
-under the `Buildings` node. To use your own, put it there and delete `Placeholder`.
+under the `Buildings` node. To use your own, name a model `city` (see [Your own models](#your-own-models)), or put it
+there and delete `CityModel`.
 
 - The scene's origin is the middle of the city on the centre line, Z runs down the Way, 1 unit = 1 metre.
 - If a node directly under `Buildings` has `fit_city(size: float)`, that is called with the city's size.

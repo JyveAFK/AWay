@@ -19,6 +19,7 @@ enum Phase { AWAY, FLYING, LANDED }
 @export var way: WayWorld
 @export var camera: Camera3D
 ## Your own glider, facing -Z, with its origin under the pilot. Empty = the built-in one.
+## Your ModelOverride model (id glider) comes before this.
 @export var glider_scene: PackedScene
 
 @export_group("Flying")
@@ -116,6 +117,7 @@ var _view: Basis = Basis.IDENTITY
 var _look: Vector2 = Vector2.ZERO
 var _look_down: float = 0.0 # For landing, in radians.
 var _model: Node3D
+var _looks: Node3D # What is seen of it.
 var _shadow: float = 0.0 # How much of the shadow shows: it goes out for a moment when down turns over.
 var _shadow_down: Vector3 = Vector3.ZERO
 
@@ -130,10 +132,14 @@ func _ready() -> void:
 	solid.shape = ball
 	solid.position.y = _BODY
 	add_child(solid)
-	_model = glider_scene.instantiate() as Node3D if glider_scene != null else null
-	if _model == null:
-		_model = Node3D.new()
-		_model.set_script(load("res://demo/glider_model.gd"))
+	_looks = ModelOverride.instantiate_override("glider")
+	if _looks == null and glider_scene != null:
+		_looks = glider_scene.instantiate() as Node3D
+	if _looks == null:
+		_looks = Node3D.new()
+		_looks.set_script(load("res://demo/glider_model.gd"))
+	_model = Node3D.new() # A holder, so that the model can have a place and scale of its own in it.
+	_model.add_child(_looks)
 	_model.top_level = true # Placed by hand, between physics frames.
 	add_child(_model)
 	if way != null:
@@ -469,8 +475,8 @@ func _process(delta: float) -> void:
 	var between: float = Engine.get_physics_interpolation_fraction()
 	var p: Vector3 = _before.lerp(global_position, between)
 	_model.global_transform = Transform3D(_basis_before.slerp(global_basis, between), p)
-	if _model.has_method("pose"):
-		_model.call("pose", phase == Phase.LANDED, bank / deg_to_rad(max_bank_degrees), delta)
+	if _looks.has_method("pose"):
+		_looks.call("pose", phase == Phase.LANDED, bank / deg_to_rad(max_bank_degrees), delta)
 	_cast_shadow(p, delta)
 	if not camera.is_looking():
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 1.5))
