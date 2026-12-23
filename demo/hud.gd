@@ -4,7 +4,7 @@ extends Label
 
 @export var way: WayWorld
 @export var camera: Camera3D
-## Whether the read-out shows at the start. Hidden, there is only a line saying which key brings it up.
+## Whether the read-out shows at the start. Hidden, there is only a line saying which keys bring up the menu and this.
 @export var shown: bool = false
 
 var _done: int = 0
@@ -37,7 +37,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if not shown:
-		text = "F3 for debug"
+		text = "Esc for the menu, F3 for debug"
 		if camera != null and camera.is_gliding():
 			text += "\n" + _find_movement()
 		return
@@ -55,9 +55,9 @@ func _process(_delta: float) -> void:
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
 		"on" if camera.feet_to_wall else "off", _cloud_state(), _sound_state(), _find_city(p),
 		_find_gravity(p),
-		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_walking()
-		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_gliding()
-		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from the city   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this"]
+		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" if camera.is_walking()
+		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" if camera.is_gliding()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from the city   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu"]
 
 
 func _find_movement() -> String:

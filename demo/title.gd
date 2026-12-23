@@ -1,6 +1,6 @@
 extends Control
-## The title page: the project's name, the seed, the size, clouds and trees on or off, and Start. It is small, so it
-## shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
+## The title page: the project's name, the seed, the size, clouds and trees on or off, Start and the options. It
+## is small, so it shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
 ## leaves the rest to the loading screen.
 
 ## The scene to open. It needs a WayWorld called Way. A camera called FlyCamera is kept as high above the
@@ -18,6 +18,9 @@ extends Control
 @onready var _clouds: CheckBox = %Clouds
 @onready var _trees: CheckBox = %Trees
 @onready var _start: Button = %Start
+@onready var _middle: Control = $Middle
+
+var _options: WayOptionsPage
 
 
 func _ready() -> void:
@@ -27,11 +30,20 @@ func _ready() -> void:
 		if not sizes.values().has(settings.width): # One you set yourself.
 			sizes = sizes.duplicate()
 			sizes["As set"] = settings.width
+	var width: float = settings.width if settings != null else 0.0
+	var last: Dictionary[StringName, Variant] = WayOptions.last_start
+	if not last.is_empty(): # Back from the Way: as you left it.
+		_seed.value = last[&"seed"]
+		width = last[&"width"]
+		_clouds.button_pressed = last[&"clouds"]
+		_trees.button_pressed = last[&"trees"]
 	for called: String in sizes:
 		_size.add_item("%s (%s km)" % [called, String.num(sizes[called] / 1000.0, 1).trim_suffix(".0")])
-		if settings != null and settings.width == sizes[called]:
+		if width == sizes[called]:
 			_size.select(_size.item_count - 1)
 	_start.pressed.connect(start)
+	WayOptions.apply_to_window(get_window())
+	_make_options()
 	resized.connect(_fit)
 	_fit()
 	_start.grab_focus()
@@ -43,6 +55,8 @@ func start() -> void:
 		return
 	_start.disabled = true
 	_seed.apply() # A number still being typed counts.
+	WayOptions.last_start = {&"seed": int(_seed.value), &"width": sizes.values()[_size.selected],
+		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed}
 	var loading: WayLoadingScreen = loading_scene.instantiate()
 	loading.standby = true
 	get_tree().root.add_child(loading)
@@ -91,6 +105,29 @@ func _apply(way: WayWorld, camera: Camera3D) -> void:
 		elif child is WayTrees and not _trees.button_pressed:
 			child.forests = false
 			child.hedgerows = false
+	WayOptions.apply_detail(way)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and _options.visible:
+		_options.close()
+
+
+## The options page, which takes the place of the rest while it is open.
+func _make_options() -> void:
+	var holder: CenterContainer = CenterContainer.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	_options = WayOptionsPage.new()
+	holder.add_child(_options)
+	var button: Button = %Options
+	button.pressed.connect(func() -> void:
+		_middle.hide()
+		_options.open())
+	_options.closed.connect(func() -> void:
+		_middle.show()
+		button.grab_focus())
 
 
 ## Sizes the writing to the window.

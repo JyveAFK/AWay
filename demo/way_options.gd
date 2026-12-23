@@ -1,0 +1,131 @@
+class_name WayOptions
+extends RefCounted
+## What you pick on the options page, kept in a file for next time, and the title page's last choices, kept
+## until the game closes. All static, so the title page and the Way itself share it.
+##
+## Until you touch an option, what is set in the scene stays as it is. The loudness and the glider's camera
+## distance are multiples of what the scene has. Tools (run with -s) never read or write the file.
+
+enum Detail { LOW, MEDIUM, HIGH }
+
+const FILE: String = "user://options.cfg"
+## Every option, and what the page shows until you touch it.
+const DEFAULTS: Dictionary[StringName, Variant] = {
+	&"master_volume": 1.0,
+	&"wind_volume": 1.0,
+	&"hum_volume": 1.0,
+	&"water_volume": 1.0,
+	&"cloud_quality": WayClouds.Quality.MEDIUM,
+	&"detail": Detail.MEDIUM,
+	&"render_scale": 1.0,
+	&"fullscreen": false,
+	&"glider_camera": 1,
+	&"look_sensitivity": 1.0,
+	&"invert_pitch": false,
+	&"autoplay": true,
+}
+## The glider's camera: how many times as far away as the scene has it, for close, medium and far.
+const GLIDER_CAMERAS: Array[float] = [0.7, 1.0, 1.6]
+
+const _SECTION: String = "options"
+# For low, medium and high detail. The first three multiply what the scene has, the last is added.
+const _VIEW: Array[float] = [0.65, 1.0, 1.4] # How far you see, and how far away the haze is.
+const _LOD: Array[float] = [0.8, 1.0, 1.25] # How far away the ground is still fine.
+const _TREES: Array[float] = [0.7, 1.0, 1.2] # Trees along one side of a cell.
+const _TREE_BOOST: Array[int] = [-1, 0, 0]
+
+## What Start was last pressed with: seed, width, clouds and trees. Empty = not yet.
+static var last_start: Dictionary[StringName, Variant] = {}
+
+static var _chosen: Dictionary[StringName, Variant] = {} # Only the options you have touched.
+static var _loaded: bool = false
+
+
+static func read(key: StringName) -> Variant:
+	_load()
+	return _chosen.get(key, DEFAULTS[key])
+
+
+## Whether you have ever set it. If not, the scene decides.
+static func is_chosen(key: StringName) -> bool:
+	_load()
+	return _chosen.has(key)
+
+
+static func choose(key: StringName, value: Variant) -> void:
+	_load()
+	_chosen[key] = value
+
+
+## Writes the options to the file.
+static func save(path: String = FILE) -> void:
+	if path == FILE and _is_tool():
+		return
+	var file: ConfigFile = ConfigFile.new()
+	for key: StringName in _chosen:
+		file.set_value(_SECTION, key, _chosen[key])
+	var error: Error = file.save(path)
+	if error != OK:
+		push_warning("WayOptions: could not save %s (%s)." % [path, error_string(error)])
+
+
+## Forgets everything and reads the options from a file. What makes no sense in it is left out.
+static func load_from(path: String) -> void:
+	_loaded = true
+	_chosen.clear()
+	var file: ConfigFile = ConfigFile.new()
+	if file.load(path) != OK:
+		return # Nothing saved yet.
+	for key: StringName in DEFAULTS:
+		var value: Variant = file.get_value(_SECTION, key, DEFAULTS[key])
+		if not file.has_section_key(_SECTION, key) or typeof(value) != typeof(DEFAULTS[key]):
+			continue
+		if value is int:
+			value = clampi(value, 0, 2) # Each of these is one of three.
+		elif value is float:
+			value = clampf(value, 0.0, 4.0)
+		_chosen[key] = value
+
+
+static func _load() -> void:
+	if not _loaded:
+		_loaded = true
+		if not _is_tool():
+			load_from(FILE)
+
+
+static func _is_tool() -> bool:
+	return Engine.get_main_loop().get_script() != null
+
+
+# ---------------------------------------------------------------- putting them to use
+
+## The options that need no Way: the overall loudness, fullscreen and the render scale.
+static func apply_to_window(window: Window) -> void:
+	if is_chosen(&"master_volume"):
+		AudioServer.set_bus_volume_linear(0, read(&"master_volume"))
+	if is_chosen(&"render_scale"):
+		window.scaling_3d_scale = maxf(read(&"render_scale"), 0.25)
+	if is_chosen(&"fullscreen") and can_fill_screen() and is_fullscreen(window) != read(&"fullscreen"):
+		window.mode = Window.MODE_FULLSCREEN if read(&"fullscreen") else Window.MODE_WINDOWED
+
+
+## In a browser, that is up to the browser.
+static func can_fill_screen() -> bool:
+	return not OS.has_feature("web")
+
+
+static func is_fullscreen(window: Window) -> bool:
+	return window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+
+
+## Sets how much is drawn. Only before the world is in the scene.
+static func apply_detail(way: WayWorld) -> void:
+	var detail: int = read(&"detail")
+	way.view_distance *= _VIEW[detail]
+	way.haze_distance *= _VIEW[detail]
+	way.lod_distance *= _LOD[detail]
+	for child: Node in way.get_children():
+		if child is WayTrees:
+			child.tree_grid = maxi(roundi(child.tree_grid * _TREES[detail]), 4)
+			child.tree_detail_boost = clampi(child.tree_detail_boost + _TREE_BOOST[detail], 0, 2)

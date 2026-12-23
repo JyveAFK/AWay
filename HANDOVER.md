@@ -8,7 +8,7 @@ code is worth reusing.
 Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Clouds round the tube, adapted from WebSDFCloud, were added on 23 December, then their `spin`, the rest of the tree impostor settings, the F3 read-out and a fix for
 rainbow trees in Compatibility. Wind, a centre line hum and lake water sounds came next. Buildings, trees and
 the city are solid, and the city has its own gravity towards its hub. The end cap has an opening onto a passage
-towards the earlier chambers, which are not built. The project opens on a title page, and a loading screen covers the start until it is all made. Your own models can replace the placeholders through the ModelOverride addon. Do not build anything more until Jyve says "build".**
+towards the earlier chambers, which are not built. The project opens on a title page, and a loading screen covers the start until it is all made. Your own models can replace the placeholders through the ModelOverride addon. Escape opens a menu, with the options page and the way back to the title page. Do not build anything more until Jyve says "build".**
 
 ## The idea
 

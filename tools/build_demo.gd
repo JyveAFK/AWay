@@ -139,12 +139,21 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
+	var menu: CanvasLayer = CanvasLayer.new()
+	menu.name = "Menu"
+	menu.set_script(load("res://demo/game_menu.gd"))
+	root.add_child(menu)
+	menu.way = way
+	menu.camera = camera
+	menu.glider = glider
+	menu.autoplay = autoplay
+
 	# Its own scene too: the title page uses it as well.
 	var loading: WayLoadingScreen = load("res://demo/loading.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	root.add_child(loading)
 	loading.way = way
 
-	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, autoplay, layer, label, loading]:
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, autoplay, layer, label, menu, loading]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

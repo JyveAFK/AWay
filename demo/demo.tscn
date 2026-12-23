@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://demo/ball_thrower.gd" id="13_ba11s"]
 [ext_resource type="Script" path="res://demo/glider.gd" id="14_g1ide"]
 [ext_resource type="Script" path="res://demo/autoplay.gd" id="16_aut0p"]
+[ext_resource type="Script" path="res://demo/game_menu.gd" id="17_m3nu1"]
 [ext_resource type="Script" path="res://addons/way/way_sound.gd" id="14_s0und"]
 [ext_resource type="PackedScene" path="res://demo/loading.tscn" id="15_l0ad1"]
 
@@ -121,6 +122,13 @@ theme_override_constants/outline_size = 4
 script = ExtResource("9_x31ta")
 way = NodePath("../../Way")
 camera = NodePath("../../FlyCamera")
+
+[node name="Menu" type="CanvasLayer" parent="." unique_id=731904258 node_paths=PackedStringArray("way", "camera", "glider", "autoplay")]
+script = ExtResource("17_m3nu1")
+way = NodePath("../Way")
+camera = NodePath("../FlyCamera")
+glider = NodePath("../Glider")
+autoplay = NodePath("../Autoplay")
 
 [node name="Loading" parent="." unique_id=1482057361 node_paths=PackedStringArray("way") instance=ExtResource("15_l0ad1")]
 way = NodePath("../Way")

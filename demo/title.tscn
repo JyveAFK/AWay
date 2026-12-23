@@ -91,3 +91,9 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 text = "   Start   "
+
+[node name="Options" type="Button" parent="Middle/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "   Options   "

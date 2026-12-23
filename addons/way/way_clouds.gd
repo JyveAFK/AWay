@@ -17,7 +17,7 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export_group("Quality")
 ## How finely the clouds are looked through. Lower is faster and grainier, and thins far clouds.
 @export var quality: Quality = Quality.MEDIUM
-## Size of the cloud image next to the screen. The main speed setting: 0.5 is a quarter of the pixels.
+## Size of the cloud image next to the 3D view (the screen, times the viewport's 3D scale if that is below 1). The main speed setting: 0.5 is a quarter of the pixels.
 @export_range(0.2, 1.0, 0.05) var resolution_scale: float = 0.5
 ## How much of each frame is kept from the one before. Lower = grainier, but nothing smears.
 @export_range(0.0, 0.97) var smoothing: float = 0.9
@@ -220,6 +220,7 @@ func _process(delta: float) -> void:
 	var eye: Transform3D = camera.get_camera_transform().orthonormalized()
 	var projection: Projection = camera.get_camera_projection()
 	var screen: Vector2 = get_viewport().get_visible_rect().size
+	screen *= minf(get_viewport().scaling_3d_scale, 1.0) # Drawn smaller, the rest needs no finer clouds.
 	var color_size: Vector2i = Vector2i((screen * resolution_scale).ceil()).max(Vector2i(16, 16))
 	color_size.y += color_size.y % 2 # So that the two halves of the depth column fit.
 	var image_size: Vector2i = Vector2i(color_size.x * 2 + (color_size.x + 1) / 2, color_size.y)
