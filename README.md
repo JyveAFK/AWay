@@ -12,10 +12,12 @@ Touch nothing for 5 seconds and the camera swoops down and flies along the Way b
 yourself stops it there and you have the controls: a movement key (W A S D Q E), a gamepad's left stick, D-pad or triggers, the onscreen stick,
 or starting to walk or glide. Looking about does not stop it, and the menu only pauses it. To see it again, start again.
 
+Pick **Ringworld** under World on the title page for a ring about 1,000 km across instead: see [The Ringworld](#the-ringworld).
+
 Escape pauses, with a menu to go on, change the options, or go back to the title page for another seed or size. It
 still has the ones you used last, until you close the game.
 
-To skip the title page, open `demo/demo.tscn` and run that scene (F6).
+To skip the title page, open `demo/demo.tscn` and run that scene (F6), or `demo/ring.tscn` for the Ringworld.
 
 | Key | Does |
 | --- | --- |
@@ -208,6 +210,26 @@ The same picture shows while Godot itself starts, before the progress bar can. T
 Application > Boot Splash.
 
 If it runs slowly, press K to see what the clouds cost. Then try these: the clouds' `resolution_scale` 0.35, `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
+
+## The Ringworld
+
+A first version: a ring 1,000 km across, with land 50 km wide on the inside that rises ahead of you and meets high overhead. One light
+hangs in the middle, so it is always noon, with stars all round. You can fly anywhere between the edges, also straight up to the
+light and across to the other side. Walls, a roof, a limit to how high you can go, clouds, towns, trees, walking and the glider are not
+there yet. The keys for flying are the same. At 300 m/s, or 2,400 with Shift, the ring is 3,140 km round, so turn the mouse wheel up to see more of it.
+
+It is its own scene, `demo/ring.tscn`, with its own settings, `demo/ring_settings.tres`, and the same recipe for the land as the Way.
+
+| Where | Setting | What it does |
+| --- | --- | --- |
+| `Way` > settings | `width`, `land_width` | Metres across the ring, and from one edge of the land to the other |
+| | `land_scale` | How large seas, plains and regions are. They are what gives the arch its pattern |
+| `Way` | `haze_distance`, `air_height` | How thick the air is near the ground, and how quickly it thins out with height. Less of either: a blacker sky and a clearer arch. More: a bluer sky with fewer stars |
+| | `haze_color`, `thin_air_color` | The colour of thick haze, and what thin haze is multiplied by |
+| | `view_distance` | How far round the land is drawn in full. Beyond it is the far arch |
+| | `arch_resolution` | How finely the far arch is made. Higher takes longer at the start |
+| `Way/Light` | `ball_size`, `ball_brightness`, `halo_brightness` | The light in the middle. The colour and strength of the light on the land are on `Sun` |
+| `Way/Sky` | `star_brightness`, `star_amount`, `band_brightness` | The stars, and the faint band across them |
 
 ## The end cap
 

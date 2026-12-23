@@ -7,7 +7,7 @@ extends RefCounted
 ## (WayFrame.basis_at()). The curve inside the cell is baked into the mesh, so plain materials work.
 ## Vertex data: COLOR moisture, forest cover, farmland and temperature, CUSTOM1 the place in a town
 ## (WayTown.spot()) and how dark the ground is under trees, UV.x which edge the point is on (1 to 4,
-## 0 inside), UV.y metres around the tube, CUSTOM0 edge stitching (see build()).
+## 0 inside), UV.y metres around the tube (from WaySettings.around_start()), CUSTOM0 edge stitching (see build()).
 ## Trees for the cell come from WayTreePlacer.
 
 const MAX_EDGE_DROP: int = 4 # Edges are stitched to neighbours up to this many levels coarser.
@@ -27,6 +27,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	var half_angle: float = size / radius * 0.5
 
 	var start_around: float = float(key.y) * size
+	var counted_from: float = s.around_start(start_around).x # UV.y is metres around from here.
 	s.keep_towns_near(Rect2(start_around, start_along, size, size).grow(step * 2.0 + 20.0))
 
 	# Heights on a grid one square wider than the cell, so edge normals match the neighbours.
@@ -90,7 +91,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			vertices[v] = WayFrame.point(angle, r, float(j) * step, Vector2(0.0, radius))
 			normals[v] = (up - across * climb_x - Vector3(0.0, 0.0, climb_z)) * steep
 			colours[v] = Color(moist, forest, farm, warm)
-			uvs[v] = Vector2(0.0, around)
+			uvs[v] = Vector2(0.0, around - counted_from)
 			spots[v * 4] = spot.x
 			spots[v * 4 + 1] = spot.y
 			spots[v * 4 + 2] = spot.z

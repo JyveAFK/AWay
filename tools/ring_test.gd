@@ -1,0 +1,161 @@
+extends SceneTree
+## Checks the Ringworld: land all the way round with no holes, cells that meet, flying level round it, staying
+## between the edges, the world moving to keep you near the origin, the lakes' sheet at the right height, and
+## the title page opening it. Run: godot --headless --path . -s tools/ring_test.gd
+
+const _LONGEST: int = 120000 # Milliseconds.
+
+var _failed: bool = false
+var _way: WayRing
+var _camera: Camera3D
+
+
+func _init() -> void:
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s: %s" % ["ok" if ok else "WRONG", what])
+	_failed = _failed or not ok
+
+
+func _wait() -> void:
+	var began: int = Time.get_ticks_msec()
+	for i: int in 3:
+		await process_frame
+	while _way.is_loading() and Time.get_ticks_msec() - began < _LONGEST:
+		await process_frame
+
+
+## Every place round the ring and across it must be covered by exactly one shown piece of land.
+func _count_wrong_places() -> int:
+	var wrong: int = 0
+	var size: float = _way.settings.cell_size()
+	var rows: int = _way.settings.cells_to_edge()
+	for a: int in _way.settings.cells_around() * 8:
+		for l: int in range(-rows * 8, rows * 8):
+			var covers: int = 0
+			var around: float = (float(a) + 0.5) / 8.0
+			var along: float = (float(l) + 0.5) / 8.0
+			var root_key: Vector3i = Vector3i(0, floori(around), floori(along))
+			if _way._arch.has(root_key) and _way._arch[root_key].visible:
+				covers += 1
+			for level: int in _way.get_levels() + 1:
+				var key: Vector3i = Vector3i(level, floori(around * float(1 << level)), floori(along * float(1 << level)))
+				if _way._nodes.has(key) and _way._nodes[key].visible:
+					covers += 1
+			wrong += 1 if covers != 1 else 0
+	print("   %d places of %.1f km looked at" % [_way.settings.cells_around() * 16 * rows * 8, size / 8000.0])
+	return wrong
+
+
+## The largest gap in metres between neighbouring cells of the same size, along the edge they share.
+func _find_worst_seam() -> float:
+	var worst: float = 0.0
+	var n: int = _way.cell_resolution
+	for key: Vector3i in _way._nodes:
+		var beside: Vector3i = Vector3i(key.x, posmod(key.y + 1, _way.settings.cells_around() << key.x), key.z)
+		if key.x < _way.get_levels() or not _way._nodes.has(beside):
+			continue
+		var one: PackedVector3Array = _way._nodes[key].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var other: PackedVector3Array = _way._nodes[beside].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for k: int in n + 1:
+			var p: Vector3 = _way._nodes[key].transform * one[WayCellBuilder.edge_vertex(3, k, n)]
+			var q: Vector3 = _way._nodes[beside].transform * other[WayCellBuilder.edge_vertex(2, k, n)]
+			worst = maxf(worst, p.distance_to(q))
+	return worst
+
+
+func _run() -> void:
+	var scene: Node = load("res://demo/ring.tscn").instantiate()
+	scene.get_node("Loading").free()
+	_way = scene.get_node("Way")
+	_way.target_fps = 0
+	_camera = scene.get_node("FlyCamera")
+	root.add_child(scene)
+	_camera.set_process(false)
+	var began: int = Time.get_ticks_msec()
+	await _wait()
+	print("   everything made in %.1f s, %d cells near, %d in the arch" % [(Time.get_ticks_msec() - began) / 1000.0, _way.get_cell_count(), _way._arch.size()])
+	_check(_way.is_arch_ready(), "the arch is finished")
+	var half: float = _way.get_half_width()
+	_check(absf(half * 2.0 - 50000.0) < 1000.0 and is_equal_approx(_way.get_radius(), 500000.0), "1,000 km across, with %.1f km of land from edge to edge" % (half / 500.0))
+	_check(_count_wrong_places() == 0, "land everywhere once, all the way round")
+	var seam: float = _find_worst_seam()
+	_check(seam < 0.05, "the finest cells meet to within %.1f mm" % (seam * 1000.0))
+
+	# A long flight straight ahead, at boost speed.
+	var p: Vector3 = _camera.global_position
+	var angle: float = _way.angle_of(p)
+	var high: float = _way.get_radius() - _way.radius_of(p)
+	var worst: float = 0.0
+	var farthest: float = 0.0
+	var tilt: float = 0.0
+	for i: int in 1500:
+		var ahead: Vector3 = _way.up_at(_camera.global_position)
+		_camera.fly(Vector3(ahead.y, -ahead.x, 0.0) * 100.0, 1.0 / 60.0)
+		_way._shift_origin(_camera)
+		p = _camera.global_position
+		worst = maxf(worst, absf(_way.get_radius() - _way.radius_of(p) - high))
+		farthest = maxf(farthest, p.length())
+		tilt = maxf(tilt, _camera.global_basis.x.angle_to(Vector3.BACK)) # Looking round the ring, the right-hand side is along it.
+	var flown: float = angle_difference(angle, _way.angle_of(p)) * _way.get_radius()
+	_check(absf(flown - 150000.0) < 1500.0, "flying ahead goes round the ring: %.1f km" % (flown / 1000.0))
+	# Hills may push the camera up, but nothing may let it sink.
+	_check(_way.get_altitude(p) > 0.0 and worst < 1500.0, "at much the same height: %.0f m off at most" % worst)
+	_check(farthest < 15000.0, "never more than %.1f km from the scene's origin" % (farthest / 1000.0))
+	_check(tilt < 0.01, "the view stays level")
+	await _wait()
+	_check(_count_wrong_places() == 0, "land everywhere once after the flight")
+
+	# To the edges, the ground and all the way to the far side.
+	for side: float in [-1.0, 1.0]:
+		p = _way.keep_inside(_camera.global_position + Vector3(0.0, 0.0, side * 100000.0), 10.0)
+		_check(absf(_way.get_along(p) - side * (half - _way.edge_margin - 10.0)) < 1.0, "the edge of the land stops you, %.1f km from the middle" % (_way.get_along(p) / 1000.0))
+	p = _way.keep_inside(_camera.global_position - _way.up_at(_camera.global_position) * 9000.0, 10.0)
+	_check(absf(_way.get_radius() - _way.radius_of(p) - _way.get_surface_height(p) - 10.0) < 1.0, "the ground stops you")
+	_camera.global_position = _way.point(PI, _way.get_radius() - 3000.0, -_way.get_origin())
+	await _wait()
+	_check(_camera.global_position.length() < 15000.0 and absf(_way.get_radius() - _way.radius_of(_camera.global_position) - 3000.0) < 1.0, "on the far side the world has moved there")
+	_check(_count_wrong_places() == 0, "land everywhere once over there, where the ring meets itself")
+
+	# The lakes' sheet is where the land expects the water.
+	var sheet: MeshInstance3D = _way.get_node("Water")._sheet
+	var off: float = 0.0
+	var points: PackedVector3Array = sheet.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i: int in range(0, points.size(), 7):
+		off = maxf(off, absf(_way.get_radius() - _way.radius_of(sheet.global_transform * points[i]) - _way.settings.water_level))
+	_check(off < 0.1, "the lakes are at the right height, to %.0f mm" % (off * 1000.0))
+	scene.free()
+	await _test_title()
+	print("RING TEST %s" % ("FAILED" if _failed else "PASSED"))
+	quit(1 if _failed else 0)
+
+
+func _test_title() -> void:
+	WayOptions.last_start.clear()
+	var title: Control = load("res://demo/title.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	await process_frame
+	var world: OptionButton = title.get_node("%World")
+	_check(world.item_count == 2 and world.selected == 0 and title.get_node("%SizeRow").visible, "the title page offers two worlds, and starts at the Way")
+	world.select(1)
+	world.item_selected.emit(1)
+	_check(not title.get_node("%SizeRow").visible and not title.get_node("%Choices").visible, "the Ringworld hides what only the Way has")
+	title.get_node("%Seed").get_line_edit().text = "7" # Typed, without pressing Enter.
+	title.start()
+	var began: int = Time.get_ticks_msec()
+	while (is_instance_valid(title) or paused) and Time.get_ticks_msec() - began < _LONGEST:
+		await process_frame
+	_check(current_scene.name == "Ringworld" and not paused, "Start opens it once it is made")
+	_way = current_scene.get_node("Way")
+	_check(_way.settings.seed == 7 and not _way.is_loading(), "with the seed picked, and everything made")
+	var menu: CanvasLayer = current_scene.get_node("Menu")
+	menu.open()
+	_check(paused, "the menu pauses it")
+	menu.back_to_title()
+	for i: int in 5:
+		await process_frame
+	_check(current_scene.name == "Title" and current_scene.get_node("%World").selected == 1 and current_scene.get_node("%Seed").value == 7, "back at the title page, which remembers it")
+	WayOptions.last_start.clear()

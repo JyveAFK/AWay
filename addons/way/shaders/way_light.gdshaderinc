@@ -22,6 +22,12 @@ uniform vec4 line_gap = vec4(0.0);
 uniform vec4 blob_at = vec4(0.0);
 uniform vec4 blob_down = vec4(0.0); // Darkness 0 = no shadow.
 uniform vec2 blob_fade = vec2(200.0, 4.0);
+// For a Ringworld, a tube cut very short; WayRing fills these in. ring_half = half the width of its land in metres, and
+// 0 in the Way. Its air thins out with height, and is held between the edges of the land.
+uniform float ring_half = 0.0;
+uniform float ring_middle = 0.0; // Scene z of the middle of the land.
+uniform float air_height = 6000.0; // Metres up at which the air is 2.7 times thinner.
+uniform vec3 thin_air_color : source_color = vec3(0.42, 0.66, 1.0); // Multiplies haze_color where there is little haze.
 
 // From the centre line straight out to a point. Its length is the distance to the line.
 vec2 way_out(vec3 world) {
@@ -29,13 +35,56 @@ vec2 way_out(vec3 world) {
 }
 
 // How far away the ground paints the lakes itself, from 0 (the water's own sheet shows) to 1. The Compatibility
-// renderer cannot tell the sheet from the lake bed far away: they would show through each other in stripes.
+// renderer cannot tell the sheet from the lake bed far away: they would show through each other in stripes. Round a
+// Ringworld you see further than the sheet goes.
 float water_painted(float far) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	return smoothstep(12000.0, 20000.0, far);
 #else
-	return 0.0;
+	return ring_half > 0.0 ? smoothstep(view_distance * 0.45, view_distance * 0.7, far) : 0.0;
 #endif
+}
+
+// Dawson's integral, to within 0.1%.
+float dawson(float x) {
+	float y = x * x;
+	return x * (1.0 + y * (0.156637 + y * (0.0315863 + y * 0.0173084)))
+			/ (1.0 + y * (0.814591 + y * (0.348047 + y * (0.0441693 + y * 0.0346169))));
+}
+
+// How much of a ring's air a view goes through, up to this many metres or the edge of the land. 1 = hides 63% of what is
+// behind it. Height along the view is a parabola, so the sum of exp(-height / air_height) has an exact answer.
+float ring_air(vec3 from, vec3 ray, float reach) {
+	if (abs(ray.z) > 1e-6) {
+		reach = min(reach, max((sign(ray.z) * ring_half - from.z + ring_middle) / ray.z, 0.0));
+	}
+	vec2 eye = way_out(from);
+	float r = length(eye);
+	float high = (way_radius - r) * (way_radius + r) / (2.0 * way_radius);
+	float climb = -dot(eye, ray.xy) / way_radius;
+	float bend = max(dot(ray.xy, ray.xy), 1e-3) / (2.0 * way_radius);
+	float there = high + (climb - bend * reach) * reach;
+	float scale = sqrt(bend / air_height);
+	float top = climb / (2.0 * bend) * scale; // To the highest point of the view.
+	float sum = exp(-high / air_height) * dawson(top) + exp(-there / air_height) * dawson(reach * scale - top);
+	return max(sum, 0.0) / scale * 0.693147 / haze_distance;
+}
+
+// The colour of a ring's haze: blue where it is thin, haze_color where it is thick.
+vec3 ring_haze(float amount) {
+	return haze_color * mix(thin_air_color, vec3(1.0), amount) * amount;
+}
+
+// How much of the stars the air hides, looking up at the sky from inside a ring.
+float ring_sky(vec3 from, vec3 ray) {
+	return 1.0 - exp(-ring_air(from, ray, way_radius * 2.0));
+}
+
+// The sky as water reflects it: only the air on this side of the ring, or the arch's own air would show as a band.
+vec3 ring_mirror(vec3 from, vec3 ray) {
+	// Never less than a good stretch of it: level with the water, the ray would meet the land at once and find none.
+	float to_top = max(-dot(way_out(from), ray.xy) / max(dot(ray.xy, ray.xy), 1e-3), way_radius * 0.08);
+	return ring_haze(1.0 - exp(-ring_air(from, ray, to_top)));
 }
 
 // Which way the light comes from at a point, and how much of it. This is the exact sum over a
@@ -52,6 +101,9 @@ vec3 way_light_from(vec3 world) {
 // How much haze there is between the camera and a point: 0 none, 1 hidden.
 float haze_amount(vec3 world, vec3 camera) {
 	float d = distance(world, camera);
+	if (ring_half > 0.0) {
+		return 1.0 - exp(-ring_air(camera, (world - camera) / max(d, 0.001), d));
+	}
 	float clear = exp2(-pow(d / haze_distance, haze_curve));
 	return 1.0 - clear * smoothstep(1.0, 0.8, abs(world.z - camera.z) / view_distance);
 }
@@ -90,6 +142,9 @@ vec3 haze_glow(vec3 world, vec3 camera) {
 
 // The haze colour at a point with its glow, to add on top of a colour already dimmed by (1 - haze_amount).
 vec3 haze_light(vec3 world, vec3 camera, float amount) {
+	if (ring_half > 0.0) {
+		return ring_haze(amount);
+	}
 	return haze_color * amount + haze_glow(world, camera);
 }
 

@@ -5,7 +5,7 @@ extends SceneTree
 ## own (repeatable): degrees around the tube, metres above the tube wall, metres along, then
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
 ## "--width=90" renders a tube that many kilometres across, "--open" one without the end cap, and "--clouds=2000"
-## clouds that many metres up.
+## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it.
 
 var shots: Array = [
 	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
@@ -22,15 +22,30 @@ var shots: Array = [
 	["far_away", 130.0, 1200.0, 900000.0, 6.0, 0.0],
 ]
 
+var ring_shots: Array = [
+	["ring_start", 0.0, 1500.0, 0.0, 14.0, 90.0],
+	["ring_up", 0.0, 1500.0, 0.0, 50.0, 90.0],
+	["ring_low", 40.0, 500.0, -9000.0, 5.0, 60.0],
+	["ring_edge", 100.0, 3000.0, 23000.0, 5.0, 40.0],
+	["ring_high", 180.0, 40000.0, 0.0, -5.0, 90.0],
+	["ring_down", 250.0, 2500.0, 5000.0, -35.0, 90.0],
+	["ring_ground", 30.0, 12.0, 2000.0, 8.0, 90.0],
+	["ring_light", 0.0, 1500.0, 0.0, 85.0, 90.0],
+]
+
 
 func _init() -> void:
 	_run()
 
 
 func _run() -> void:
-	var scene: Node = load("res://demo/demo.tscn").instantiate()
+	var is_ring: bool = OS.get_cmdline_user_args().has("--ring")
+	if is_ring:
+		shots = ring_shots
+	var scene: Node = load("res://demo/ring.tscn" if is_ring else "res://demo/demo.tscn").instantiate()
 	scene.get_node("Loading").free()
-	scene.get_node("Autoplay").free()
+	if not is_ring:
+		scene.get_node("Autoplay").free()
 	var way: WayWorld = scene.get_node("Way")
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--width="):
@@ -41,7 +56,7 @@ func _run() -> void:
 			way.get_node("Clouds").cloud_height = float(a.trim_prefix("--clouds="))
 	root.add_child(scene)
 	var camera: Camera3D = scene.get_node("FlyCamera")
-	var towns: WayTowns = way.get_node("Towns")
+	var towns: WayTowns = way.get_node_or_null("Towns")
 	way.target_fps = 0
 	scene.get_node("HUD").visible = OS.get_cmdline_user_args().has("--hud")
 	scene.get_node("HUD/Info").shown = true
@@ -59,7 +74,7 @@ func _run() -> void:
 		shots = custom
 	await process_frame
 	root.disable_3d = true # Nothing to see until the trees are baked.
-	while not way.trees.is_ready:
+	while way.trees != null and not way.trees.is_ready:
 		await process_frame
 	root.disable_3d = false
 	DirAccess.make_dir_recursive_absolute("user://shots")
@@ -67,11 +82,12 @@ func _run() -> void:
 		var angle: float = deg_to_rad(shot[1])
 		camera.global_position = way.keep_inside(way.point(angle, way.get_radius() - shot[2], shot[3] - way.get_origin()), 12.0)
 		camera.global_basis = WayFrame.basis_at(angle) * Basis.from_euler(Vector3(deg_to_rad(shot[4]), PI + deg_to_rad(shot[5]), 0.0))
+		camera.fit_near()
 		var t: int = Time.get_ticks_msec()
 		for i: int in 4:
 			await process_frame
 		RenderingServer.render_loop_enabled = false # Nothing to see yet: leave the time to the builders.
-		while way.is_loading() or towns.is_loading():
+		while way.is_loading() or (towns != null and towns.is_loading()):
 			await process_frame
 		RenderingServer.render_loop_enabled = true
 		for i: int in 24: # Enough for the clouds to smooth out.

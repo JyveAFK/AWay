@@ -59,6 +59,11 @@ void fragment() {
 	float line = exp(-miss * miss / (blur * blur)) * line_radius * 1.5 / blur * step(1.0, to_line);
 	float murk = 1.0 - exp2(-pow(to_line * 2.0 / haze_distance, haze_curve));
 	vec3 mirror = mix(land_color, haze_color, max(murk, 0.35)) + line_color * line * 3.0 * (1.0 - murk);
+	if (ring_half > 0.0) { // There is a sky, and the light is one point.
+		bounce += up * 2.0 * max(-dot(bounce, up), 0.0); // Off the back of a ripple: it goes up after all.
+		float off = distance(bounce, up);
+		mirror = ring_mirror(world_pos, bounce) + line_color * exp(-off * off / 0.003) * 2.0;
+	}
 	float shine = 0.02 + 0.98 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0);
 
 	float clear = mix(0.0, 0.97, smoothstep(0.0, 0.04, d) * 0.35 + smoothstep(0.0, 0.5, d) * 0.65);

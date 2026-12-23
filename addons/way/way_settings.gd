@@ -174,6 +174,12 @@ func cell_size() -> float:
 	return PI * width / float(cells_around())
 
 
+## Where a cell starting this many metres around counts its metres around from, and which field column that is. The
+## start of the tube, unless it is so wide that the numbers get too coarse for the ground's shader (WayRingSettings).
+func around_start(_around: float) -> Vector2:
+	return Vector2.ZERO
+
+
 ## Fills in any missing curves with sensible defaults.
 func ensure_defaults() -> void:
 	if height_curve == null:

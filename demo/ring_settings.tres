@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WayRingSettings" format=3]
+
+[ext_resource type="Script" path="res://addons/way/ring/way_ring_settings.gd" id="1_8uv7c"]
+
+[sub_resource type="Curve" id="Curve_n1jgq"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.35, 0.05), 0.0, 0.0, 0, 0, Vector2(0.5, 0.14), 0.0, 0.0, 0, 0, Vector2(0.7, 0.6), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="Curve_evjig"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.52, 0), 0.0, 0.0, 0, 0, Vector2(0.7, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="Curve" id="Curve_eqn8w"]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.35, 0.12), 0.0, 0.0, 0, 0, Vector2(0.5, 0.4), 0.0, 0.0, 0, 0, Vector2(0.65, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[resource]
+script = ExtResource("1_8uv7c")
+width = 1000000.0
+land_scale = 5.0
+land_scaling = 0.0
+height_curve = SubResource("Curve_n1jgq")
+roughness_curve = SubResource("Curve_eqn8w")
+lake_curve = SubResource("Curve_evjig")
+towns = false

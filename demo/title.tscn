@@ -40,6 +40,25 @@ layout_mode = 2
 text = "The Way"
 horizontal_alignment = 1
 
+[node name="WorldRow" type="HBoxContainer" parent="Middle/Rows"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="Middle/Rows/WorldRow"]
+layout_mode = 2
+text = "World"
+
+[node name="World" type="OptionButton" parent="Middle/Rows/WorldRow"]
+unique_name_in_owner = true
+layout_mode = 2
+selected = 0
+item_count = 2
+popup/item_0/text = "The Way"
+popup/item_0/id = 0
+popup/item_1/text = "Ringworld"
+popup/item_1/id = 1
+
 [node name="SeedRow" type="HBoxContainer" parent="Middle/Rows"]
 layout_mode = 2
 size_flags_horizontal = 4
@@ -57,6 +76,7 @@ value = 1.0
 rounded = true
 
 [node name="SizeRow" type="HBoxContainer" parent="Middle/Rows"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 16
@@ -70,6 +90,7 @@ unique_name_in_owner = true
 layout_mode = 2
 
 [node name="Choices" type="HBoxContainer" parent="Middle/Rows"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 40
