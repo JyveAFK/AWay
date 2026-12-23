@@ -105,7 +105,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
-| `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
+| `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in a 50 km tube |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
 | `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening |

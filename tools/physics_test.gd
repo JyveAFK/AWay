@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks gravity, solid ground and walking: which way things fall and how it fades, balls landing
 ## and coming to rest all round the tube, weightlessness, moving back with the world, and the walker
-## standing, walking, jumping and swimming.
+## standing, walking, jumping and swimming, and walking evenly in a very wide tube.
 ## Run: godot --headless --fixed-fps 60 --path . -s tools/physics_test.gd
 
 const _START: float = 3000.0 # Metres along.
@@ -45,8 +45,10 @@ func _drop(p: Vector3, velocity: Vector3 = Vector3.ZERO) -> RigidBody3D:
 	return ball
 
 
-func _run() -> void:
+func _make(width: float) -> void:
 	_way = WayWorld.new()
+	_way.settings = WaySettings.new()
+	_way.settings.width = width
 	_way.view_distance = 5000.0
 	_way.max_jobs = 1
 	_physics = WayPhysics.new()
@@ -71,16 +73,26 @@ func _run() -> void:
 	_balls.set_script(load("res://demo/ball_thrower.gd"))
 	_balls.way = _way
 	_balls.camera = _camera
-	_camera.position = Vector3(0.0, -3500.0, _START)
+	_camera.position = Vector3(0.0, -width * 0.35, _START)
 	for node: Node in [_way, _camera, _walker, _balls]:
 		root.add_child(node)
 	await process_frame
+
+
+func _run() -> void:
+	await _make(10000.0)
 	_test_pull()
 	await _test_balls()
 	await _test_weightless()
 	await _test_walking()
 	await _test_swimming()
 	await _test_moving_back()
+	for node: Node in [_way, _camera, _walker, _balls]:
+		node.queue_free()
+	await process_frame
+	await process_frame
+	await _make(50000.0)
+	await _test_far_out()
 	print("PHYSICS TEST %s" % ("FAILED" if _failed else "PASSED"))
 	quit(1 if _failed else 0)
 
@@ -118,7 +130,9 @@ func _test_balls() -> void:
 	(crate.get_child(0) as CollisionShape3D).shape = BoxShape3D.new()
 	await _solid(crate.global_position)
 	await _wait(10.0)
-	_check("a crate comes to rest and sleeps", crate.sleeping and absf(_clearance(crate.global_position) - 0.5) < 0.1)
+	# Jolt never puts to sleep what is being pulled (see README).
+	var jolt: bool = ProjectSettings.get_setting("physics/3d/physics_engine") == "Jolt Physics"
+	_check("a crate comes to rest%s" % ("" if jolt else " and sleeps"), (crate.linear_velocity.length() < 0.02 if jolt else crate.sleeping) and absf(_clearance(crate.global_position) - 0.5) < 0.1)
 	_physics.gravity = false
 	_physics.gravity = true
 	_check("changing gravity wakes it", not crate.sleeping)
@@ -277,3 +291,23 @@ func _test_moving_back() -> void:
 			and (_walker.is_on_floor() or _walker.is_swimming()))
 		_camera.set_walking(false)
 	_way.target = null
+
+
+## Every step is as long as the last, even 25 km from the centre line, where numbers get coarse.
+func _test_far_out() -> void:
+	var town: Vector2 = _find_town()
+	var shortest: float = INF
+	var longest: float = 0.0
+	for turned: float in [PI * 0.5, 0.0]: # Round the tube, then along it.
+		await _land(town.x, town.y)
+		_camera.global_basis = WayFrame.basis_at(town.x) * Basis(Vector3.UP, turned)
+		for i: int in 600:
+			await _solid(_walker.global_position)
+			var from: Vector3 = _walker.global_position
+			_walker.step(Vector2(0.0, 1.0), false, 1.0 / 60.0)
+			if i > 60:
+				var step: float = _walker.global_position.distance_to(from) * 1000.0
+				shortest = minf(shortest, step)
+				longest = maxf(longest, step)
+		_camera.set_walking(false)
+	_check("in a 50 km tube steps are even, %.0f to %.0f mm" % [shortest, longest], shortest > 70.0 and longest < 100.0)
