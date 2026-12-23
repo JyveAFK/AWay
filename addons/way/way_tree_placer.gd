@@ -22,6 +22,8 @@ var height: float = 18.0
 var forests: bool = true
 var hedgerows: bool = true
 var fields: WayFields
+var crowns: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0]) ## Metres of ground darkened round a tree of each Kind, for each metre of its height.
+var shade_lod: int = 100 ## The coarsest cell level whose ground is darkened under trees.
 
 
 ## The tree level a cell holds: its own level plus the boost, at most the finest.
@@ -34,6 +36,16 @@ func plants(level: int) -> bool:
 	return level >= top_lod and (forests or hedgerows)
 
 
+## Whether the ground of cells of this level is darkened under trees.
+func shades(level: int) -> bool:
+	return level >= shade_lod and plants(level)
+
+
+## The widest patch of darkened ground there is, in metres from the trunk.
+func widest_shade() -> float:
+	return maxf(crowns[0], maxf(crowns[1], crowns[2])) * height * 1.3
+
+
 ## Mirrors tree_autumn() in shaders/way_tree_fade.gdshaderinc.
 static func autumn(warm: float) -> float:
 	return smoothstep(0.36, 0.40, warm) * smoothstep(0.47, 0.43, warm)
@@ -42,7 +54,9 @@ static func autumn(warm: float) -> float:
 ## One MultiMesh buffer per Kind, in the cell's own space. heights = the cell's grid from
 ## WayCellBuilder.build(), so trees stand on the ground as this cell draws it; empty = on the true ground.
 ## within = only trees in this patch, in metres around and along; no size = the whole cell.
-func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool, within: Rect2 = Rect2()) -> Array[PackedFloat32Array]:
+## reach = over 0 also fills shade: for each tree, metres around and along from the cell's corner and how far
+## it darkens the ground. That includes trees up to reach metres outside the cell, so neighbours agree.
+func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool, within: Rect2 = Rect2(), reach: float = 0.0, shade: PackedVector3Array = PackedVector3Array()) -> Array[PackedFloat32Array]:
 	var radius: float = s.radius()
 	var size: float = s.cell_size() / float(1 << key.x)
 	var step: float = size / float(n)
@@ -57,10 +71,17 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 	for kind: int in 3:
 		var buffer: PackedFloat32Array = PackedFloat32Array()
 		out.append(buffer)
-	for tj: int in t:
-		for ti: int in t:
+	var all_around: int = (s.cells_around() << key.x) * t
+	var rim: int = ceili(reach / size * float(t)) # Squares looked at outside the cell.
+	for tj: int in range(-mini(rim, key.z * t), t + rim):
+		for ti: int in range(-rim, t + rim):
+			var outside: bool = ti < 0 or tj < 0 or ti >= t or tj >= t
 			var gx: int = key.y * t + ti
 			var gz: int = key.z * t + tj
+			var lap: float = 0.0 # Metres, where the rim crosses the join in the tube.
+			if gx < 0 or gx >= all_around:
+				lap = PI * s.width * (-1.0 if gx < 0 else 1.0)
+				gx = posmod(gx, all_around)
 			var fx: int = gx
 			var fz: int = gz
 			for l: int in range(level, max_lod):
@@ -71,12 +92,15 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			var along: float = (float(fz) + WayHash.unit(fx, fz, 12)) * fine
 			if within.has_area() and not within.has_point(Vector2(around, along)):
 				continue
+			var from_corner: Vector2 = Vector2(around + lap - start_around, along - start_along)
+			if outside and (minf(from_corner.x, from_corner.y) < -reach or maxf(from_corner.x, from_corner.y) > size + reach):
+				continue
 			# Tested on the true ground, not this cell's mesh, so every level agrees. The dice
 			# roll that thins the forest edge comes before the height lookups (the slow part).
 			var roll: float = WayHash.unit(fx, fz, 13)
 			var wall: Vector2 = s.wall_point(around)
 			var moist: float = s.moisture_at(wall.x, wall.y, along)
-			var in_forest: bool = forests and roll <= pow(smoothstep(0.46, 0.6, moist), 0.6) and moist > 0.46
+			var in_forest: bool = forests and roll < pow(s.forest_wetness(moist), 0.6)
 			var in_field: bool = farmed and hedgerows and fields.has_tree(Vector2(around, along))
 			if not in_forest and not in_field:
 				continue
@@ -84,7 +108,7 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			if town != null and town.spot(around, along).z > 0.02:
 				continue
 			var ground: float = s.height_at(wall.x, wall.y, along)
-			if s.forest_cover(1.0, ground, 1.0) <= 0.02:
+			if s.tree_room(ground) <= 0.02:
 				continue # In the water, or above the tree line.
 			# Slope across about 15 m, like a mid-detail cell sees it: small bumps don't stop trees.
 			var beside: Vector2 = s.wall_point(around + 15.0)
@@ -101,6 +125,14 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			else:
 				var cover: float = s.forest_cover(moist, ground, steep) if in_forest else 0.0
 				if cover <= 0.02 or roll > pow(cover, 0.6):
+					continue
+			# Cold and hot places have their own trees, mixed where they meet.
+			var climate: float = warm - maxf(ground - 200.0, 0.0) * 0.0003 + (WayHash.unit(fx, fz, 18) - 0.5) * 0.04
+			var kind: int = Kind.CONIFER if climate < 0.385 else (Kind.PALM if climate > 0.605 else Kind.BROADLEAF)
+			var scale: float = height * (0.7 + 0.6 * WayHash.unit(fx, fz, 15))
+			if reach > 0.0:
+				shade.append(Vector3(from_corner.x, from_corner.y, crowns[kind] * scale))
+				if outside:
 					continue
 			# Rank: the coarsest level that still holds this tree sets its range, so the distance
 			# thinning drops trees in the same order the coarse cells do.
@@ -129,11 +161,7 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 				var tx: float = u - float(i0)
 				var tz: float = w - float(j0)
 				h = lerpf(lerpf(heights[g], heights[g + 1], tx), lerpf(heights[g + gw], heights[g + gw + 1], tx), tz) - 0.4
-			# Cold and hot places have their own trees, mixed where they meet.
-			var climate: float = warm - maxf(ground - 200.0, 0.0) * 0.0003 + (WayHash.unit(fx, fz, 18) - 0.5) * 0.04
-			var kind: int = Kind.CONIFER if climate < 0.385 else (Kind.PALM if climate > 0.605 else Kind.BROADLEAF)
 			var angle: float = (around - start_around - size * 0.5) / radius
-			var scale: float = height * (0.7 + 0.6 * WayHash.unit(fx, fz, 15))
 			var turn: float = TAU * WayHash.unit(fx, fz, 16)
 			var cs: float = cos(turn) * scale
 			var sn: float = sin(turn) * scale

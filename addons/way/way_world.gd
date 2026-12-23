@@ -152,7 +152,7 @@ func _ready() -> void:
 	_make_far_ends()
 	_indices = WayCellBuilder.make_indices(cell_resolution)
 	var vertex_count: int = (cell_resolution + 1) * (cell_resolution + 5)
-	_cell_bytes = vertex_count * 64 + _indices.size() * 2
+	_cell_bytes = vertex_count * 68 + _indices.size() * 2
 	print("[Way] %.1f km across, %d big cells of %.0f m around, smallest cell %.0f m, view %.0f km" % [
 		settings.width / 1000.0, _around, _size, _size / float(1 << max_lod), view_distance / 1000.0])
 
