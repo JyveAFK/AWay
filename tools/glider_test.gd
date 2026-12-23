@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the glider: launching off the city, parked and moving, and landing in it, a steady hands-off glide all round the tube, diving,
 ## looping, turning, crossing the centre line, weightlessness, landing on ground, water and walls,
-## taking off from your feet, and moving back with the world.
+## taking off from your feet, moving back with the world, and the opening in the end cap.
 ## Run: godot --headless --fixed-fps 60 --path . -s tools/glider_test.gd
 ## Add "-- --only=landing,water" to pick tests: the names of the _test_ functions.
 
@@ -45,7 +45,7 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
-	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back]:
+	for test: Callable in [_test_city_launch, _test_city_landing, _test_glide, _test_dive, _test_loop, _test_turn, _test_centre, _test_weightless, _test_landing, _test_water, _test_wall, _test_feet, _test_moving_back, _test_end_cap]:
 		if only.is_empty() or test.get_method().trim_prefix("_test_") in only.split(","):
 			await test.call()
 	print("GLIDER TEST %s" % ("FAILED" if _failed else "PASSED"))
@@ -341,3 +341,26 @@ func _test_moving_back() -> void:
 	var moved: float = _way.get_along(_glider.global_position) - at
 	_check("the world moved back %.0f m: the glider flew %.1f m, camera at most %.1f m away" % [_way.get_origin() - origin, moved, apart[0]],
 		_way.get_origin() > origin and moved > 20.0 and moved < 32.0 and apart[0] < 18.0)
+
+
+## Through the opening in the end cap and along the passage to its end, and into the rock beside it.
+func _test_end_cap() -> void:
+	_way.shift_distance = 8192.0
+	_start(0.0, 100.0, 2000.0, Vector3.FORWARD)
+	_glider.velocity = Vector3.FORWARD * 110.0
+	var furthest: Array[float] = [INF]
+	var inside: Array[bool] = [true]
+	var watch: Callable = func(_t: float) -> bool:
+		var p: Vector3 = _glider.global_position
+		furthest[0] = minf(furthest[0], _way.get_along(p))
+		inside[0] = inside[0] and p.distance_to(_way.keep_off_start(p, 0.0)) < 0.1 and _camera.global_position.distance_to(_way.keep_off_start(_camera.global_position, 0.0)) < 0.1
+		return false
+	await _fly(60.0, 0.0, 0.0, watch)
+	_check("flies in through the opening, %.0f m behind the start, never in the stone" % -furthest[0], furthest[0] < -300.0 and inside[0] and _glider.phase == _GLIDER.Phase.FLYING)
+	_start(0.0, 300.0, 200.0 - _way.get_passage_length(), Vector3.FORWARD)
+	await _fly(20.0, 0.0, 0.0, watch)
+	_check("turns back at the end of the passage (%.0f m of %.0f m)" % [-furthest[0], _way.get_passage_length()],
+		furthest[0] >= -_way.get_passage_length() and furthest[0] < 50.0 - _way.get_passage_length() and inside[0] and _glider.phase == _GLIDER.Phase.FLYING)
+	_start(0.0, 3500.0, 900.0, Vector3.FORWARD)
+	await _fly(12.0, 0.0, 0.0, watch)
+	_check("glances off the rock beside it (%.0f m along)" % _way.get_along(_glider.global_position), inside[0] and _way.get_along(_glider.global_position) > 700.0)

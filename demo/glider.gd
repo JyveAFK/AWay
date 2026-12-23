@@ -349,22 +349,29 @@ func _touch(normal: Vector3, arriving: Vector3, up: Vector3) -> void:
 	var into: float = maxf(-arriving.dot(normal), 0.0)
 	if normal.dot(up) > _FLOOR:
 		_land(into)
-		return
+	else:
+		_glance(normal, arriving)
+
+
+func _glance(normal: Vector3, arriving: Vector3) -> void:
+	var into: float = maxf(-arriving.dot(normal), 0.0)
 	velocity = (arriving + normal * into * 1.4) * 0.7
 	if velocity.length() < 3.0: # Head on: drop away from it.
 		velocity += normal * 3.0
 	_turn_to(velocity.normalized())
 
 
-## The land and water stop you even where the ground is not solid yet, and nothing gets behind the start.
+## The land and water stop you even where the ground is not solid yet, and nothing gets into the
+## end cap, except through its opening. There is nothing solid in there to land on, so you glance off.
 func _stay_inside(arriving: Vector3) -> void:
 	var p: Vector3 = global_position
-	var first: float = way.start_margin + _BODY - way.get_origin()
-	if p.z < first:
-		p.z = first
+	var clear: Vector3 = way.keep_off_start(p, _BODY)
+	if clear != p:
+		var out: Vector3 = (clear - p).normalized()
+		p = clear
 		global_position = p
-		if velocity.z < 0.0:
-			_touch(Vector3.BACK, velocity, find_up(p))
+		if phase == Phase.FLYING and velocity.dot(out) < 0.0:
+			_glance(out, velocity)
 	var wet: bool = is_on_water()
 	var sunk: float = way.get_surface_height(p) if wet else _ground_height(p)
 	sunk -= way.get_radius() - WayFrame.radius_of(p)

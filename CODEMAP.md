@@ -61,7 +61,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
-| `way_end_cap.gd` | The rock wall at the start, or your own scene instead. | World, `way_rock.gdshader` |
+| `way_end_cap.gd` | The end cap: its settings, showing it, telling the world where the opening is (`set_start()`), and the slots for your own cap or chamber. | World, cap builder, `way_rock.gdshader`, `way_cap_works.gdshader`, `way_chamber_light.gdshader` |
+| `way_cap_builder.gd` | Makes the cap's rock, terraces, passage and buttresses. Runs on a worker thread. | Used by the end cap |
 
 **`impostor/`** (distant trees, from NoisyTerrain): `way_impostor_baker.gd` renders a tree from many views,
 `way_impostor.gd` is the result, `way_impostor.gdshaderinc` draws it, `way_impostor_normals*` are for the bake.
@@ -76,7 +77,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `way_cloud_march` (looks through the clouds, into a small image), `way_clouds` (puts that image in the scene,
   with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both).
   `way_line` also reads the image, to hide the line behind cloud; keep its share of the width in step.
-- `way_ground` (ground colours, edge stitching), `way_rock` (end cap), `way_line` (the line),
+- `way_ground` (ground colours, edge stitching), `way_rock`, `way_cap_works` and
+  `way_chamber_light` (end cap: rock, stonework, and the light at the end of its passage), `way_line` (the line),
   `way_far_end` (plain haze closing the view).
 
 ## `city/`
@@ -104,14 +106,15 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
+| `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
-| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world |
+| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world, the end cap's opening |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The ten tests fail with an exit code.
+The eleven tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -125,6 +128,8 @@ The ten tests fail with an exit code.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
+- **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
+  `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.
 - **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then

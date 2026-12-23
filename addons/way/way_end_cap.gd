@@ -1,11 +1,36 @@
 class_name WayEndCap
 extends Node3D
-## The rock wall closing the start of the Way. Put it under a WayWorld.
+## The end cap closing the start of the Way: a rock wall with an opening in the middle, where the
+## centre line comes in from the earlier chambers. Put it under a WayWorld.
+##
+## You can fly into the opening and down the passage behind it, as far as its end. The chambers
+## themselves are not here: until you give it a chamber_scene, there is only their light.
 
-## Replaces the rock wall with your own scene. It is placed with its origin on the centre line at
+## Replaces the whole cap with your own scene. It is placed with its origin on the centre line at
 ## the very start, +Z pointing down the Way (into the open), 1 unit = 1 metre. If its root has
 ## fit_way(radius: float) that is called with the distance from the centre line to the ground.
+## With your own scene the opening's radius and passage length only say where you can fly.
 @export var cap_scene: PackedScene
+
+@export_group("Opening")
+## Metres from the centre line to the edge of the opening. 0 = closed: rock all the way across.
+@export_range(0.0, 3000.0, 10.0) var opening_radius: float = 900.0
+## How far the passage goes back behind the start, in metres.
+@export_range(100.0, 20000.0, 100.0) var passage_length: float = 5000.0
+## Your own scene at the far end of the passage, instead of the light there. It is placed with its
+## origin on the centre line, +Z pointing back up the passage to the Way. If its root has
+## fit_opening(radius: float) that is called with the opening's radius.
+@export var chamber_scene: PackedScene
+## Steps from the brim down to the opening.
+@export_range(1, 20) var terraces: int = 5
+## Buttresses from the brim to the land.
+@export_range(0, 32) var buttresses: int = 8
+## Replaces the built-in material of the stonework: brim, terraces, passage and buttresses.
+@export var works_material: Material
+## Replaces the built-in light at the end of the passage.
+@export var chamber_light_material: Material
+
+@export_group("Rock")
 ## Replaces the built-in rock material.
 @export var rock_material: Material
 ## How far the rock bulges out into the Way, in metres.
@@ -15,9 +40,11 @@ extends Node3D
 ## Rings of squares from the middle to the edge. Higher = finer rock, slower to build.
 @export_range(16, 256) var rock_rings: int = 112
 
+const _SHADERS: String = "res://addons/way/shaders/"
+
 var _way: WayWorld
 var _task: int = -1
-var _mesh: ArrayMesh
+var _builder: WayCapBuilder
 
 
 func _ready() -> void:
@@ -27,16 +54,35 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_place()
+	_way.origin_shifted.connect(func(_offset: Vector3) -> void: _place())
+	var most: float = _way.get_radius() / 3.0 # Leaves some rock round the brim.
+	if opening_radius > most:
+		push_warning("WayEndCap: an opening of %.0f m is too big for this Way; using %.0f m." % [opening_radius, most])
+		opening_radius = most
 	if cap_scene != null:
 		set_process(false)
 		var cap: Node = cap_scene.instantiate()
 		add_child(cap)
 		if cap.has_method("fit_way"):
 			cap.call("fit_way", _way.get_radius())
+		_way.set_start(0.0, opening_radius, passage_length)
 	else:
-		_way.start_margin = rock_depth # Keeps the camera out of the rock.
-		_task = WorkerThreadPool.add_task(_build.bind(_way.get_radius(), _way.settings.seed), true, "Way end cap")
-	_way.origin_shifted.connect(func(_offset: Vector3) -> void: _place())
+		# Keeps the camera out of the rock, and lets it into the opening.
+		_way.set_start(rock_depth, WayCapBuilder.clear_radius(opening_radius), passage_length,
+				WayCapBuilder.collar_height(rock_depth), opening_radius * WayCapBuilder.BRIM)
+		_builder = WayCapBuilder.new()
+		_builder.radius = _way.get_radius()
+		_builder.seed = _way.settings.seed
+		_builder.rock_depth = rock_depth
+		_builder.rock_scale = rock_scale
+		_builder.rock_rings = rock_rings
+		_builder.opening = opening_radius
+		_builder.passage = passage_length
+		_builder.terraces = terraces
+		_builder.buttresses = buttresses
+		_task = WorkerThreadPool.add_task(_builder.build, true, "Way end cap")
+	if opening_radius > 0.0:
+		_add_chamber()
 
 
 func _exit_tree() -> void:
@@ -49,7 +95,7 @@ func _place() -> void:
 	position.z = -_way.get_origin()
 
 
-## Waits for the rock to be built, then shows it.
+## Waits for the meshes to be built, then shows them.
 func _process(_delta: float) -> void:
 	if not WorkerThreadPool.is_task_completed(_task):
 		return
@@ -58,7 +104,7 @@ func _process(_delta: float) -> void:
 	set_process(false)
 	if rock_material == null:
 		var m: ShaderMaterial = ShaderMaterial.new()
-		m.shader = load("res://addons/way/shaders/way_rock.gdshader")
+		m.shader = load(_SHADERS + "way_rock.gdshader")
 		var grain: NoiseTexture2D = NoiseTexture2D.new()
 		grain.width = 256
 		grain.height = 256
@@ -70,51 +116,43 @@ func _process(_delta: float) -> void:
 		grain.noise = noise
 		m.set_shader_parameter("detail_noise", grain)
 		rock_material = m
-	if rock_material is ShaderMaterial:
-		_way.add_material(rock_material)
-	var wall: MeshInstance3D = MeshInstance3D.new()
-	wall.mesh = _mesh
-	wall.material_override = rock_material
-	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(wall)
+	_show_mesh("Rock", _builder.rock, rock_material)
+	if _builder.works != null:
+		if works_material == null:
+			var m: ShaderMaterial = ShaderMaterial.new()
+			m.shader = load(_SHADERS + "way_cap_works.gdshader")
+			works_material = m
+		_show_mesh("Works", _builder.works, works_material)
+	_builder = null
 
 
-## Runs on a worker thread. A disc of rings, pushed out into the Way by noise. It reaches a little
-## past the tube wall, and the ground runs into it.
-func _build(radius: float, seed: int) -> void:
-	var noise: FastNoiseLite = FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	noise.fractal_octaves = 3
-	noise.frequency = 1.0 / rock_scale
-	noise.seed = seed * 31 + 7
-	var spokes: int = rock_rings * 4
-	var vw: int = spokes + 1
-	var vertices: PackedVector3Array = PackedVector3Array()
-	vertices.resize((rock_rings + 1) * vw)
-	for ring: int in rock_rings + 1:
-		var r: float = radius * 1.02 * float(ring) / float(rock_rings)
-		for k: int in vw:
-			var p: Vector3 = WayFrame.point(TAU * float(k % spokes) / float(spokes), r, 0.0)
-			p.z = rock_depth * (noise.get_noise_2d(p.x, p.y) * 0.5 + 0.5)
-			vertices[ring * vw + k] = p
-	var normals: PackedVector3Array = PackedVector3Array()
-	normals.resize(vertices.size())
-	var reach: float = radius / float(rock_rings)
-	for v: int in vertices.size():
-		var p: Vector3 = vertices[v]
-		var climb_x: float = noise.get_noise_2d(p.x + reach, p.y) - noise.get_noise_2d(p.x - reach, p.y)
-		var climb_y: float = noise.get_noise_2d(p.x, p.y + reach) - noise.get_noise_2d(p.x, p.y - reach)
-		normals[v] = Vector3(-climb_x * rock_depth * 0.5, -climb_y * rock_depth * 0.5, 2.0 * reach).normalized()
-	var indices: PackedInt32Array = PackedInt32Array()
-	for ring: int in rock_rings:
-		for k: int in spokes:
-			var a: int = ring * vw + k
-			indices.append_array([a, a + 1, a + vw, a + 1, a + vw + 1, a + vw])
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-	_mesh = ArrayMesh.new()
-	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+func _show_mesh(called: String, mesh: Mesh, material: Material) -> MeshInstance3D:
+	if material is ShaderMaterial:
+		_way.add_material(material)
+	var shown: MeshInstance3D = MeshInstance3D.new()
+	shown.name = called
+	shown.mesh = mesh
+	shown.material_override = material
+	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shown)
+	return shown
+
+
+## What is at the far end of the passage: your scene, or a disc of light.
+func _add_chamber() -> void:
+	if chamber_scene != null:
+		var chamber: Node = chamber_scene.instantiate()
+		if chamber is Node3D:
+			chamber.position.z = -passage_length
+		add_child(chamber)
+		if chamber.has_method("fit_opening"):
+			chamber.call("fit_opening", opening_radius)
+	elif cap_scene == null:
+		if chamber_light_material == null:
+			var m: ShaderMaterial = ShaderMaterial.new()
+			m.shader = load(_SHADERS + "way_chamber_light.gdshader")
+			m.set_shader_parameter("opening_radius", opening_radius)
+			chamber_light_material = m
+		var quad: QuadMesh = QuadMesh.new()
+		quad.size = Vector2.ONE * opening_radius * 2.05
+		_show_mesh("ChamberLight", quad, chamber_light_material).position.z = -passage_length

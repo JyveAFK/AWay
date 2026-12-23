@@ -211,9 +211,11 @@ func _physics_process(delta: float) -> void:
 			var pull: Vector3 = gravity_at(p) * rigid.gravity_scale
 			if pull != Vector3.ZERO:
 				rigid.apply_central_force(pull * rigid.mass)
-		if _way.get_along(p) < _way.start_margin: # Nothing gets into the end cap.
-			rigid.global_position.z = _way.start_margin - _way.get_origin()
-			rigid.linear_velocity.z = absf(rigid.linear_velocity.z) * 0.3
+		var clear: Vector3 = _way.keep_off_start(p, 0.0)
+		if clear != p: # Nothing gets into the end cap.
+			var out: Vector3 = (clear - p).normalized()
+			rigid.global_position = clear
+			rigid.linear_velocity -= out * minf(rigid.linear_velocity.dot(out), 0.0) * 1.3
 	if solid_ground:
 		_collect()
 		if Engine.get_physics_frames() % _LOOK_EVERY == 0:

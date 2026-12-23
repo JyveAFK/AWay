@@ -81,18 +81,31 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `city_launch_speed`, `city_climb_degrees` | The same from the city. Too little and its gravity pulls you back |
 | | `invert_pitch` | W pulls up and S pushes down |
 | | `glider_scene`, `view_distance`, `bank_follow` | Your own glider, how far behind the camera is, and how much it leans |
-| `Way/EndCap` | `cap_scene` | Your own scene instead of the rock wall |
+| `Way/EndCap` | `opening_radius`, `passage_length` | How big the opening is, and how far back you can fly into it. A radius of 0 closes it |
+| | `terraces`, `buttresses`, `rock_depth`, `rock_scale` | The shape of the stonework and the rock |
+| | `chamber_scene` | Your own scene at the far end of the passage |
+| | `cap_scene` | Your own scene instead of the whole cap |
+| | `works_material`, `rock_material`, `chamber_light_material` | Your own materials |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
-
-The rock wall's `cap_scene` is placed on the centre line at the very start with +Z pointing down the Way.
-If its root has `fit_way(radius: float)`, that is called with the distance to the ground.
 
 Most settings are read once, at the start: change them, then press Play. The `Physics` and `Walker` ones can be
 changed while it runs, and so can the clouds' and the sound's, except where the inspector says otherwise. Deleting the `Water`,
 `Trees`, `Towns`, `Clouds`, `Sound` or `City` node removes that part.
 
 If it runs slowly, press K to see what the clouds cost. Then try these: the clouds' `resolution_scale` 0.35, `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
+
+## The end cap
+
+The Way starts at a rock wall with an opening in the middle, where the centre line comes in from the earlier
+chambers. You can fly in and down the passage as far as its end. The chambers are not built: there is only light.
+
+- `chamber_scene` is placed at the far end of the passage, on the centre line, with +Z pointing back up it to
+  the Way. If its root has `fit_opening(radius: float)`, that is called with the opening's radius. For now you
+  can look into it but not fly out into it.
+- `cap_scene` is placed on the centre line at the very start with +Z pointing down the Way. If its root has
+  `fit_way(radius: float)`, that is called with the distance to the ground. If it is closed, set
+  `opening_radius` to 0, or you can fly through its middle.
 
 ## The city
 
@@ -131,6 +144,7 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - Speed is height. Let go of the keys and it settles to a steady glide; pull S with plenty of speed and it loops.
 - Up fades out near the centre line, and swaps over as you cross it, so the glider rolls over gently by itself.
   With gravity off (H) it flies where it points, and slowly loses speed.
+- You can fly into the passage in the end cap. You glance off its walls, as there is nothing to land on in there.
 - Land anywhere level, on water, or in the city, moving or not. When it stops you are walking, and L takes off again from there.
 - Your own `glider_scene` faces -Z, with its origin under the pilot's feet. If its root has
   `pose(standing: bool, lean: float, delta: float)`, that is called every frame; lean is -1 (left) to 1 (right).

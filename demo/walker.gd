@@ -52,6 +52,8 @@ func start() -> void:
 	if not _in_city(p): # Down near the land, so that it becomes solid there.
 		var above: float = way.get_radius() - way.get_surface_height(p) - WayFrame.radius_of(p)
 		p -= up_direction * maxf(above - _highest(p), 0.0)
+		p = way.keep_off_start(p, 0.5) # Down from the opening in the end cap, you land in front of it.
+		_from.z = p.z
 	global_position = p
 	velocity = -up_direction * 2.0
 	_swimming = false
