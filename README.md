@@ -12,6 +12,7 @@ Open the project and press Play.
 | Shift, mouse wheel | Go 8 times faster, change speed |
 | G | Feet to the wall on or off |
 | K | Clouds: off, low, medium, high quality |
+| M | Sound on or off |
 | Z C | Roll (it levels itself again while feet to the wall is on) |
 | F | Change between flying and walking |
 | W A S D, Shift, Space | While walking: walk, run, jump |
@@ -53,6 +54,12 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `base_height`, `cloud_scale`, `drift`, `spin` | How high the clouds are, how big, how fast they drift along the Way, and how fast they turn round it. Use both and they corkscrew |
 | | `thickness`, `erosion`, `brightness`, `fill_light`, `shadows` | The look, and how dark the land is under them |
 | | `data` | Your own block of cloud, from `tools/bake_clouds.gd` |
+| `Way/Sound` | `enabled`, `bus` | Sound on or off, and the audio bus it plays on |
+| | `wind_db`, `hum_db`, `water_db` | How loud each one is |
+| | `full_speed`, `fastest_speed` | Speed at which the wind is rushing, and at which it stops getting louder |
+| | `breeze`, `breeze_height` | The wind you hear while still, on the ground and high up |
+| | `hum_reach`, `water_reach` | How far from the centre line and the lakes you can hear them |
+| | `wind_stream`, `hum_stream`, `water_stream` | Your own sounds. They have to loop |
 | `Way/City` | `size` | Metres across the city, 1000 to start. A bigger one gets more towers, not bigger ones |
 | | `along` | How far along the Way it is |
 | | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
@@ -71,8 +78,8 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
 
 Most settings are read once, at the start: change them, then press Play. The `Physics` and `Walker` ones can be
-changed while it runs, and so can the clouds', except where the inspector says otherwise. Deleting the `Water`,
-`Trees`, `Towns`, `Clouds` or `City` node removes that part.
+changed while it runs, and so can the clouds' and the sound's, except where the inspector says otherwise. Deleting the `Water`,
+`Trees`, `Towns`, `Clouds`, `Sound` or `City` node removes that part.
 
 If it runs slowly, press K to see what the clouds cost. Then try these: the clouds' `resolution_scale` 0.35, `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
 
@@ -109,6 +116,14 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - Only the land is solid. You walk through buildings, trees and the city.
 - In deep water the walker swims. Other things sink to the bottom.
 - It also works with Jolt Physics, but there things at rest never go to sleep, so many of them cost more.
+
+## Sound
+
+- The wind follows the camera's own movement. Something that flies by itself can give its airspeed instead:
+  while it flies, have it in the group `way_flyer`, with a method `get_airspeed() -> float` in metres per second.
+  A method `get_turbulence() -> float`, 0 to 1, makes the wind rougher.
+- The hum is quieter where the line is dimmed for the city. The water comes from the side the lake is on.
+- In a browser there is no sound until the first click or key press. Browsers insist on that.
 
 ## Compatibility and web
 
