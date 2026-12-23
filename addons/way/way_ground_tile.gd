@@ -32,7 +32,7 @@ func build(shared: WaySettings, indices: PackedInt32Array, solids: WaySolids, fi
 		for j: int in vw:
 			var h: float = s.height_at(wall.x, wall.y, start.y + float(j) * step)
 			_heights[j * vw + i] = h
-			points[j * vw + i] = WayFrame.point(turned, radius - h, float(j) * step) + Vector3(0.0, radius, 0.0)
+			points[j * vw + i] = WayFrame.point(turned, radius - h, float(j) * step, Vector2(0.0, radius))
 	faces.resize(squares * squares * 6)
 	for k: int in faces.size(): # The ground's triangles come first; the skirts after them are left out.
 		faces[k] = points[indices[k]]

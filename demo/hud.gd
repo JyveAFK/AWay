@@ -49,7 +49,7 @@ func _process(_delta: float) -> void:
 		state = "building cells %d / %d" % [_done, _total]
 	text = "%d fps   %s\nalong %.2f km   around %.0f°   height %.0f m   from centre line %.0f m   %s\ncells %d   waiting %d   kept %d (%.0f MB)   built %d\nbuilding %d of %d at once (target %s)   late frames %d\nbuildings near %d   feet to wall: %s   clouds: %s   sound: %s%s\n%s\n%s" % [
 		Engine.get_frames_per_second(), state,
-		way.get_along(p) / 1000.0, rad_to_deg(WayFrame.angle_of(p)), way.get_altitude(p), WayFrame.radius_of(p), _find_movement(),
+		way.get_along(p) / 1000.0, rad_to_deg(way.angle_of(p)), way.get_altitude(p), way.radius_of(p), _find_movement(),
 		way.get_cell_count(), way.get_pending_count(), way.get_cached_count(), way.get_cache_mb(), way.get_build_count(),
 		way.get_builder_count(), way.get_max_builders(),
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
@@ -72,7 +72,7 @@ func _find_gravity(p: Vector3) -> String:
 	if way.physics == null:
 		return "no gravity node"
 	return "gravity %s, %.1f here%s   solid ground: %d squares" % ["on" if way.physics.gravity else "off (weightless)",
-		way.physics.gravity_at(p).length(), " (the city's)" if way.physics.up_at(p).dot(WayFrame.up_at(p)) < 0.0 else "", way.physics.get_tile_count()]
+		way.physics.gravity_at(p).length(), " (the city's)" if way.physics.up_at(p).dot(way.up_at(p)) < 0.0 else "", way.physics.get_tile_count()]
 
 
 func _find_city(p: Vector3) -> String:

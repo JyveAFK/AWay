@@ -78,7 +78,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 up = vec3(-normalize(world_pos.xy), 0.0);
+	vec3 up = vec3(-normalize(way_out(world_pos)), 0.0);
 	vec3 across = vec3(-up.y, up.x, 0.0);
 	vec3 n = normalize(world_normal);
 	vec2 ground = vec2(UV.y * around_fit, world_pos.z + along_wrap);
@@ -94,7 +94,7 @@ void fragment() {
 	float slope = 1.0 - dot(n, up);
 	float moist = COLOR.r + (n_big - 0.5) * 0.25 + (n_mid - 0.5) * 0.1;
 
-	float height = way_radius - length(world_pos.xy);
+	float height = way_radius - length(way_out(world_pos));
 	float above = height - water_height; // Metres above the water.
 	float warm = COLOR.a + (n_big - 0.5) * 0.06 + (n_mid - 0.5) * 0.03;
 	float hot = smoothstep(0.52, 0.64, warm);

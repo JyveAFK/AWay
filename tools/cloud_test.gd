@@ -41,8 +41,8 @@ func _setup(width: float, cloud_scale: float) -> void:
 func _read(p: Vector3) -> Vector2:
 	var data: WayCloudData = _clouds.data
 	var n: Vector3i = data.voxels
-	var r: float = WayFrame.radius_of(p)
-	var at: Vector3 = Vector3(WayFrame.angle_of(p) / TAU * _value("cloud_tiles"),
+	var r: float = _way.radius_of(p)
+	var at: Vector3 = Vector3(_way.angle_of(p) / TAU * _value("cloud_tiles"),
 		(_value("cloud_base") - r) / (_value("cloud_base") - _value("cloud_top")), p.z / _value("cloud_tile_length"))
 	var inside: bool = at.y >= 0.0 and at.y <= 1.0
 	at = at * Vector3(n) - Vector3.ONE * 0.5
@@ -68,7 +68,7 @@ func _check_jumps() -> void:
 	var bad: int = 0
 	var longest: float = 0.0
 	for i: int in 6000:
-		var p: Vector3 = WayFrame.point(rng.randf() * TAU, rng.randf_range(_value("cloud_top"), _value("cloud_base")), rng.randf() * 18000.0)
+		var p: Vector3 = _way.point(rng.randf() * TAU, rng.randf_range(_value("cloud_top"), _value("cloud_base")), rng.randf() * 18000.0)
 		var jump: float = (_read(p).x - _value("shape_margin")) * _value("squeeze")
 		if jump <= 0.0:
 			continue

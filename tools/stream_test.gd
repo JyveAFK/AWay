@@ -21,7 +21,7 @@ func _run() -> void:
 	var towns: WayTowns = WayTowns.new()
 	for part: Node3D in [WayWater.new(), WayTrees.new(), towns]:
 		way.add_child(part)
-	target.position = WayFrame.point(0.0, 3800.0, 1000.0)
+	target.position = way.point(0.0, 3800.0, 1000.0)
 	root.add_child(target)
 	root.add_child(way)
 	await process_frame
@@ -44,7 +44,7 @@ func _run() -> void:
 		# Down the Way, and once and a half around it, so the join is crossed too.
 		flown += step
 		angle += TAU * 1.5 / 1200.0
-		target.global_position = WayFrame.point(angle, 3800.0, target.global_position.z + step)
+		target.global_position = way.point(angle, 3800.0, target.global_position.z + step)
 		await create_timer(0.0166).timeout # Real time, so the worker threads get a fair 60 fps.
 		var covered: bool = false
 		for key: Vector3i in way._nodes:
@@ -64,7 +64,7 @@ func _run() -> void:
 	var along: float = way.get_along(target.global_position)
 	print("flew to %.0f m along in 1200 frames at %.0f m/s, world moved back %d times, scene z %.0f" % [along, speed, shifts[0], target.global_position.z])
 	print("cells drawn twice: %d   frames with no ground under the target: %d   cells behind the start: %d" % [doubles, gaps, behind])
-	var here: Vector3 = WayFrame.point(0.7, 4000.0, 5000.0 - way.get_origin())
+	var here: Vector3 = way.point(0.7, 4000.0, 5000.0 - way.get_origin())
 	var height_error: float = absf(way.get_height(here) - fixed)
 	print("distance error: %.3f m   height error at a fixed point: %.3f m" % [absf(along - flown), height_error])
 	var passed: bool = doubles == 0 and gaps == 0 and behind == 0 and shifts[0] > 0 and absf(along - flown) < 1.0 and height_error < 0.05 and _planted(way) > 0
@@ -81,4 +81,4 @@ func _planted(way: WayWorld) -> int:
 
 func _key_at(way: WayWorld, level: int, p: Vector3) -> Vector3i:
 	var size: float = way.settings.cell_size() / float(1 << level)
-	return Vector3i(level, floori(fposmod(WayFrame.angle_of(p), TAU) * way.get_radius() / size), floori(way.get_along(p) / size))
+	return Vector3i(level, floori(fposmod(way.angle_of(p), TAU) * way.get_radius() / size), floori(way.get_along(p) / size))

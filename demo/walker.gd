@@ -50,7 +50,7 @@ func start() -> void:
 	up_direction = _up(p)
 	_from = p
 	if not _in_city(p): # Down near the land, so that it becomes solid there.
-		var above: float = way.get_radius() - way.get_surface_height(p) - WayFrame.radius_of(p)
+		var above: float = way.get_radius() - way.get_surface_height(p) - way.radius_of(p)
 		p -= up_direction * maxf(above - _highest(p), 0.0)
 		p = way.keep_off_start(p, 0.5) # Down from the opening in the end cap, you land in front of it.
 		_from.z = p.z
@@ -81,7 +81,7 @@ func _pull(p: Vector3) -> Vector3:
 
 
 func _up(p: Vector3) -> Vector3:
-	return way.physics.up_at(p, up_direction) if way.physics != null else WayFrame.up_at(p, up_direction)
+	return way.physics.up_at(p, up_direction) if way.physics != null else way.up_at(p, up_direction)
 
 
 func _in_city(p: Vector3) -> bool:
@@ -97,7 +97,7 @@ func _highest(p: Vector3) -> float:
 func _arrive() -> void:
 	_arriving = false
 	var up: Vector3 = up_direction
-	var far: float = 2.0 * WayFrame.radius_of(_from) if _in_city(_from) else (_from - global_position).length() + drop_height + 5.0
+	var far: float = 2.0 * way.radius_of(_from) if _in_city(_from) else (_from - global_position).length() + drop_height + 5.0
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_from, _from - up * far, way.physics.ground_layer, [get_rid()])
 	ray.hit_back_faces = false
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
@@ -118,7 +118,7 @@ func _face_up() -> void:
 		global_position += was * _TALL
 		_now += was * _TALL
 		_slack += was * (2.0 * eye_height - _TALL)
-	global_basis = WayFrame.basis_at(WayFrame.angle_of(global_position) + (0.0 if up_direction.dot(WayFrame.up_at(global_position)) > 0.0 else PI))
+	global_basis = WayFrame.basis_at(way.angle_of(global_position) + (0.0 if up_direction.dot(way.up_at(global_position)) > 0.0 else PI))
 
 
 func _physics_process(delta: float) -> void:
@@ -162,11 +162,11 @@ func step(wish: Vector2, jump: bool, delta: float) -> void:
 ## Floats at the surface of deep water, and stays out of the ground and the end cap whatever happens.
 func _stay_up() -> void:
 	var p: Vector3 = global_position
-	var height: float = way.get_radius() - WayFrame.radius_of(p)
+	var height: float = way.get_radius() - way.radius_of(p)
 	var lowest: float = (way.physics.get_ground_height(p) if way.physics != null else way.get_height(p)) - 1.0
 	var float_at: float = way.settings.water_level - swim_depth if way.settings.lakes else -INF
 	_swimming = height < float_at or (height < float_at + 0.05 and not is_on_floor())
-	var up: Vector3 = WayFrame.up_at(p)
+	var up: Vector3 = way.up_at(p)
 	if _swimming or height < lowest:
 		var to: float = float_at if _swimming else lowest + 1.0
 		p += up * maxf(to - height, 0.0)

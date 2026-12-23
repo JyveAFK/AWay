@@ -28,6 +28,11 @@ var _walking: bool = false
 var _gliding: bool = false
 
 
+func _ready() -> void:
+	if way != null:
+		far = maxf(far, way.get_view_distance() * 1.5) # In a wide tube you see further. (The corners of the view are further off than its middle.)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -106,12 +111,17 @@ func is_looking() -> bool:
 func hold() -> float:
 	if _walking:
 		return 1.0
-	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position)) if feet_to_wall else 0.0
+	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position, _centre())) if feet_to_wall else 0.0
+
+
+## Where the centre line is in the scene: its x and y.
+func _centre() -> Vector2:
+	return way.get_centre() if way != null else Vector2.ZERO
 
 
 ## Up here for levelling: the walker's, which turns over in the city, or towards the centre line.
 func _up_at(p: Vector3) -> Vector3:
-	return walker.up_direction if _walking else WayFrame.up_at(p, global_basis.y)
+	return walker.up_direction if _walking else WayFrame.up_at(p, global_basis.y, _centre())
 
 
 ## Turns the view by a mouse movement.
@@ -137,10 +147,10 @@ func fly(offset: Vector3, delta: float) -> void:
 	if held > 0.0:
 		# The part of the move that goes around the tube follows the curve, so level flight keeps
 		# its height instead of running into the rising land.
-		var above: Vector3 = WayFrame.up_at(before)
-		var r: float = WayFrame.radius_of(before)
+		var above: Vector3 = WayFrame.up_at(before, Vector3.UP, _centre())
+		var r: float = WayFrame.radius_of(before, _centre())
 		var around: float = offset.dot(Vector3(above.y, -above.x, 0.0))
-		after = after.lerp(WayFrame.point(WayFrame.angle_of(before) + around / r, r - offset.dot(above), after.z), held)
+		after = after.lerp(WayFrame.point(WayFrame.angle_of(before, _centre()) + around / r, r - offset.dot(above), after.z, _centre()), held)
 	move_to(way.keep_inside(after, min_clearance) if way != null else after, delta)
 
 
@@ -151,7 +161,7 @@ func move_to(p: Vector3, delta: float) -> void:
 	var held: float = hold()
 	if held <= 0.0:
 		return
-	var turned: float = angle_difference(WayFrame.angle_of(before), WayFrame.angle_of(global_position))
+	var turned: float = angle_difference(WayFrame.angle_of(before, _centre()), WayFrame.angle_of(global_position, _centre()))
 	global_basis = Basis(Vector3.BACK, turned * held) * global_basis
 	# Level out: roll about the view until the camera's right-hand side is level with the ground.
 	# Looking straight up or down there is no level, so it eases off.

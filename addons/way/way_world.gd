@@ -3,14 +3,17 @@ extends Node3D
 ## The Way: an endless straight tube with land all round the inside, streamed in cells around a
 ## target (camera or player).
 ##
-## Leave this node at the scene's origin, unturned: the centre line is the Z axis and the Way runs
-## towards +Z from its start (see WayFrame). The ground is a grid of big cells wrapped round the
+## Leave this node at the scene's origin, unturned. The centre line runs along Z, and the Way towards +Z
+## from its start (see WayFrame). At first the line is the scene's Z axis, but the world is moved so that
+## what the ground follows stays near the scene's origin, where numbers are finest: back along the Way,
+## and in a wide tube sideways too. So ask here for anything about a scene position: up_at(), angle_of(),
+## radius_of(), point(), get_along() and get_centre(). The ground is a grid of big cells wrapped round the
 ## tube. Each splits into four smaller cells as the target gets close, again and again up to
 ## max_lod, so detail arrives where you are and far land stays cheap. Cells are built on worker
 ## threads and swapped in only when their replacements are ready, so there are no holes.
 ## The streaming comes from NoisyTerrain's NoiseTerrain.
 
-## Sent after the world is moved back: everything in it moved by -offset (always along Z).
+## Sent after the world is moved: everything in it moved by -offset, along Z, sideways or both.
 signal origin_shifted(offset: Vector3)
 ## Sent as cells finish building: done and total for the current batch.
 signal progress(done: int, total: int)
@@ -20,16 +23,24 @@ signal progress(done: int, total: int)
 @export var target: Node3D
 
 @export_group("Distance")
-## How far along the Way the ground is drawn, in metres. Keep the camera's far plane beyond it.
+## How far along the Way the ground is drawn, in metres. Keep the camera's far plane beyond
+## get_view_distance(), which is further in tubes wider than 10 km (see haze_scaling).
 @export_range(5000.0, 200000.0, 1000.0) var view_distance: float = 60000.0
-## The haze hides half of what is this many metres away. It is always complete at view_distance.
+## The haze hides half of what is this many metres away. It is always complete at view_distance. Also further
+## in wider tubes.
 @export_range(1000.0, 200000.0, 500.0) var haze_distance: float = 24000.0
 ## 1 = haze builds up evenly from the camera, higher = clear nearby, then thicker.
 @export_range(0.5, 4.0) var haze_curve: float = 1.4
 @export var haze_color: Color = Color(0.62, 0.74, 0.86)
+## How much further you see in tubes wider than 10 km: view_distance, haze_distance, the softness of the glow round
+## the line and how far away clouds are drawn all grow with the width. 1 = as much as the width, so the far side
+## looks as hazy as it does at 10 km. 0 = not at all: the same metres of haze in any tube. Distances up to it are
+## the same in narrower tubes.
+@export_range(0.0, 1.0, 0.01) var haze_scaling: float = 1.0
 
 @export_group("Detail")
-## How many times a cell can split. Smallest cell = biggest / 2^max_lod.
+## How many times a cell can split. Smallest cell = biggest / 2^max_lod. Wide tubes have bigger cells to start
+## with, and add to this by themselves (get_levels()).
 @export_range(0, 8) var max_lod: int = 6
 ## A cell splits when the target is nearer than this many cell widths. Higher = more detail further out.
 @export_range(0.8, 4.0) var lod_distance: float = 1.7
@@ -53,7 +64,8 @@ signal progress(done: int, total: int)
 @export_range(1.0, 10.0) var keep_distance_factor: float = 3.0
 ## Upper limit on the kept (hidden) cells, in megabytes (an estimate). The furthest go first.
 @export var cache_memory_mb: float = 100.0
-## Move the world back along the Way when the target is this far from the origin (0 = never).
+## Move the world when the target is this far from the scene's origin, along the Way or sideways (0 = never).
+## Sideways only happens in tubes wider than twice this.
 @export var shift_distance: float = 8192.0
 ## Move the target back with the world.
 @export var move_target_on_shift: bool = true
@@ -118,12 +130,14 @@ var _results: Array[Dictionary] = []
 var _mutex: Mutex = Mutex.new()
 var _indices: PackedInt32Array = PackedInt32Array()
 var _origin: float = 0.0 # How far along the Way the scene's origin is.
+var _centre: Vector2 = Vector2.ZERO # Where the centre line is in the scene: its x and y, in whole metres.
 var _last_select: Vector3 = Vector3(INF, INF, INF)
 var _batch_total: int = 0
 var _batch_done: int = 0
 var _closing: bool = false
 var _size: float = 0.0 # Biggest cell, metres.
 var _around: int = 4 # Biggest cells around the tube.
+var _levels: int = 6 # Times those can split.
 var _radius: float = 0.0
 var _materials: Array[ShaderMaterial] = [] # All get the light and haze values.
 var _far_ends: Array[MeshInstance3D] = [] # Haze discs closing the view, behind and ahead.
@@ -145,6 +159,7 @@ func _enter_tree() -> void:
 	_radius = settings.radius()
 	_size = settings.cell_size()
 	_around = settings.cells_around()
+	_levels = max_lod + settings.get_extra_levels()
 	_make_materials()
 
 
@@ -154,7 +169,7 @@ func _ready() -> void:
 	var vertex_count: int = (cell_resolution + 1) * (cell_resolution + 5)
 	_cell_bytes = vertex_count * 68 + _indices.size() * 2
 	print("[Way] %.1f km across, %d big cells of %.0f m around, smallest cell %.0f m, view %.0f km" % [
-		settings.width / 1000.0, _around, _size, _size / float(1 << max_lod), view_distance / 1000.0])
+		settings.width / 1000.0, _around, _size, _size / float(1 << _levels), get_view_distance() / 1000.0])
 
 
 func _exit_tree() -> void:
@@ -171,14 +186,39 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- public helpers
 
+## Where the centre line is in the scene: its x and y.
+func get_centre() -> Vector2:
+	return _centre
+
+
+## Up at a scene position: straight towards the centre line. On the line itself it gives the fallback.
+func up_at(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
+	return WayFrame.up_at(p, fallback, _centre)
+
+
+## Angle around the tube of a scene position, from -PI to PI. 0 is the bottom.
+func angle_of(p: Vector3) -> float:
+	return WayFrame.angle_of(p, _centre)
+
+
+## Distance of a scene position from the centre line.
+func radius_of(p: Vector3) -> float:
+	return WayFrame.radius_of(p, _centre)
+
+
+## The scene position at this angle, distance from the centre line, and scene z.
+func point(angle: float, radius: float, z: float) -> Vector3:
+	return WayFrame.point(angle, radius, z, _centre)
+
+
 ## Ground height above the tube wall under a scene position.
 func get_height(p: Vector3) -> float:
-	return settings.height(WayFrame.angle_of(p), p.z + _origin)
+	return settings.height(angle_of(p), p.z + _origin)
 
 
 ## Metres from a scene position down to the ground.
 func get_altitude(p: Vector3) -> float:
-	return _radius - get_height(p) - WayFrame.radius_of(p)
+	return _radius - get_height(p) - radius_of(p)
 
 
 ## How far along the Way a scene position is.
@@ -194,6 +234,21 @@ func get_origin() -> float:
 ## Distance from the centre line to the tube wall.
 func get_radius() -> float:
 	return _radius
+
+
+## How many times further than usual you see, because the tube is wide (see haze_scaling).
+func get_look_scale() -> float:
+	return pow(maxf(_radius * 2.0 / WaySettings.USUAL_WIDTH, 1.0), haze_scaling)
+
+
+## How far along the Way the ground is really drawn, in metres.
+func get_view_distance() -> float:
+	return view_distance * get_look_scale()
+
+
+## How many times the biggest cells can split.
+func get_levels() -> int:
+	return _levels
 
 
 ## Height above the tube wall of whatever is on top under a scene position: ground or water.
@@ -224,7 +279,7 @@ func keep_off_start(p: Vector3, clearance: float) -> Vector3:
 	var along: float = p.z + _origin
 	if along >= start_margin + clearance:
 		return p
-	var r: float = WayFrame.radius_of(p)
+	var r: float = radius_of(p)
 	var limit: float = start_margin
 	if _opening > 0.0:
 		var most: float = maxf(_opening - clearance, 0.0)
@@ -232,8 +287,7 @@ func keep_off_start(p: Vector3, clearance: float) -> Vector3:
 			limit = lerpf(_mouth, start_margin, clampf(inverse_lerp(_opening, _brim, r), 0.0, 1.0))
 		if r <= most or (along < _mouth + clearance and r - most < limit + clearance - along):
 			if r > most:
-				p.x *= most / r
-				p.y *= most / r
+				p += up_at(p) * (r - most)
 			p.z = maxf(p.z, clearance - _passage - _origin)
 			return p
 	p.z = maxf(p.z, limit + clearance - _origin)
@@ -245,10 +299,9 @@ func keep_off_start(p: Vector3, clearance: float) -> Vector3:
 func keep_inside(p: Vector3, clearance: float) -> Vector3:
 	p = keep_off_start(p, clearance)
 	var most: float = _radius - get_surface_height(p) - clearance
-	var r: float = WayFrame.radius_of(p)
+	var r: float = radius_of(p)
 	if r > most:
-		p.x *= most / r
-		p.y *= most / r
+		p += up_at(p) * (r - most)
 	return p
 
 
@@ -300,10 +353,12 @@ func push_look() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_radius", _radius)
 		m.set_shader_parameter("way_start", -_origin)
+		m.set_shader_parameter("way_centre", _centre)
 		m.set_shader_parameter("haze_color", haze_color)
-		m.set_shader_parameter("haze_distance", haze_distance)
+		m.set_shader_parameter("haze_distance", haze_distance * get_look_scale())
 		m.set_shader_parameter("haze_curve", haze_curve)
-		m.set_shader_parameter("view_distance", view_distance)
+		m.set_shader_parameter("glow_softness", get_look_scale())
+		m.set_shader_parameter("view_distance", get_view_distance())
 		m.set_shader_parameter("line_gap", get_line_gap())
 		for key: String in _light_values:
 			m.set_shader_parameter(key, _light_values[key])
@@ -365,15 +420,15 @@ func _process(_delta: float) -> void:
 	var follow: Node3D = target if target != null else get_viewport().get_camera_3d()
 	if follow == null or (trees != null and not trees.is_ready):
 		return
-	if shift_distance > 0.0 and absf(follow.global_position.z) > shift_distance:
+	if shift_distance > 0.0:
 		_shift_origin(follow)
 	var p: Vector3 = follow.global_position
 	_push_eye(p)
 	for i: int in 2:
-		var end: float = p.z + view_distance * (1.0 if i == 1 else -1.0)
-		_far_ends[i].position.z = end
+		var end: float = p.z + get_view_distance() * (1.0 if i == 1 else -1.0)
+		_far_ends[i].position = Vector3(_centre.x, _centre.y, end)
 		_far_ends[i].visible = end + _origin > 0.0
-	if p.distance_to(_last_select) > _size / float(1 << max_lod) * 0.35:
+	if p.distance_to(_last_select) > _size / float(1 << _levels) * 0.35:
 		_last_select = p
 		# Add finished cells first: _select() then works out what to show once for both.
 		_collect(false)
@@ -416,7 +471,7 @@ func _find_display_fps() -> float:
 
 ## Tells the ground and the trees where the target is, for fades that match the choice of cells.
 func _push_eye(p: Vector3) -> void:
-	var ground: float = maxf(_radius - get_height(p), WayFrame.radius_of(p))
+	var ground: float = maxf(_radius - get_height(p), radius_of(p))
 	var wanted: Array[ShaderMaterial] = trees.get_materials().duplicate() if trees != null else ([] as Array[ShaderMaterial])
 	if ground_material is ShaderMaterial:
 		wanted.append(ground_material)
@@ -425,16 +480,25 @@ func _push_eye(p: Vector3) -> void:
 		m.set_shader_parameter("tree_eye_ground", ground)
 
 
-## Moves the world back along the Way, by whole big cells.
+## Moves the world so that the target is near the scene's origin again, if it got too far from it: along
+## the Way by about 8 km at a time, sideways by whole metres.
 func _shift_origin(follow: Node3D) -> void:
-	var offset: Vector3 = Vector3(0.0, 0.0, snappedf(follow.global_position.z, _size))
+	var p: Vector3 = follow.global_position
+	var offset: Vector3 = Vector3.ZERO
+	if absf(p.z) > shift_distance:
+		offset.z = snappedf(p.z, _size / float(1 << settings.get_extra_levels()))
+	if Vector2(p.x, p.y).length() > shift_distance:
+		offset.x = roundf(p.x)
+		offset.y = roundf(p.y)
 	if offset == Vector3.ZERO:
 		return
 	_origin += offset.z
+	_centre -= Vector2(offset.x, offset.y)
+	# Placed afresh rather than moved, so that nothing adds up over many moves.
 	for key: Vector3i in _nodes:
-		_nodes[key].position -= offset
+		_nodes[key].position = _cell_place(key)
 	for key: Vector3i in _cache:
-		_cache[key].position -= offset
+		_cache[key].position = _cell_place(key)
 	if move_target_on_shift:
 		follow.global_position -= offset
 	_last_select -= offset
@@ -442,9 +506,16 @@ func _shift_origin(follow: Node3D) -> void:
 	origin_shifted.emit(offset)
 
 
+## Where a cell's node stands in the scene: on the tube wall, at its middle angle and its start.
+func _cell_place(key: Vector3i) -> Vector3:
+	var size: float = _size / float(1 << key.x)
+	return point((float(key.y) + 0.5) * size / _radius, _radius, float(key.z) * size - _origin)
+
+
 func _push_origin() -> void:
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("way_start", -_origin)
+		m.set_shader_parameter("way_centre", _centre)
 		m.set_shader_parameter("line_gap", get_line_gap())
 	if ground_material is ShaderMaterial:
 		ground_material.set_shader_parameter("along_wrap", fposmod(_origin, TEXTURE_WRAP))
@@ -453,13 +524,13 @@ func _push_origin() -> void:
 # ---------------------------------------------------------------- choosing cells
 
 func _select(p: Vector3) -> void:
-	_eye = Vector3(WayFrame.angle_of(p), WayFrame.radius_of(p), p.z + _origin)
+	_eye = Vector3(angle_of(p), radius_of(p), p.z + _origin)
 	_eye_ground = maxf(_radius - get_height(p), _eye.y)
 	_desired.clear()
 	_base.clear()
 	var split_now: Dictionary = {}
 	# Every big cell around the tube, as far as the view goes, and nothing behind the start.
-	for l: int in range(maxi(floori((_eye.z - view_distance) / _size), 0), floori((_eye.z + view_distance) / _size) + 1):
+	for l: int in range(maxi(floori((_eye.z - get_view_distance()) / _size), 0), floori((_eye.z + get_view_distance()) / _size) + 1):
 		for a: int in _around:
 			_base[Vector3i(0, a, l)] = true
 			_visit(Vector3i(0, a, l), split_now)
@@ -512,7 +583,7 @@ func _visit(key: Vector3i, split_now: Dictionary) -> void:
 	var distance: float = _cell_distance(key)
 	# Split at the usual distance; once split, merge back only a little further out.
 	var limit: float = _size / float(1 << key.x) * lod_distance * (merge_margin if _was_split.has(key) else 1.0)
-	if key.x < max_lod and distance < limit:
+	if key.x < _levels and distance < limit:
 		split_now[key] = true
 		for j: int in 2:
 			for i: int in 2:
@@ -616,8 +687,8 @@ func _urgency(key: Vector3i) -> float:
 ## The level stand-ins are built at (0 when there are none).
 func _stand_in_level() -> int:
 	# At least level 2: a cell is only counted as covering a gap from level 2 down.
-	var level: int = maxi(max_lod - stand_in_levels, 2)
-	return level if stand_in_levels > 0 and level < max_lod else 0
+	var level: int = maxi(_levels - stand_in_levels, 2)
+	return level if stand_in_levels > 0 and level < _levels else 0
 
 
 ## The camera's position (scene) and the way it looks, or a zero direction if there is none.
@@ -643,7 +714,7 @@ func _view_factor(key: Vector3i) -> float:
 	if dir == Vector3.ZERO or view_priority <= 1.0:
 		return 1.0
 	var size: float = _size / float(1 << key.x)
-	var centre: Vector3 = WayFrame.point((float(key.y) + 0.5) * size / _radius, _eye_ground, (float(key.z) + 0.5) * size - _origin)
+	var centre: Vector3 = point((float(key.y) + 0.5) * size / _radius, _eye_ground, (float(key.z) + 0.5) * size - _origin)
 	var to: Vector3 = centre - (_view_at[0] as Vector3)
 	if to.length() < size * 0.75:
 		return 1.0 / view_priority # The camera is over this cell: it is in view whatever the angle.
@@ -860,11 +931,10 @@ func _collect(show_now: bool) -> void:
 
 
 func _add_cell(key: Vector3i, mesh: Mesh, planted: Array[PackedFloat32Array]) -> void:
-	var size: float = _size / float(1 << key.x)
-	var angle: float = (float(key.y) + 0.5) * size / _radius
+	var angle: float = (float(key.y) + 0.5) * _size / float(1 << key.x) / _radius
 	var cell: MeshInstance3D = MeshInstance3D.new()
 	cell.mesh = mesh
-	cell.transform = Transform3D(WayFrame.basis_at(angle), WayFrame.point(angle, _radius, float(key.z) * size - _origin))
+	cell.transform = Transform3D(WayFrame.basis_at(angle), _cell_place(key))
 	cell.visible = false
 	# Light comes from straight overhead everywhere, so the ground never shades itself, and the
 	# ground overhead must not shade the ground below.

@@ -3,6 +3,7 @@
 
 uniform float way_radius = 5000.0;
 uniform float way_start = 0.0; // Scene z of the start of the Way.
+uniform vec2 way_centre = vec2(0.0); // Scene x and y of the centre line: it moves with the world.
 uniform vec3 haze_color : source_color = vec3(0.62, 0.74, 0.86);
 uniform float haze_distance = 24000.0;
 uniform float haze_curve = 1.4;
@@ -10,6 +11,7 @@ uniform float view_distance = 60000.0;
 uniform vec3 line_color : source_color = vec3(1.0, 0.95, 0.84);
 uniform float line_radius = 70.0;
 uniform float glow_strength = 0.1;
+uniform float glow_softness = 1.0; // In a wide tube the glow has to spread out as much, or it is a glare near the line.
 // Where the line is dimmed for the city: scene z of the middle, half the length, metres of fade at
 // each end, and how much is taken away (0 = no gap).
 uniform vec4 line_gap = vec4(0.0);
@@ -20,14 +22,20 @@ uniform vec4 blob_at = vec4(0.0);
 uniform vec4 blob_down = vec4(0.0); // Darkness 0 = no shadow.
 uniform vec2 blob_fade = vec2(200.0, 4.0);
 
+// From the centre line straight out to a point. Its length is the distance to the line.
+vec2 way_out(vec3 world) {
+	return world.xy - way_centre;
+}
+
 // Which way the light comes from at a point, and how much of it. This is the exact sum over a
 // glowing line that starts at way_start and never ends: length 1, straight from the centre line
 // far down the Way; half of that, and leaning, at the start.
 vec3 way_light_from(vec3 world) {
-	float r = max(length(world.xy), 1.0);
+	vec2 out_from_line = way_out(world);
+	float r = max(length(out_from_line), 1.0);
 	float s = world.z - way_start;
 	float h = sqrt(r * r + s * s);
-	return 0.5 * vec3(-world.xy / r * (1.0 + s / h), r / h);
+	return 0.5 * vec3(-out_from_line / r * (1.0 + s / h), r / h);
 }
 
 // How much haze there is between the camera and a point: 0 none, 1 hidden.
@@ -50,9 +58,11 @@ vec3 haze_glow(vec3 world, vec3 camera) {
 	ray /= reach;
 	reach = min(reach, haze_distance * 2.0);
 	float a = max(dot(ray.xy, ray.xy), 1e-6);
-	float b = dot(camera.xy, ray.xy);
-	float side = camera.x * ray.y - camera.y * ray.x;
-	float q = sqrt(side * side + a * line_radius * line_radius * 16.0);
+	vec2 eye = way_out(camera);
+	float b = dot(eye, ray.xy);
+	float side = eye.x * ray.y - eye.y * ray.x;
+	float soft = line_radius * glow_softness * 4.0;
+	float q = sqrt(side * side + a * soft * soft);
 	float glow = atan(a * reach * q, q * q + b * (a * reach + b)) / q;
 	if (line_gap.w > 0.0) {
 		// Take away the same sum over the part of the view beside the gap.

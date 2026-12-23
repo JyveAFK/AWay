@@ -39,7 +39,7 @@ void fragment() {
 	float through = max(VERTEX.z - behind.z, 0.0); // Metres of water the view passes through.
 	float d = clamp(through / clear_depth, 0.0, 1.0);
 
-	vec3 up = vec3(-normalize(world_pos.xy), 0.0);
+	vec3 up = vec3(-normalize(way_out(world_pos)), 0.0);
 	vec3 across = vec3(up.y, -up.x, 0.0);
 	vec2 uv = vec2(UV.x, world_pos.z + along_wrap);
 	vec3 w1 = texture(wave_normal, uv / 32.0 + TIME * vec2(0.012, 0.007)).rgb * 2.0 - 1.0;
@@ -51,8 +51,9 @@ void fragment() {
 	vec3 view = normalize(world_pos - CAMERA_POSITION_WORLD);
 	vec3 bounce = reflect(view, n);
 	float flat_part = max(dot(bounce.xy, bounce.xy), 1e-4);
-	float to_line = max(-dot(world_pos.xy, bounce.xy) / flat_part, 0.0); // To where it passes nearest the line.
-	float miss = abs(world_pos.x * bounce.y - world_pos.y * bounce.x) / sqrt(flat_part);
+	vec2 from_line = way_out(world_pos);
+	float to_line = max(-dot(from_line, bounce.xy) / flat_part, 0.0); // To where it passes nearest the line.
+	float miss = abs(from_line.x * bounce.y - from_line.y * bounce.x) / sqrt(flat_part);
 	// Ripples too small to see blur the line's reflection instead.
 	float blur = line_radius * mix(1.5, 1.5 + ripples * 30.0, smoothstep(100.0, 6000.0, far));
 	float line = exp(-miss * miss / (blur * blur)) * line_radius * 1.5 / blur * step(1.0, to_line);

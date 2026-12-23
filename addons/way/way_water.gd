@@ -12,7 +12,8 @@ extends Node3D
 @export_range(0.0, 1.0) var ripples: float = 0.25
 ## Replaces the built-in water material. A ShaderMaterial can include way_light.gdshaderinc.
 @export var water_material: Material
-## Flat pieces the sheet is made of around the tube.
+## Flat pieces the sheet is made of around the tube. Wider tubes than 10 km get more, so that the flat
+## pieces stay as close to the real curve.
 @export_range(64, 2048) var segments: int = 512
 
 const _ROWS: int = 12 # Each way along from the camera, every one twice as long as the last.
@@ -74,7 +75,8 @@ func _push_origin() -> void:
 func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera != null:
-		_sheet.position.z = camera.global_position.z
+		var centre: Vector2 = _way.get_centre()
+		_sheet.position = Vector3(centre.x, centre.y, camera.global_position.z)
 
 
 ## A tube seen from the inside, as long as the view both ways. UV.x = metres around, stretched so a
@@ -82,21 +84,22 @@ func _process(_delta: float) -> void:
 func _make_sheet(radius: float) -> ArrayMesh:
 	var rows: PackedFloat32Array = PackedFloat32Array([0.0])
 	for k: int in _ROWS:
-		var z: float = _way.view_distance / float(1 << (_ROWS - 1 - k))
+		var z: float = _way.get_view_distance() / float(1 << (_ROWS - 1 - k))
 		rows.append(z)
 		rows.insert(0, -z)
 	var around: float = maxf(roundf(TAU * radius / WayWorld.TEXTURE_WRAP), 1.0) * WayWorld.TEXTURE_WRAP
-	var vw: int = segments + 1
+	var pieces: int = ceili(float(segments) * sqrt(maxf(radius * 2.0 / WaySettings.USUAL_WIDTH, 1.0)))
+	var vw: int = pieces + 1
 	var vertices: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
 	var indices: PackedInt32Array = PackedInt32Array()
 	for row: int in rows.size():
 		for k: int in vw:
-			var p: Vector3 = WayFrame.point(TAU * float(k % segments) / float(segments), radius, rows[row])
+			var p: Vector3 = WayFrame.point(TAU * float(k % pieces) / float(pieces), radius, rows[row])
 			vertices.append(p)
 			normals.append(WayFrame.up_at(p))
-			uvs.append(Vector2(around * float(k) / float(segments), 0.0))
+			uvs.append(Vector2(around * float(k) / float(pieces), 0.0))
 			if row > 0 and k > 0:
 				var d: int = row * vw + k
 				indices.append_array([d - vw - 1, d - vw, d - 1, d - vw, d, d - 1])
