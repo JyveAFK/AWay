@@ -1,5 +1,5 @@
 extends CanvasLayer
-## The menu on Escape: pauses the game, and offers to go on, the options, and the title page for another
+## The menu on Escape, or Start on a gamepad: pauses the game, and offers to go on, the options, and the title page for another
 ## seed or size. It also puts the options (WayOptions) to use on the Way and what flies in it.
 ##
 ## A browser keeps Escape to itself while the mouse is held for looking about, and lets go of the mouse.
@@ -30,6 +30,7 @@ var _view_height: float = 0.0
 func _ready() -> void:
 	layer = 50 # Under the loading screen.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	WayControls.add_menu_buttons()
 	_make_menu()
 	for child: Node in way.get_children():
 		if child is WayClouds:
@@ -56,7 +57,10 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
+	var asked: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE
+	if event is InputEventJoypadButton and event.pressed: # B only goes back.
+		asked = event.button_index == JOY_BUTTON_START or (event.button_index == JOY_BUTTON_B and is_open())
+	if not asked:
 		return
 	if Time.get_ticks_msec() - _lost_at < _SAME_PRESS:
 		return

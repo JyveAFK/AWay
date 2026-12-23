@@ -24,6 +24,7 @@ var _options: WayOptionsPage
 
 
 func _ready() -> void:
+	WayControls.add_menu_buttons()
 	_name.text = ProjectSettings.get_setting("application/config/name")
 	if settings != null:
 		_seed.value = settings.seed

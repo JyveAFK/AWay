@@ -248,16 +248,8 @@ func _pull(p: Vector3) -> Vector3:
 # ---------------------------------------------------------------- flying
 
 func _physics_process(delta: float) -> void:
-	var nose: float = 0.0
-	var steer: float = 0.0
-	var turn: float = 0.0
-	if Input.is_key_pressed(KEY_W): nose -= 1.0
-	if Input.is_key_pressed(KEY_S): nose += 1.0
-	if Input.is_key_pressed(KEY_A): steer -= 1.0
-	if Input.is_key_pressed(KEY_D): steer += 1.0
-	if Input.is_key_pressed(KEY_Q): turn -= 1.0
-	if Input.is_key_pressed(KEY_E): turn += 1.0
-	step(steer, -nose if invert_pitch else nose, turn, delta)
+	var stick: Vector2 = WayControls.move() # Ahead is nose down.
+	step(stick.x, stick.y if invert_pitch else -stick.y, WayControls.lift(), delta)
 
 
 ## One physics frame. steer and turn: -1 = left, 1 = right. nose: -1 = down, 1 = up.
@@ -478,7 +470,7 @@ func _process(delta: float) -> void:
 	if _looks.has_method("pose"):
 		_looks.call("pose", phase == Phase.LANDED, bank / deg_to_rad(max_bank_degrees), delta)
 	_cast_shadow(p, delta)
-	if not camera.is_looking():
+	if not camera.is_looking_about():
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 1.5))
 	_view = _view.slerp(_frame, 1.0 - exp(-delta * follow_rate)).orthonormalized()
 	var landing: float = 1.0 - smoothstep(_LANDING.x, _LANDING.y, _altitude(p))

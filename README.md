@@ -7,8 +7,9 @@ Open the project and press Play. On the title page, set the seed (another seed i
 30, 50 or 90 km across), and turn clouds and trees on or off. Start brings up a loading screen, until everything around the start is made. What is off is never made,
 so it loads faster. K can still turn the clouds on later.
 
-Touch nothing for 5 seconds and the camera swoops down and flies along the Way by itself, 150 feet up, over the hills. The first key,
-click or mouse movement stops it there and you have the controls. To see it again, start again.
+Touch nothing for 5 seconds and the camera swoops down and flies along the Way by itself, 150 feet up, over the hills. Moving
+yourself stops it there and you have the controls: a movement key (W A S D Q E), a gamepad's left stick, D-pad or triggers, the onscreen stick,
+or starting to walk or glide. Looking about does not stop it, and the menu only pauses it. To see it again, start again.
 
 Escape pauses, with a menu to go on, change the options, or go back to the title page for another seed or size. It
 still has the ones you used last, until you close the game.
@@ -33,6 +34,30 @@ To skip the title page, open `demo/demo.tscn` and run that scene (F6).
 | H | Gravity on or off (off is weightless) |
 | F3 | Show or hide the debug read-out: frame rate, position, streaming and the keys |
 
+### Phones, tablets and gamepads
+
+On a phone or tablet, also in its browser, there are onscreen controls. On a touch screen of any other kind they come up
+when you touch it. Playing with a gamepad or the keys puts them away, and touching the screen brings them back.
+
+| Onscreen | Does |
+| --- | --- |
+| Left side | A stick under your thumb: fly, walk, or steer the glider. Further is faster |
+| Drag on the right side | Look around |
+| Up, Down | Fly up and down |
+| Fast, Run | On until you tap it again |
+| Jump | Jump, while walking |
+| Walk or Fly, Glide, Menu | As F, L and Escape |
+
+| Gamepad, or a handheld's own sticks | Does |
+| --- | --- |
+| Left stick, D-pad | Fly, walk, or steer the glider |
+| Right stick | Look around |
+| Right and left trigger | Up and down. Gliding: turn flat to the right and left |
+| Right shoulder button, or press the left stick | Fast, while held |
+| A | Jump |
+| Y, X | Walk or fly, glide |
+| Start | The menu. In menus the D-pad moves, A presses and B goes back |
+
 Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
 run is slower while shaders compile, and each start spends a moment baking the distant trees.
 
@@ -44,7 +69,7 @@ in `options.cfg` in the project's user data folder (in the browser, for a web bu
 | Option | What it does |
 | --- | --- |
 | Master, wind, centre line hum, water | How loud. 100% is what is set on `Way/Sound` |
-| Look sensitivity | How far the view turns with the mouse |
+| Look sensitivity | How far the view turns with the mouse, a finger or the right stick |
 | Glider: W up, S down | The other way round from usual |
 | Cloud quality | The same as K, without off |
 | Detail | How far you see, how fine the ground is far away, and how many trees there are. Medium is what is set in the scene. It counts from the next Start |
@@ -144,6 +169,9 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `solid_buildings` | Off, boxes or exact. Boxes are cheaper if your own meshes are very detailed |
 | `Walker` | `walk_speed`, `run_boost`, `jump_speed`, `eye_height` | How you walk |
 | | `drop_height` | Start walking from higher up than this and you drop from here instead |
+| `HUD/Touch` | `show_controls` | The onscreen controls: auto, always or never |
+| | `stick_size`, `button_size`, `opacity` | How big they are, as a share of the screen's shorter side, and how clearly they show |
+| | `look_degrees` | How far dragging across the screen turns the view |
 | `Autoplay` | `enabled`, `wait` | The flight at the start: on or off, and how many seconds without input before it begins |
 | | `height`, `speed` | Metres above the ground and the water (46 is 150 feet), and metres per second. Faster also means it follows the smaller hills less closely |
 | `Glider` | `trim_speed`, `max_speed`, `glide_ratio`, `stall_speed` | How fast it goes, hands off and in a dive, how far it glides, and how slow it can go |

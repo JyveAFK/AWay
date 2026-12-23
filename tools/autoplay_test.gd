@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks the flight that starts by itself (demo/autoplay.gd): it waits, swoops down and follows the land
-## smoothly, clear of the ground, the water, trees and buildings, and the first input ends it.
+## smoothly, clear of the ground, the water, trees and buildings, and only moving yourself ends it.
 ## Run: godot --headless --path . -s tools/autoplay_test.gd   Add "-- --width=90" for another size.
 
 const _DELTA: float = 1.0 / 60.0
@@ -116,11 +116,43 @@ func _mouse(by: float) -> InputEventMouseMotion:
 	return event
 
 
-func _key(down: bool) -> InputEventKey:
+func _key(down: bool, key: Key = KEY_W) -> InputEventKey:
 	var event: InputEventKey = InputEventKey.new()
-	event.keycode = KEY_W
+	event.keycode = key
 	event.pressed = down
 	return event
+
+
+func _button(which: JoyButton, down: bool = true) -> InputEventJoypadButton:
+	var event: InputEventJoypadButton = InputEventJoypadButton.new()
+	event.button_index = which
+	event.pressed = down
+	return event
+
+
+func _axis(which: JoyAxis, value: float) -> InputEventJoypadMotion:
+	var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	event.axis = which
+	event.axis_value = value
+	return event
+
+
+## Looking about turns the view, not the flight, and it goes back by itself.
+func _test_looking() -> void:
+	_send(_axis(JOY_AXIS_RIGHT_X, 1.0))
+	await create_timer(0.6).timeout
+	var side: Vector3 = -_camera.global_basis.z
+	var up: Vector3 = _way.up_at(_camera.global_position)
+	_check(_auto.is_flying() and side.z < 0.7, "the right stick looks to the side, and it flies on")
+	_check(side.dot(Vector3.BACK.cross(up)) > 0.3, "to the right")
+	_check(absf(_camera.global_basis.x.dot(up)) < 0.02, "with the view level")
+	_send(_axis(JOY_AXIS_RIGHT_X, 0.0))
+	_send(_axis(JOY_AXIS_RIGHT_Y, 1.0))
+	await create_timer(1.5).timeout
+	_check(_auto.is_flying() and _camera.global_basis.y.dot(up) > 0.0, "looking all the way down does not turn it over")
+	_send(_axis(JOY_AXIS_RIGHT_Y, 0.0))
+	await create_timer(5.0).timeout
+	_check(_camera.global_basis.z.z < -0.85, "let go, the view goes back ahead")
 
 
 func _wait_frames(count: int) -> void:
@@ -141,7 +173,7 @@ func _test_input() -> void:
 	await create_timer(0.3).timeout
 	_send(_mouse(50.0))
 	await create_timer(0.3).timeout
-	_check(_auto.phase == _auto.Phase.WAITING, "moving the mouse makes it wait again")
+	_check(_auto.phase == _auto.Phase.WAITING, "moving the mouse while it waits makes it wait again")
 	await create_timer(0.5).timeout
 	_check(_auto.is_flying(), "then it sets off")
 	await create_timer(2.0).timeout
@@ -149,28 +181,44 @@ func _test_input() -> void:
 	_send(_mouse(2.0))
 	_send(_key(false))
 	_check(_auto.is_flying(), "a knock on the desk, or letting go of a key, does not end it")
-	_send(_mouse(20.0))
-	var place: Transform3D = _camera.global_transform
-	await _wait_frames(5)
-	_check(not _auto.is_flying() and _camera.global_position.distance_to(place.origin) < 0.1, "moving the mouse ends it, and the camera stays there")
-	await create_timer(1.0).timeout
-	_check(not _auto.is_flying(), "it does not start again")
 	var click: InputEventMouseButton = InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	for event: InputEvent in [_key(true), click]:
+	for event: InputEvent in [_mouse(200.0), click, _key(true, KEY_K), _key(false, KEY_K), _key(true, KEY_G), _key(false, KEY_G), _button(JOY_BUTTON_A), _axis(JOY_AXIS_RIGHT_X, 0.1)]:
+		_send(event)
+		await _wait_frames(3)
+	_check(_auto.is_flying(), "nor do the mouse, a click, or buttons that are not for moving")
+	await _test_looking()
+	_send(_key(true))
+	_check(not _auto.is_flying(), "a movement key ends it")
+	var before: Vector3 = _camera.global_position
+	await create_timer(0.3).timeout
+	_check(_camera.global_position.distance_to(before) > 20.0, "and that same key flies the camera")
+	_send(_key(false))
+	await create_timer(1.0).timeout
+	_check(not _auto.is_flying(), "it does not start again")
+	for way_out: String in ["the left stick", "a trigger", "the D-pad", "the onscreen stick", "walking", "the glider"]:
+		_camera.set_gliding(false)
 		_auto.start()
 		await _wait_frames(3)
-		_send(event)
-		_check(not _auto.is_flying(), "%s ends it" % ("a key" if event is InputEventKey else "a click"))
-		if event is InputEventKey:
-			var before: Vector3 = _camera.global_position
-			await create_timer(0.3).timeout
-			_check(_camera.global_position.distance_to(before) > 20.0, "and that same key flies the camera")
-			_send(_key(false))
+		match way_out:
+			"the left stick": _send(_axis(JOY_AXIS_LEFT_Y, -1.0))
+			"a trigger": _send(_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0))
+			"the D-pad": _send(_button(JOY_BUTTON_DPAD_UP))
+			"the onscreen stick": WayControls.touch_move = Vector2(0.0, 0.5)
+			"walking": _send(_key(true, KEY_F))
+			"the glider": _send(_key(true, KEY_L))
+		await _wait_frames(2)
+		_check(not _auto.is_flying() and _camera.autopilot == null, "%s ends it" % way_out)
+		for axis: JoyAxis in [JOY_AXIS_LEFT_Y, JOY_AXIS_TRIGGER_RIGHT]:
+			_send(_axis(axis, 0.0))
+		_send(_button(JOY_BUTTON_DPAD_UP, false))
+		WayControls.release_touch()
+		if _camera.is_walking():
+			_camera.set_walking(false)
 	_scene.free()
 
-	# A key before it has started: someone is at the controls.
+	# A movement key before it has started: someone is at the controls.
 	_open(1, 10000.0)
 	_auto.wait = 0.2
 	_auto.set_process(true)
@@ -179,7 +227,7 @@ func _test_input() -> void:
 	while _way.is_loading():
 		await process_frame
 	await create_timer(0.5).timeout
-	_check(_auto.phase == _auto.Phase.OFF, "a key while it waits means it never starts")
+	_check(_auto.phase == _auto.Phase.OFF, "a movement key while it waits means it never starts")
 	_scene.free()
 
 	_open(1, 10000.0)
