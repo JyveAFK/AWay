@@ -17,7 +17,7 @@ const _SPOKES: int = 192
 const _PANEL: float = 120.0 # The shader's panels, so that a whole number fits round every ring.
 
 var radius: float = 5000.0 # From the centre line to the tube wall.
-var seed: int = 0
+@warning_ignore("shadowed_global_identifier") var seed: int = 0
 var rock_depth: float = 700.0
 var rock_scale: float = 3600.0
 var rock_rings: int = 112

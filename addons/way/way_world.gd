@@ -843,6 +843,7 @@ func _resolve() -> void:
 
 	for key: Vector3i in _desired:
 		if _nodes.has(key):
+			@warning_ignore("shadowed_variable_base_class")
 			var show: bool = true
 			var k: Vector3i = key
 			while k.x > 0:
@@ -934,6 +935,7 @@ func _collect(show_now: bool) -> void:
 		return
 	_mutex.lock()
 	var take: int = mini(cells_per_frame, _results.size())
+	@warning_ignore("shadowed_variable_base_class")
 	var ready: Array[Dictionary] = _results.slice(0, take)
 	_results = _results.slice(take)
 	_mutex.unlock()

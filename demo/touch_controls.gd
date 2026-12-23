@@ -213,6 +213,7 @@ func _draw() -> void:
 		var at: Vector2 = buttons[button]
 		_ring(at, r, held.has(button) or (WayControls.touch_fast and button in [&"Fast", &"Run"]))
 		var baseline: Vector2 = at + Vector2(-r, (font.get_ascent(letters) - font.get_descent(letters)) * 0.5)
+		@warning_ignore("integer_division")
 		draw_string_outline(font, baseline, button, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, letters, maxi(letters / 5, 2), Color(0.0, 0.0, 0.0, opacity * 0.6))
 		draw_string(font, baseline, button, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, letters, Color(1.0, 1.0, 1.0, opacity))
 	var big: float = _short() * stick_size

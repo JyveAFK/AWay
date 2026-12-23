@@ -53,6 +53,7 @@ static func _finish(st: SurfaceTool) -> ArrayMesh:
 	return st.commit()
 
 
+@warning_ignore("shadowed_global_identifier")
 static func _random(seed: int) -> RandomNumberGenerator:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed
@@ -142,6 +143,7 @@ static func _house(st: SurfaceTool, xf: Transform3D, size: Vector3, roof_tall: f
 # ---------------------------------------------------------------- towns
 
 ## A cottage about 8 x 6 m.
+@warning_ignore("shadowed_global_identifier")
 static func cottage(seed: int) -> ArrayMesh:
 	var rng: RandomNumberGenerator = _random(seed)
 	var st: SurfaceTool = _begin()
@@ -151,6 +153,7 @@ static func cottage(seed: int) -> ArrayMesh:
 
 
 ## A town house of two or three floors, about 11 x 9 m.
+@warning_ignore("shadowed_global_identifier")
 static func town_house(seed: int) -> ArrayMesh:
 	var rng: RandomNumberGenerator = _random(seed + 20)
 	var st: SurfaceTool = _begin()
@@ -160,6 +163,7 @@ static func town_house(seed: int) -> ArrayMesh:
 
 
 ## A flat-roofed block of flats or offices, about 13 x 11 m and four to six floors.
+@warning_ignore("shadowed_global_identifier")
 static func block(seed: int) -> ArrayMesh:
 	var rng: RandomNumberGenerator = _random(seed + 40)
 	var st: SurfaceTool = _begin()
@@ -222,6 +226,7 @@ static func _spire(st: SurfaceTool, base: Vector3, half: float, tall: float, col
 # ---------------------------------------------------------------- farms
 
 ## A two-storey farmhouse about 10 x 7 m with a porch.
+@warning_ignore("shadowed_global_identifier")
 static func farmhouse(seed: int) -> ArrayMesh:
 	var rng: RandomNumberGenerator = _random(seed + 60)
 	var st: SurfaceTool = _begin()
@@ -232,6 +237,7 @@ static func farmhouse(seed: int) -> ArrayMesh:
 
 
 ## A big barn about 20 x 11 m, its big doors in the long front.
+@warning_ignore("shadowed_global_identifier")
 static func barn(seed: int) -> ArrayMesh:
 	var rng: RandomNumberGenerator = _random(seed + 80)
 	var st: SurfaceTool = _begin()
@@ -252,6 +258,7 @@ static func silo(_seed: int) -> ArrayMesh:
 
 
 ## A shed about 8 x 5 m with a sloping roof, its open side in front.
+@warning_ignore("shadowed_global_identifier")
 static func shed(seed: int) -> ArrayMesh:
 	var rng: RandomNumberGenerator = _random(seed + 100)
 	var st: SurfaceTool = _begin()

@@ -59,6 +59,7 @@ func gather(s: WaySettings, tile: Vector2i, size: float, finest: int, shared: Wa
 	if placer != null:
 		var cell: float = s.cell_size() / float(1 << finest)
 		var per_cell: int = roundi(cell / size) # Tiles along one side of the finest cell.
+		@warning_ignore("integer_division")
 		var key: Vector3i = Vector3i(finest, tile.x / per_cell, floori(float(tile.y) / float(per_cell)))
 		var planted: Array[PackedFloat32Array] = placer.place(s, key, 1, PackedFloat32Array(), s.farmland, Rect2(start, Vector2(size, size)))
 		var middle: float = (float(key.y) + 0.5) * cell / radius

@@ -169,6 +169,7 @@ func _test_forest_amount() -> void:
 			var built: Dictionary = WayCellBuilder.build(s, Vector3i(4, k * 5, 6 + k * 7), 48, WayCellBuilder.make_indices(48), null, placer)
 			var planted: int = 0
 			for buffer: PackedFloat32Array in built.trees:
+				@warning_ignore("integer_division")
 				planted += buffer.size() / placer.stride
 			count += planted
 			var painted: float = 0.0
@@ -260,6 +261,7 @@ func _test_lakes(s: WaySettings) -> void:
 			under[1] += int(high.height(angle, l * 500.0) < high.water_level)
 			under[2] += int(dry.height(angle, l * 500.0) < s.water_level - s.lake_depth * 0.8)
 	print("under water: %.0f%%, with the level at 60 m %.0f%%" % [under[0] * 100.0 / points, under[1] * 100.0 / points])
+	@warning_ignore("integer_division")
 	_check("there are lakes, and raising the water floods more land", under[0] > points / 50 and under[1] > under[0])
 	_check("lakes off digs no lake beds (%d)" % under[2], under[2] == 0)
 

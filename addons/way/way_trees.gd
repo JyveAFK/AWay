@@ -153,6 +153,7 @@ func _instance(buffer: PackedFloat32Array, mesh: Mesh, material: Material, cell:
 	multi.use_colors = _placer.stride == 20 # Set in _make_placer().
 	multi.use_custom_data = true
 	multi.mesh = mesh
+	@warning_ignore("integer_division")
 	multi.instance_count = buffer.size() / _placer.stride
 	multi.buffer = buffer
 	multi.custom_aabb = cell.mesh.get_aabb().grow(tree_height * 2.0)

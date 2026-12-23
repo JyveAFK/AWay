@@ -231,6 +231,7 @@ func _process(delta: float) -> void:
 	screen *= minf(get_viewport().scaling_3d_scale, 1.0) # Drawn smaller, the rest needs no finer clouds.
 	var color_size: Vector2i = Vector2i((screen * resolution_scale).ceil()).max(Vector2i(16, 16))
 	color_size.y += color_size.y % 2 # So that the two halves of the depth column fit.
+	@warning_ignore("integer_division")
 	var image_size: Vector2i = Vector2i(color_size.x * 2 + (color_size.x + 1) / 2, color_size.y)
 	if _views[0].size != image_size:
 		for view: SubViewport in _views:

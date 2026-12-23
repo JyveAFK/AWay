@@ -117,6 +117,7 @@ func _test_solids(way: WayWorld) -> void:
 		for step: int in 6: # A few tiles in a row: one alone can be empty.
 			var key: Vector2i = Vector2i(posmod(floori(places[i].x / size) + step, physics._tiles_around), floori(places[i].y / size))
 			var faces: PackedVector3Array = physics._solids.gather(s, key, size, way.get_levels(), s)
+			@warning_ignore("integer_division")
 			found[i] += faces.size() / 3
 			for p: Vector3 in faces:
 				var ground: float = s.height((float(key.x) + 0.5) * size / s.radius() + atan2(p.x, s.radius() - p.y), float(key.y) * size + p.z)

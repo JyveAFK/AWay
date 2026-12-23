@@ -26,6 +26,7 @@ func _check(what: String, passed: bool) -> void:
 
 
 func _check_loop(what: String, wav: AudioStreamWAV) -> void:
+	@warning_ignore("integer_division")
 	var n: int = wav.data.size() / 2
 	var sum: float = 0.0
 	var clipped: int = 0
