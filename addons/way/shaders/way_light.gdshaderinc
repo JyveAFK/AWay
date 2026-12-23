@@ -40,7 +40,7 @@ float line_lit(float z) {
 // 1 / (distance to the line) squared along the view, which has an exact answer.
 vec3 haze_glow(vec3 world, vec3 camera) {
 	vec3 ray = world - camera;
-	float reach = length(ray);
+	float reach = max(length(ray), 0.001); // A cloud can be right at the camera: never divide by 0.
 	ray /= reach;
 	reach = min(reach, haze_distance * 2.0);
 	float a = max(dot(ray.xy, ray.xy), 1e-6);
