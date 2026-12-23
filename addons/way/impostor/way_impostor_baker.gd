@@ -33,11 +33,19 @@ var flat_light: bool = true
 ## leaf by leaf like the model instead of as one flat card. Doubles the atlas memory.
 var bake_normals: bool = true
 
+## Milliseconds of fitting per frame, so that baking never holds a frame up for long. 0 = all at once.
+var work_per_frame: float = 10.0
+## The WayImpostor.Layout to fit. The others are left empty. -1 = all of them.
+var only_layout: int = -1
+
 var _normal_image: Image
+var _tree: SceneTree
+var _work_from: int = 0 # When this frame's share of the work began, in microseconds.
 
 
 func bake(mesh: Mesh, host: Node) -> WayImpostor:
 	var started: int = Time.get_ticks_msec()
+	_tree = host.get_tree()
 	var imp: WayImpostor = WayImpostor.new()
 	imp.views = views
 	imp.tile_size = tile_size
@@ -51,17 +59,32 @@ func bake(mesh: Mesh, host: Node) -> WayImpostor:
 	if image == null:
 		return null
 	progress.emit("fitting layouts", 0, 1)
-	var rows: Dictionary = _silhouettes(image, imp)
-	_fit_layouts(rows, imp)
+	await _next_frame()
+	var rows: Dictionary = await _silhouettes(image, imp)
+	await _fit_layouts(rows, imp)
+	await _next_frame()
 	image.generate_mipmaps()
 	imp.atlas = ImageTexture.create_from_image(image)
 	if _normal_image != null:
+		await _next_frame()
 		_normal_image.generate_mipmaps()
 		imp.normal_atlas = ImageTexture.create_from_image(_normal_image)
 		_normal_image = null
 	imp.bake_seconds = float(Time.get_ticks_msec() - started) / 1000.0
 	progress.emit("done", 1, 1)
 	return imp
+
+
+## Waits for the next frame once this one has had its share of the work.
+func _rest() -> void:
+	if work_per_frame > 0.0 and Time.get_ticks_usec() - _work_from > int(work_per_frame * 1000.0):
+		await _next_frame()
+
+
+func _next_frame() -> void:
+	if work_per_frame > 0.0:
+		await _tree.process_frame
+	_work_from = Time.get_ticks_usec()
 
 
 static func _radius(mesh: Mesh, center: Vector3) -> float:
@@ -193,6 +216,7 @@ func _silhouettes(image: Image, imp: WayImpostor) -> Dictionary:
 	imp.opaque.resize(g * g)
 	for j: int in g:
 		for i: int in g:
+			await _rest()
 			var mn: PackedInt32Array = PackedInt32Array()
 			var mx: PackedInt32Array = PackedInt32Array()
 			mn.resize(a)
@@ -229,6 +253,7 @@ func _fit_layouts(rows: Dictionary, imp: WayImpostor) -> void:
 	for j: int in g:
 		progress.emit("fitting layouts", j * g, g * g)
 		for i: int in g:
+			await _rest()
 			var mn: PackedInt32Array = PackedInt32Array()
 			var mx: PackedInt32Array = PackedInt32Array()
 			mn.resize(a)
@@ -244,10 +269,14 @@ func _fit_layouts(rows: Dictionary, imp: WayImpostor) -> void:
 						if fmn[r] >= 0:
 							mn[r] = fmn[r] if mn[r] < 0 else mini(mn[r], fmn[r])
 							mx[r] = maxi(mx[r], fmx[r])
-			full_frames.append(PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]))
-			tight_frames.append(_fit_bands(mn, mx, a, 1, pad))
-			band_frames.append(_fit_bands(mn, mx, a, slices, pad))
-			tri_frames.append(_fit_triangles(mn, mx, a, triangles, pad))
+			if _wants(WayImpostor.Layout.FULL_QUAD):
+				full_frames.append(PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]))
+			if _wants(WayImpostor.Layout.TIGHT_QUAD):
+				tight_frames.append(_fit_bands(mn, mx, a, 1, pad))
+			if _wants(WayImpostor.Layout.BANDS):
+				band_frames.append(_fit_bands(mn, mx, a, slices, pad))
+			if _wants(WayImpostor.Layout.TRIANGLES):
+				tri_frames.append(_fit_triangles(mn, mx, a, triangles, pad))
 	imp.layouts = [
 		_pack("Full quad", 1, 4, full_frames),
 		_pack("Tight quad", 1, 4, tight_frames),
@@ -256,7 +285,13 @@ func _fit_layouts(rows: Dictionary, imp: WayImpostor) -> void:
 	]
 
 
+func _wants(layout: WayImpostor.Layout) -> bool:
+	return only_layout < 0 or only_layout == layout
+
+
 func _pack(label: String, slots: int, corners: int, frames: Array) -> Dictionary:
+	if frames.is_empty():
+		return {}
 	var img: Image = Image.create(slots * 2, frames.size(), false, Image.FORMAT_RGBAF)
 	for f: int in frames.size():
 		var cs: PackedVector2Array = frames[f]

@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="The Way"
-run/main_scene="res://demo/demo.tscn"
+run/main_scene="res://demo/title.tscn"
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/image="res://LuvDGodot.png"
 config/features=PackedStringArray("4.8", "Forward Plus")

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Checks the loading screen: it holds the game until everything is made, its progress never goes back,
-## and it puts back all it changed when it goes. Run: godot --headless --path . -s tools/loading_test.gd
+## and it puts back all it changed when it goes. Then the title page: Start opens the scene with the
+## choices made there, and what is off is never made. Run: godot --headless --path . -s tools/loading_test.gd
 ## With a display (no --headless) the tree baking is included. Add "-- --shots" there to save pictures
 ## of it to user://loading.
 
@@ -22,6 +23,50 @@ func _shoot(called: String) -> void:
 	if OS.get_cmdline_user_args().has("--shots") and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://loading/%s.png" % called)
+
+
+func _count_hidden(scene: Node) -> int:
+	var hidden: int = 0
+	for thing: Node in scene.find_children("*", "GeometryInstance3D", true, false):
+		hidden += 1 if thing.layers == 0 else 0
+	return hidden
+
+
+## Presses Start on the title page, with clouds and trees both on or both off.
+func _test_title(on: bool) -> void:
+	var title: Control = load("res://demo/title.tscn").instantiate()
+	root.add_child(title)
+	current_scene = title
+	await process_frame
+	_check(title.get_node("%Name").text == "The Way" and title.get_node("%Seed").value == 1.0, "the title page shows the name and the seed")
+	await _shoot("title")
+	title.get_node("%Seed").get_line_edit().text = "7" # Typed, without pressing Enter.
+	title.get_node("%Clouds").button_pressed = on
+	title.get_node("%Trees").button_pressed = on
+	title.start()
+	var began: int = Time.get_ticks_msec()
+	var texts: Array[String] = []
+	var loading: WayLoadingScreen = root.get_child(-1)
+	_check(loading.standby, "Start puts the loading screen up at once")
+	while is_instance_valid(loading) and Time.get_ticks_msec() - began < _LONGEST:
+		var doing: String = loading._label.text.get_slice("   ", 0)
+		if not texts.has(doing):
+			texts.append(doing)
+		await process_frame
+	print("   %.1f s: %s" % [(Time.get_ticks_msec() - began) / 1000.0, ", ".join(texts)])
+	_check(not is_instance_valid(title) and current_scene != null and current_scene.name == "Demo" and not paused, "the main scene has taken over")
+	var way: WayWorld = current_scene.get_node("Way")
+	_check(way.settings.seed == 7 and load("res://demo/way_settings.tres").seed == 1, "it has the seed that was typed, and the settings file is left alone")
+	var clouds: WayClouds = way.get_node("Clouds")
+	_check((clouds._sheet != null) == on and (way.trees.get_placer() != null) == on, "clouds and trees are %s" % ("made" if on else "never made"))
+	_check(texts.has("Gathering the clouds") == on and (on or not texts.has("Preparing the trees")), "the progress only names what is made")
+	await _shoot("title_on" if on else "title_off")
+	if not on:
+		clouds.enabled = true
+		for i: int in 3:
+			await process_frame
+		_check(clouds._sheet != null and clouds._sheet.visible, "clouds can still be turned on later")
+	current_scene.free()
 
 
 func _run() -> void:
@@ -76,6 +121,7 @@ func _run() -> void:
 	for i: int in modes.size():
 		same = same and nodes[i].process_mode == modes[i]
 	_check(same, "process modes are put back")
+	_check(_count_hidden(scene) == 0 and way.get_node("Clouds").visible, "everything hidden while painting is back")
 	await _shoot("fading")
 	var frames: int = 0
 	while is_instance_valid(loading) and frames < 2000:
@@ -106,5 +152,8 @@ func _run() -> void:
 		await process_frame
 	_check(not paused and not scene.has_node("Loading"), "with no camera it does not wait for ever")
 	scene.free()
+
+	await _test_title(true)
+	await _test_title(false)
 	print("LOADING TEST %s" % ("FAILED" if _failed else "PASSED"))
 	quit(1 if _failed else 0)

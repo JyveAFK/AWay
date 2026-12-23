@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/way/way_loading_screen.gd" id="1_l0ad1"]
+[ext_resource type="Texture2D" uid="uid://dtjr5eggeavvh" path="res://LuvDGodot.png" id="2_l0ad2"]
+
+[node name="Loading" type="CanvasLayer"]
+script = ExtResource("1_l0ad1")
+picture = ExtResource("2_l0ad2")

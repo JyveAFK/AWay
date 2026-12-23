@@ -29,7 +29,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `WaySound`, also a child, works out each frame how loud the wind, the hum and the water are where the camera is.
   Flying things tell it their airspeed through the group `way_flyer`.
 - `WayLoadingScreen` sits beside the world, not under it. It asks the world, trees, towns and end cap how far they
-  are (`get_load_progress()`, `is_loading()`), and until they are done it pauses the game and switches 3D off.
+  are (`get_load_progress()`, `is_loading()`), and until they are done it pauses the game and switches 3D off. Then it
+  shows one kind of thing at a time behind its cover, so that shaders compile a few at a time.
+- The project opens on `demo/title.tscn`, which is small. Start puts up the loading screen (`standby`), loads
+  `demo/demo.tscn`, sets the choices on it and calls `begin()`.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -90,7 +93,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 ## `demo/`
 
-- `demo.tscn` (the main scene) and `way_settings.tres` were made by `tools/build_demo.gd`, which
+- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, clouds and trees on or off, Start.
+- `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
+- `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
 - `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking and gliding.
 - `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
@@ -115,7 +120,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
-| `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed |
+| `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
@@ -143,7 +148,7 @@ The thirteen tests fail with an exit code.
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`
   and `cloud_image_test.gd`.
 - **Sound:** `way_sound.gd` for when and how loud, `way_sound_maker.gd` for what it sounds like, then `sound_test.gd`.
-- **The loading screen:** `way_loading_screen.gd`; something new to wait for goes in `_measure()`. Then `loading_test.gd`.
+- **The loading screen:** `way_loading_screen.gd`; something new to wait for goes in `_measure()`. The title page: `demo/title.gd`. Then `loading_test.gd`.
   Its picture is also Godot's boot splash, in `project.godot`. Tools that use the demo scene take the `Loading` node out first.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

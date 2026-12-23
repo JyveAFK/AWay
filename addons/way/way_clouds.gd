@@ -95,8 +95,9 @@ func _ready() -> void:
 		if child is WayLight:
 			_line = child
 	process_priority = 1000 # After whatever moves the camera, and the world.
-	_make_nodes()
-	_fit()
+	_scale = _find_scale()
+	if enabled and amount > 0.0:
+		_make()
 	_way.origin_shifted.connect(_on_origin_shifted)
 	set_process(true)
 
@@ -113,6 +114,12 @@ func get_top_radius() -> float:
 ## Whole blocks round the tube.
 func get_tiles() -> int:
 	return maxi(roundi(TAU * get_base_radius() / (data.tile_size * maxf(cloud_scale, 0.01))), 1)
+
+
+## Everything that costs something, so it waits until clouds are first wanted.
+func _make() -> void:
+	_make_nodes()
+	_fit()
 
 
 func _make_nodes() -> void:
@@ -162,9 +169,13 @@ func _make_nodes() -> void:
 
 
 ## Stretches the block so that a whole number of them goes round the middle of the shell.
+func _find_scale() -> float:
+	return TAU * get_base_radius() / (float(get_tiles()) * data.tile_size + PI * data.height)
+
+
 func _fit() -> void:
 	var tiles: int = get_tiles()
-	_scale = TAU * get_base_radius() / (float(tiles) * data.tile_size + PI * data.height)
+	_scale = _find_scale()
 	var top: float = get_top_radius()
 	var middle: float = (get_base_radius() + top) * 0.5
 	for m: ShaderMaterial in [_marches[0], _marches[1], _sheet_material]:
@@ -190,6 +201,10 @@ func _on_origin_shifted(offset: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if _sheet == null:
+		if not enabled or amount <= 0.0:
+			return
+		_make()
 	var turn_now: float = spin * delta / get_base_radius()
 	_drifted += drift * delta
 	_turned += turn_now
