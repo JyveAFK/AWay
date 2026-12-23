@@ -14,6 +14,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   know about them (lakes, fields, town sites) is in `WaySettings`, because it shapes the ground.
 - `WayCity` is the root of its own scene, `city/city.tscn`, placed under `WayWorld`. It sits on the centre line
   and asks the world to dim the line there (`set_line_gap()`).
+- `WayClouds` is a child of `WayWorld` too. It rolls one flat, repeating block of cloud into a shell round the
+  centre line. Its image holds the clouds on this side of the line and those beyond it apart, so the line and
+  the city can stand between them. It has to be drawn after the water and before the line (render priorities).
 - Trees belong to ground cells: the builders place them, `WayTrees` draws them. Buildings belong to town
   sites, which `WayTowns` loads by itself.
 - Light and haze are worked out in the shaders. `WayWorld.push_look()` sends the values to every
@@ -44,6 +47,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
 | `way_physics.gd` | Gravity, solid ground near moving things, and moving those back with the world. | World, ground tile |
 | `way_ground_tile.gd` | One square of solid ground, matching the drawn cells. Built on a worker thread. | Settings; same points and triangles as `way_cell_builder.gd`, keep in step |
+| `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
+| `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
+| `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
@@ -59,6 +65,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   included by the ground too, so it paints what is too far away to be drawn.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
 - `way_water`, `way_building`, `way_city` (the placeholder city, with lit windows).
+- `way_cloud_march` (looks through the clouds, into a small image), `way_clouds` (puts that image in the scene,
+  with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both).
+  `way_line` also reads the image, to hide the line behind cloud; keep its share of the width in step.
 - `way_ground` (ground colours, edge stitching), `way_rock` (end cap), `way_line` (the line),
   `way_far_end` (plain haze closing the view).
 
@@ -72,7 +81,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   replaces both, losing any changes made in the editor.
 - `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking.
 - `walker.gd`: walking, jumping and swimming. It carries the fly camera, so there is only one camera.
-- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the read-out.
+- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the read-out, and K for the clouds.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
 
@@ -85,9 +94,11 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
+| `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, moving the world back |
+| `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The six tests fail with an exit code.
+The seven tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -101,5 +112,7 @@ The six tests fail with an exit code.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
+- **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
+  bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

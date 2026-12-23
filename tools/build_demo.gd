@@ -49,6 +49,10 @@ func _init() -> void:
 	physics.name = "Physics"
 	way.add_child(physics)
 
+	var clouds: WayClouds = WayClouds.new()
+	clouds.name = "Clouds"
+	way.add_child(clouds)
+
 	# Its own scene, to be worked on separately: only placed here.
 	var city: Node3D = load("res://city/city.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	way.add_child(city)
@@ -116,7 +120,7 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	for node: Node in [way, line, cap, water, trees, towns, physics, city, sun, world, camera, walker, body, balls, layer, label]:
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, city, sun, world, camera, walker, body, balls, layer, label]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))
