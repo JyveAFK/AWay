@@ -11,6 +11,9 @@ extends Node3D
 ##
 ## With a WayPhysics in the Way, the city is solid and has gravity of its own towards the hub in its
 ## middle, and everything in that gravity is carried along when the city moves.
+## Your ModelOverride model (id city) takes the place of what is under Buildings/CityModel. Without a
+## fit_city() of its own it is scaled to the size.
+##
 ## What is solid is every mesh under Buildings, except in a node directly under it that has collision
 ## objects of its own, or a method get_solid_faces() -> PackedVector3Array (triangles, in its own space).
 
@@ -143,11 +146,22 @@ func get_solid_faces() -> PackedVector3Array:
 	var buildings: Node = get_node_or_null("Buildings")
 	if not solid or buildings == null:
 		return out
-	for child: Node in buildings.get_children():
+	for child: Node in _parts(buildings):
 		if child.has_method("get_solid_faces"):
 			out.append_array(_transform_to(child) * (child.call("get_solid_faces") as PackedVector3Array))
 		elif not child is CollisionObject3D and child.find_children("*", "CollisionObject3D", true, false).is_empty():
 			_add_faces(child, out)
+	return out
+
+
+## What is directly under Buildings, and in a ModelSlot there.
+func _parts(buildings: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	for child: Node in buildings.get_children():
+		if child is ModelSlot:
+			out.append_array(child.get_children())
+		else:
+			out.append(child)
 	return out
 
 
@@ -176,13 +190,27 @@ func fit() -> void:
 	if buildings == null:
 		push_warning("WayCity: there is no Buildings node in the city.")
 		return
-	for child: Node in buildings.get_children():
+	for child: Node in _parts(buildings):
 		var script: Script = child.get_script()
 		if child.has_method("fit_city") and (not Engine.is_editor_hint() or (script != null and script.is_tool())):
 			child.call("fit_city", size)
+	if _way != null:
+		for child: Node in buildings.get_children():
+			if child is ModelSlot and child.bolIsOverride:
+				_fit_model(child)
 	fitted += 1
 	if _way != null:
 		_light(buildings)
+
+
+## Makes your own model as wide as the city's size, and gives it the Way's materials.
+func _fit_model(slot: ModelSlot) -> void:
+	if fitted == 0:
+		WayModels.new().dress(slot.nodModel, true) # _light() hands the materials to the world.
+	if not slot.nodModel.has_method("fit_city"):
+		var widest: float = WayModels.reach(slot.nodModel) * 2.0
+		if widest > 0.0:
+			slot.scale = Vector3.ONE * (size / widest)
 
 
 func _light(node: Node) -> void:
