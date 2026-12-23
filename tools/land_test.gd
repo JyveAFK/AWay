@@ -88,7 +88,7 @@ func _trees_in(s: WaySettings, key: Vector3i, indices: PackedInt32Array, placer:
 	var size: float = s.cell_size() / float(1 << key.x)
 	var out: Dictionary = {}
 	for kind: int in planted.size():
-		for b: int in range(0, planted[kind].size(), WayTreePlacer.FLOATS):
+		for b: int in range(0, planted[kind].size(), placer.stride):
 			var x: float = planted[kind][b + 3]
 			var y: float = s.radius() - planted[kind][b + 7]
 			var around: float = (float(key.y) + 0.5) * size + atan2(x, y) * s.radius()

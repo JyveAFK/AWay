@@ -7,12 +7,13 @@ uniform float cloud_top = 2200.0; // And to their top, which is nearer the line.
 uniform float cloud_tiles = 1.0; // Blocks round the tube.
 uniform float cloud_tile_length = 18000.0; // Metres along the Way in one block.
 uniform float cloud_along = 0.0; // Scene z to block z, within one block.
+uniform float cloud_turn = 0.0; // How far the clouds have turned round the centre line, in radians.
 uniform float cloud_amount = 0.5;
 
 // Around the tube, height through the shell, along the Way: all 0 to 1 over one block.
 vec3 cloud_place(vec3 world) {
 	float r = length(world.xy);
-	return vec3(atan(world.x, -world.y) / TAU * cloud_tiles, (cloud_base - r) / (cloud_base - cloud_top), (world.z + cloud_along) / cloud_tile_length);
+	return vec3((atan(world.x, -world.y) - cloud_turn) / TAU * cloud_tiles, (cloud_base - r) / (cloud_base - cloud_top), (world.z + cloud_along) / cloud_tile_length);
 }
 
 // How much the amount setting takes away here: 0 nothing, 1 all.

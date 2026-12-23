@@ -81,7 +81,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   replaces both, losing any changes made in the editor.
 - `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking.
 - `walker.gd`: walking, jumping and swimming. It carries the fly camera, so there is only one camera.
-- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the read-out, and K for the clouds.
+- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), and K for the clouds.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
 
@@ -94,7 +94,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
-| `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, moving the world back |
+| `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 

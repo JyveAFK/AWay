@@ -44,7 +44,19 @@ extends Node3D
 @export_range(4, 16) var impostor_views: int = 8
 ## Pixels per view (the atlas is impostor_views x this, square, one for each kind of tree).
 @export_range(32, 512) var impostor_tile_size: int = 128
+## The shape of the card each impostor is drawn on, cut to the tree's outline.
 @export var impostor_layout: WayImpostor.Layout = WayImpostor.Layout.BANDS
+## Bands for the BANDS layout. More = less empty card to draw, but more triangles.
+@export_range(1, 16) var impostor_slices: int = 8
+## Triangles for the TRIANGLES layout (1 suits cone-shaped trees).
+@export_range(1, 6) var impostor_triangles: int = 4
+## Bands with nothing in them in a view take no space (zero-area triangles, never drawn).
+@export var impostor_collapse_empty: bool = true
+## Blend the three nearest views (smooth turning; 3 texture reads). Off = nearest view only.
+@export var impostor_blend: bool = true
+## Bake a normal map with the impostors so distant trees are lit leaf by leaf, like the models,
+## instead of as one flat card. Doubles the atlas memory and adds up to three texture reads.
+@export var impostor_normal_map: bool = true
 
 ## True once cells can be given trees.
 var is_ready: bool = false
@@ -118,9 +130,10 @@ func attach(cell: MeshInstance3D, level: int, planted: Array[PackedFloat32Array]
 func _instance(buffer: PackedFloat32Array, mesh: Mesh, material: Material, cell: MeshInstance3D, shadows: bool) -> MultiMeshInstance3D:
 	var multi: MultiMesh = MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = _placer.stride == 20 # Set in _make_placer().
 	multi.use_custom_data = true
 	multi.mesh = mesh
-	multi.instance_count = buffer.size() / WayTreePlacer.FLOATS
+	multi.instance_count = buffer.size() / _placer.stride
 	multi.buffer = buffer
 	multi.custom_aabb = cell.mesh.get_aabb().grow(tree_height * 2.0)
 	var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
@@ -164,6 +177,11 @@ func _make_placer() -> void:
 	_placer.forests = forests
 	_placer.hedgerows = hedgerows and s.farmland
 	_placer.fields = WayFields.new(s)
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Godot 4.8's Compatibility renderer leaves stray data in the instance colours of a MultiMesh
+		# that has custom data but no colours, and multiplies vertex colours by it (rainbow trees).
+		# So each tree gets a white colour there, between its transform and custom data.
+		_placer.stride = 20
 	_placer.top_lod = _level_of(tree_max_cell_size)
 	_placer.top_level = _placer.tree_level(_placer.top_lod)
 
@@ -200,6 +218,11 @@ func _bake(kind: int, source: Mesh) -> void:
 	var baker: WayImpostorBaker = WayImpostorBaker.new()
 	baker.views = impostor_views
 	baker.tile_size = impostor_tile_size
+	baker.slices = impostor_slices
+	baker.triangles = impostor_triangles
+	baker.collapse_empty = impostor_collapse_empty
+	baker.blend_padding = impostor_blend
+	baker.bake_normals = impostor_normal_map
 	var baked: WayImpostor = await baker.bake(source, self)
 	_baking -= 1
 	if baked == null:
@@ -207,7 +230,7 @@ func _bake(kind: int, source: Mesh) -> void:
 		return
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = load(_SHADERS + "way_tree_far.gdshader")
-	baked.apply(m, impostor_layout, true)
+	baked.apply(m, impostor_layout, impostor_blend)
 	_materials.append(m)
 	_far[kind] = baked.make_mesh(impostor_layout)
 	_far_materials[kind] = m

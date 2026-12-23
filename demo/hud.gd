@@ -1,8 +1,11 @@
 extends Label
-## On-screen read-out: frame rate, position, cells on screen and streaming progress.
+## On-screen read-out for debugging: frame rate, position, cells on screen, streaming progress and
+## the keys. F3 shows and hides it.
 
 @export var way: WayWorld
 @export var camera: Camera3D
+## Whether the read-out shows at the start. Hidden, there is only a line saying which key brings it up.
+@export var shown: bool = false
 
 var _done: int = 0
 var _total: int = 0
@@ -16,6 +19,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		shown = not shown
 	var clouds: WayClouds = _find_clouds()
 	if clouds != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K:
 		# Off, low, medium, high, off: to compare the frame rate.
@@ -29,6 +34,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not shown:
+		text = "F3 for debug"
+		return
 	if way == null or camera == null:
 		return
 	var p: Vector3 = camera.global_position
@@ -43,8 +51,8 @@ func _process(_delta: float) -> void:
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
 		"on" if camera.feet_to_wall else "off", _cloud_state(), _find_city(p),
 		_find_gravity(p),
-		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   B: throw a ball   H: gravity   K: clouds" if camera.is_walking()
-		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   B: throw a ball   H: gravity   K: clouds"]
+		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   B: throw a ball   H: gravity   K: clouds   F3: hide this" if camera.is_walking()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   B: throw a ball   H: gravity   K: clouds   F3: hide this"]
 
 
 func _find_movement() -> String:

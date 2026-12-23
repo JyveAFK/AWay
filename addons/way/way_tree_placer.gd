@@ -10,8 +10,9 @@ extends RefCounted
 
 enum Kind { CONIFER, BROADLEAF, PALM }
 
-const FLOATS: int = 16 ## Per tree in a MultiMesh buffer: 12 for its place, then rank, tint, autumn, snow.
-
+## Floats per tree in a MultiMesh buffer: 12 for its place, then rank, tint, autumn, snow. 20 puts a
+## white colour before the last four (see WayTrees._make_placer()).
+var stride: int = 16
 var grid: int = 20 ## Squares along one side of a cell.
 var max_lod: int = 6
 var top_lod: int = 3 ## The coarsest cell level that gets trees.
@@ -133,9 +134,9 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			var sn: float = sin(turn) * scale
 			var up_x: float = -sin(angle)
 			var up_y: float = cos(angle)
-			var b: int = counts[kind] * FLOATS
+			var b: int = counts[kind] * stride
 			if out[kind].size() <= b:
-				out[kind].resize(b + 128 * FLOATS)
+				out[kind].resize(b + 128 * stride)
 			var buffer: PackedFloat32Array = out[kind]
 			buffer[b] = up_y * cs
 			buffer[b + 1] = up_x * scale
@@ -149,11 +150,15 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			buffer[b + 9] = 0.0
 			buffer[b + 10] = cs
 			buffer[b + 11] = along - start_along
-			buffer[b + 12] = rank
-			buffer[b + 13] = WayHash.unit(fx, fz, 17) # Tint.
-			buffer[b + 14] = autumn(warm) * (1.0 if WayHash.unit(fx, fz, 19) > 0.3 else 0.3) if kind == Kind.BROADLEAF else 0.0
-			buffer[b + 15] = smoothstep(0.29, 0.22, warm - maxf(ground - 150.0, 0.0) * 0.00035)
+			if stride == 20: # White.
+				for i: int in range(12, 16):
+					buffer[b + i] = 1.0
+			var custom: int = b + stride - 4 # Custom data comes last.
+			buffer[custom] = rank
+			buffer[custom + 1] = WayHash.unit(fx, fz, 17) # Tint.
+			buffer[custom + 2] = autumn(warm) * (1.0 if WayHash.unit(fx, fz, 19) > 0.3 else 0.3) if kind == Kind.BROADLEAF else 0.0
+			buffer[custom + 3] = smoothstep(0.29, 0.22, warm - maxf(ground - 150.0, 0.0) * 0.00035)
 			counts[kind] += 1
 	for kind: int in 3:
-		out[kind].resize(counts[kind] * FLOATS)
+		out[kind].resize(counts[kind] * stride)
 	return out

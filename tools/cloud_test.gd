@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the clouds: whole blocks fit round tubes of any width, they stay below the centre line,
 ## jumps through clear air never land in or beyond cloud once the block is rolled up, amount hides
-## about the right share, and the clouds stay put when the world moves back.
+## about the right share, spin turns them, and the clouds stay put when the world moves back.
 ## Run: godot --headless --path . -s tools/cloud_test.gd
 
 var _failed: bool = false
@@ -122,6 +122,14 @@ func _run() -> void:
 	var length: float = _value("cloud_tile_length")
 	var off: float = fposmod(camera.position.z + _value("cloud_along") - mark + length * 0.5, length) - length * 0.5
 	_check("world moved back %.0f m, clouds moved %.2f m" % [_way.get_origin(), off], _way.get_origin() > 0.0 and absf(off) < 0.1)
+	var turned: float = _clouds._turned
+	_clouds.spin = 50.0
+	for i: int in 5:
+		await process_frame
+	turned = (_clouds._turned - turned) * _clouds.get_base_radius()
+	var same: bool = is_equal_approx(_clouds._marches[_clouds._frame % 2].get_shader_parameter("cloud_turn"), fposmod(_clouds._turned, TAU))
+	same = same and is_equal_approx(_clouds._sheet_material.get_shader_parameter("cloud_turn"), fposmod(_clouds._turned, TAU))
+	_check("spin moved the clouds %.2f m round the tube, and their shadows with them" % turned, turned > 0.0 and same)
 	_clouds.enabled = false
 	await process_frame
 	_check("turned off, nothing is drawn", not _clouds._sheet.visible)

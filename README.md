@@ -17,6 +17,7 @@ Open the project and press Play.
 | W A S D, Shift, Space | While walking: walk, run, jump |
 | B | Throw a ball, to see gravity at work |
 | H | Gravity on or off (off is weightless) |
+| F3 | Show or hide the debug read-out: frame rate, position, streaming and the keys |
 
 Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
 run is slower while shaders compile, and each start spends a moment baking the distant trees.
@@ -40,13 +41,16 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | `Way/Water` | `clear_depth`, `ripples`, colours, `water_material` | Look of the water, or your own material |
 | `Way/Trees` | `forests`, `hedgerows` | Trees on or off |
 | | `tree_grid`, `tree_max_cell_size`, `tree_detail_boost`, `model_distance` | Quality against speed: how many trees, how far out, and how far they are full models |
+| | `impostors`, `impostor_views`, `impostor_tile_size` | Distant trees as flat cards baked from the models, from how many sides, and how sharp |
+| | `impostor_layout`, `impostor_slices`, `impostor_triangles` | The shape of the cards: whole, cut to the outline, in bands or in triangles, and how many of those |
+| | `impostor_collapse_empty`, `impostor_blend`, `impostor_normal_map` | Skip empty bands, blend between views, and light the cards leaf by leaf |
 | | `conifer_mesh`, `broadleaf_mesh`, `palm_mesh` | Your own trees, 1 unit tall |
 | `Way/Towns` | `prop_set` | Your own buildings: a `WayPropSet` with a list for each kind |
 | | `draw_distance`, `farmsteads` | How far away buildings are drawn, and farms among the fields |
 | `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |
 | `Way/Clouds` | `enabled`, `amount` | Clouds on or off, and how cloudy it is |
 | | `quality`, `resolution_scale`, `draw_distance` | Quality against speed. `resolution_scale` matters most |
-| | `base_height`, `cloud_scale`, `drift` | How high the clouds are, how big, and how fast they drift along the Way |
+| | `base_height`, `cloud_scale`, `drift`, `spin` | How high the clouds are, how big, how fast they drift along the Way, and how fast they turn round it. Use both and they corkscrew |
 | | `thickness`, `erosion`, `brightness`, `fill_light`, `shadows` | The look, and how dark the land is under them |
 | | `data` | Your own block of cloud, from `tools/bake_clouds.gd` |
 | `Way/City` | `size` | Metres across the city, 1000 to start. A bigger one gets more towers, not bigger ones |
@@ -92,6 +96,16 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - Only the land is solid. You walk through buildings, trees and the city.
 - In deep water the walker swims. Other things sink to the bottom.
 - It also works with Jolt Physics, but there things at rest never go to sleep, so many of them cost more.
+
+## Compatibility and web
+
+It also runs in the Compatibility renderer, which web exports use. To see it on the desktop:
+`godot --path . --rendering-method gl_compatibility`.
+
+- Colours are darker and stronger there than in Forward+, and the haze is thinner, because that renderer
+  adds up light differently.
+- For the web, turn on Thread Support in the export options if your host sends the cross-origin isolation
+  headers it needs. Without it the land is built on the main thread, which can stutter.
 
 ## Good to know
 
