@@ -41,6 +41,7 @@ func _run() -> void:
 	_towns = WayTowns.new()
 	_way.add_child(_towns)
 	_way.add_child(_physics)
+	_way.add_child(WaySound.new())
 	_city = load("res://city/city.tscn").instantiate()
 	_city.along = _CITY
 	_way.add_child(_city)
@@ -359,6 +360,7 @@ func _test_city_moving() -> void:
 		var slid: float = absf(_way.get_along(ball.global_position) - _city.along - ball_at)
 		_check("at %.0f m/s (%.0f m so far) the walker stays put (%.3f m) and so does a ball (%.2f m), and the city does not shake (%.4f m)" % [speed, _city.along - line_at, worst, slid, shaking],
 			worst < 0.05 and slid < 1.5 and shaking < 0.03 and _walker.is_on_floor())
+	_check("and no wind blows from the city's own speed (%.2f m/s)" % _way.sound.get_airspeed(), _way.sound.get_airspeed() < 1.0)
 	_city.moving = false
 	_camera.set_walking(false)
 	ball.queue_free()
