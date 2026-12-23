@@ -135,7 +135,10 @@ func _process(delta: float) -> void:
 		return
 	var p: Vector3 = camera.global_position
 	if camera == _camera: # Not when the view has just changed to another camera.
-		_speed = lerpf(_speed, p.distance_to(_camera_at) / delta, 1.0 - exp(-delta * 6.0))
+		var moved: Vector3 = p - _camera_at
+		if _way.physics != null and _way.physics.is_aboard(p): # The air goes along with the city.
+			moved.z -= _way.city.get_velocity() * delta
+		_speed = lerpf(_speed, moved.length() / delta, 1.0 - exp(-delta * 6.0))
 	_camera = camera
 	_camera_at = p
 	var height: float = _way.get_radius() - WayFrame.radius_of(p)

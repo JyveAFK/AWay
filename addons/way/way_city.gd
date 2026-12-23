@@ -118,6 +118,11 @@ func _place() -> void:
 	_way.set_line_gap(shown, gap * 0.5, line_fade, line_dimming if visible else 0.0)
 
 
+## Metres per second along the Way it is really moving at now.
+func get_velocity() -> float:
+	return (along - _before) * float(Engine.physics_ticks_per_second)
+
+
 ## How much of the gravity at a scene position is the city's: 1 among the towers, 0 far away and in
 ## the hole through the hub. The rest is the Way's.
 func gravity_share(p: Vector3) -> float:

@@ -137,12 +137,12 @@ func launch_from_city() -> void:
 	# The side of the city nearest the camera. Out from the hub is up here.
 	var out: Vector3 = -WayFrame.up_at(camera.global_position, Vector3.UP)
 	var from: Vector3 = city.global_position + out * (city.size * 0.5 + tower_clearance)
-	var along: Vector3 = Vector3(0.0, 0.0, -1.0 if city.moving and city.speed < 0.0 else 1.0) # The way it is going.
+	var along: Vector3 = Vector3(0.0, 0.0, -1.0 if city.get_velocity() < 0.0 else 1.0) # The way it is going.
 	var steep: float = deg_to_rad(city_climb_degrees)
 	launch(from, along * cos(steep) + out * sin(steep), out, city_launch_speed)
 	_grace = launch_grace
-	if city.moving and not (way.physics != null and way.physics.is_aboard(from)):
-		velocity.z += city.speed # Aboard, WayPhysics adds it on the way out.
+	if not (way.physics != null and way.physics.is_aboard(from)):
+		velocity.z += city.get_velocity() # Aboard, WayPhysics adds it on the way out.
 
 
 ## Opens the glider where someone stands, facing where they look.

@@ -91,6 +91,8 @@ func _test_city_launch() -> void:
 	for speed: float in [0.0, 50.0, -50.0]:
 		_city.moving = speed != 0.0
 		_city.speed = speed
+		await physics_frame # For it to get going.
+		await physics_frame
 		for nose: float in [0.0, -1.0, 1.0]:
 			_camera.global_position = WayFrame.point(1.0, 3000.0, _city.global_position.z)
 			_camera.set_gliding(true)
