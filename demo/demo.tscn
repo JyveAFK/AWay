@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://demo/walker.gd" id="12_wa1kr"]
 [ext_resource type="Script" path="res://demo/ball_thrower.gd" id="13_ba11s"]
 [ext_resource type="Script" path="res://demo/glider.gd" id="14_g1ide"]
+[ext_resource type="Script" path="res://demo/autoplay.gd" id="16_aut0p"]
 [ext_resource type="Script" path="res://addons/way/way_sound.gd" id="14_s0und"]
 [ext_resource type="PackedScene" path="res://demo/loading.tscn" id="15_l0ad1"]
 
@@ -100,6 +101,11 @@ camera = NodePath("../FlyCamera")
 
 [node name="Balls" type="Node3D" parent="." unique_id=668120945 node_paths=PackedStringArray("way", "camera")]
 script = ExtResource("13_ba11s")
+way = NodePath("../Way")
+camera = NodePath("../FlyCamera")
+
+[node name="Autoplay" type="Node" parent="." unique_id=1093385274 node_paths=PackedStringArray("way", "camera")]
+script = ExtResource("16_aut0p")
 way = NodePath("../Way")
 camera = NodePath("../FlyCamera")
 

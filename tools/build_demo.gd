@@ -119,6 +119,13 @@ func _init() -> void:
 	balls.way = way
 	balls.camera = camera
 
+	var autoplay: Node = Node.new()
+	autoplay.name = "Autoplay"
+	autoplay.set_script(load("res://demo/autoplay.gd"))
+	root.add_child(autoplay)
+	autoplay.way = way
+	autoplay.camera = camera
+
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "HUD"
 	root.add_child(layer)
@@ -137,7 +144,7 @@ func _init() -> void:
 	root.add_child(loading)
 	loading.way = way
 
-	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, layer, label, loading]:
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, autoplay, layer, label, loading]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

@@ -30,6 +30,7 @@ func _check(what: String, passed: bool) -> void:
 func _run() -> void:
 	var scene: Node = load("res://demo/demo.tscn").instantiate()
 	scene.get_node("Loading").free()
+	scene.get_node("Autoplay").free()
 	_way = scene.get_node("Way")
 	for part: String in ["Trees", "Towns", "Clouds"]: # Slow to start, and not needed.
 		_way.get_node(part).free()
