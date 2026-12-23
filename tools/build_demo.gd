@@ -132,9 +132,8 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	var loading: WayLoadingScreen = WayLoadingScreen.new()
-	loading.name = "Loading"
-	loading.picture = load("res://LuvDGodot.png")
+	# Its own scene too: the title page uses it as well.
+	var loading: WayLoadingScreen = load("res://demo/loading.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	root.add_child(loading)
 	loading.way = way
 

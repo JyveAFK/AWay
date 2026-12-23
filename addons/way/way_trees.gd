@@ -83,7 +83,6 @@ var _far_materials: Array[Material] = [null, null, null]
 var _materials: Array[ShaderMaterial] = [] # Every tree material.
 var _models_until: float = 0.0 # Metres from the camera.
 var _clock: float = 0.0
-var _baking: int = 0 # Kinds of tree whose impostors are not finished.
 var _baked: Array[float] = [0.0, 0.0, 0.0] # How much of each kind's impostors is done, from 0 to 1.
 
 
@@ -223,7 +222,8 @@ func _level_of(size: float) -> int:
 func _prepare_trees() -> void:
 	var sources: Array[Mesh] = [conifer_mesh, broadleaf_mesh, palm_mesh]
 	var ground: ShaderMaterial = _way.ground_material as ShaderMaterial
-	for kind: int in 3:
+	for kind: int in 3: # One after the other, so no frame has to do much.
+		await get_tree().process_frame
 		var own: bool = sources[kind] != null
 		var source: Mesh = sources[kind] if own else WayTreeModels.make(kind)
 		_models[kind] = _fading_copy(source)
@@ -234,10 +234,8 @@ func _prepare_trees() -> void:
 			if colour.a > 0.0: # Seen from above there are gaps between crowns, and shade in them.
 				ground.set_shader_parameter(_CANOPY[kind], (colour * 0.4).linear_to_srgb())
 		if impostors and DisplayServer.get_name() != "headless":
-			_baking += 1
-			_bake(kind, source) # No await: all three are baked side by side.
-	while _baking > 0:
-		await get_tree().process_frame
+			await _bake(kind, source)
+		_baked[kind] = 1.0
 	for m: ShaderMaterial in _materials:
 		_way.add_material(m)
 
@@ -251,11 +249,11 @@ func _bake(kind: int, source: Mesh) -> void:
 	baker.collapse_empty = impostor_collapse_empty
 	baker.blend_padding = impostor_blend
 	baker.bake_normals = impostor_normal_map
+	baker.only_layout = impostor_layout
 	baker.progress.connect(func(stage: String, done: int, total: int) -> void:
 		var stages: Array[String] = ["rendering views", "rendering normals", "fitting layouts", "done"]
 		_baked[kind] = minf((float(stages.find(stage)) + float(done) / float(total)) / 3.0, 1.0))
 	var baked: WayImpostor = await baker.bake(source, self)
-	_baking -= 1
 	if baked == null:
 		push_warning("WayTrees: baking impostors failed, so distant trees are models.")
 		return

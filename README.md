@@ -3,7 +3,11 @@
 An endless straight tube with land all round the inside, lit from its centre line, after the Way in
 Greg Bear's *Eon*. Godot 4.8, Forward+.
 
-Open the project and press Play. A loading screen stays up until everything around the start is made.
+Open the project and press Play. On the title page, set the seed (another seed is another land), and turn clouds and
+trees on or off. Start brings up a loading screen, until everything around the start is made. What is off is never made,
+so it loads faster. K can still turn the clouds on later.
+
+To skip the title page, open `demo/demo.tscn` and run that scene (F6).
 
 | Key | Does |
 | --- | --- |
@@ -91,7 +95,7 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `cap_scene` | Your own scene instead of the whole cap |
 | | `works_material`, `rock_material`, `chamber_light_material` | Your own materials |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
-| `Loading` | `picture`, `background`, `bar_color` | Your own loading picture and colours |
+| `demo/loading.tscn` | `picture`, `background`, `bar_color` | Your own loading picture and colours |
 | | `fade_time`, `settle_frames` | How long it takes to fade, and how many frames of the finished scene are drawn behind it first |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
 
@@ -177,6 +181,8 @@ It also runs in the Compatibility renderer, which web exports use. To see it on 
 
 - Colours are darker and stronger there than in Forward+, and the haze is thinner, because that renderer
   adds up light differently.
+- Shaders compile a few at a time behind the loading screen, and the distant trees are baked in small steps, because a web
+  page freezes while it works on one thing for long.
 - For the web, turn on Thread Support in the export options if your host sends the cross-origin isolation
   headers it needs. Without it the land is built on the main thread, which can stutter.
 
