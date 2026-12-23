@@ -7,7 +7,8 @@ code is worth reusing.
 **Status, 23 December 2026: all four steps of the suggested order are built, with lakes added to step 2.
 Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Clouds round the tube, adapted from WebSDFCloud, were added on 23 December, then their `spin`, the rest of the tree impostor settings, the F3 read-out and a fix for
 rainbow trees in Compatibility. Wind, a centre line hum and lake water sounds came next. Buildings, trees and
-the city are solid, and the city has its own gravity towards its hub. Do not build anything more until Jyve says "build".**
+the city are solid, and the city has its own gravity towards its hub. The end cap has an opening onto a passage
+towards the earlier chambers, which are not built. Do not build anything more until Jyve says "build".**
 
 ## The idea
 
@@ -199,7 +200,8 @@ Ask Jyve when each one matters. The suggestion is what to assume until then.
 1. **How big is the city, and how fast does it move?** Answered: both are settings, 1 km and parked to start.
 2. **With the gravity option off, what happens?** Answered: weightless.
 3. **Does gravity fade near the centre line?** Answered: yes, over 1500 m, as a setting.
-4. **What does the end cap look like?** Suggest a plain rock wall, with a slot for Jyve's own scene.
+4. **What does the end cap look like?** Answered: rock, with a terraced opening round the centre line and slots
+   for Jyve's own cap and chamber.
 5. **Rivers and lakes?** Suggest lakes first; the tunnel's river code does not fit here.
 6. **How far should you see?** Decide by eye and by frame rate in the first build.
 
