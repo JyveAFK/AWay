@@ -26,6 +26,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   `way.physics.gravity_at()` for the pull and `up_at()` for which way is up: both know about the city.
 - The city has its own gravity towards its hub (`WayCity.gravity_share()`). `WayPhysics` makes it solid, keeps that
   where the city is, and carries along what is in it. Each physics frame: city, `WayPhysics`, then the bodies.
+- `WaySound`, also a child, works out each frame how loud the wind, the hum and the water are where the camera is.
+  Flying things tell it their airspeed through the group `way_flyer`.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -54,6 +56,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
+| `way_sound.gd` | Wind, centre line hum and lake water: how loud, and from which side. | World (the gap in the line), settings (where the lakes are) |
+| `way_sound_maker.gd` | Makes the three built-in loops at the start. Runs on worker threads. | Used by the sound |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
@@ -87,7 +91,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
 - `glider.gd`: the hang glider: launching, flying, landing and its chase view. Like the walker it carries the fly camera,
   which starts and stops it. Its feel comes from SolarPunkGlider. `glider_model.gd`: the built-in glider and pilot.
-- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), and K for the clouds.
+- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), K for the clouds and M for the sound.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
 
@@ -103,10 +107,11 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `solid_test.gd` | Buildings, trees and the city are solid where they are drawn; the city's gravity, walking there, being carried, leaving |
 | `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
+| `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The nine tests fail with an exit code.
+The ten tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -124,5 +129,6 @@ The nine tests fail with an exit code.
 - **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`.
+- **Sound:** `way_sound.gd` for when and how loud, `way_sound_maker.gd` for what it sounds like, then `sound_test.gd`.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
   shader and pass its material to `WayWorld.add_material()`.

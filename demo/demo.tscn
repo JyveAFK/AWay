@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://demo/walker.gd" id="12_wa1kr"]
 [ext_resource type="Script" path="res://demo/ball_thrower.gd" id="13_ba11s"]
 [ext_resource type="Script" path="res://demo/glider.gd" id="14_g1ide"]
+[ext_resource type="Script" path="res://addons/way/way_sound.gd" id="14_s0und"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_b0dy1"]
 radius = 0.4
@@ -57,6 +58,9 @@ script = ExtResource("11_ph4ys")
 
 [node name="Clouds" type="Node3D" parent="Way" unique_id=1530284417]
 script = ExtResource("11_cl0ud")
+
+[node name="Sound" type="Node3D" parent="Way" unique_id=1377204518]
+script = ExtResource("14_s0und")
 
 [node name="City" parent="Way" unique_id=1204417735 instance=ExtResource("10_c1ty0")]
 

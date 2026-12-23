@@ -21,6 +21,8 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		shown = not shown
+	if way != null and way.sound != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		way.sound.enabled = not way.sound.enabled
 	var clouds: WayClouds = _find_clouds()
 	if clouds != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K:
 		# Off, low, medium, high, off: to compare the frame rate.
@@ -45,17 +47,17 @@ func _process(_delta: float) -> void:
 	var state: String = "ready"
 	if way.is_loading():
 		state = "building cells %d / %d" % [_done, _total]
-	text = "%d fps   %s\nalong %.2f km   around %.0f°   height %.0f m   from centre line %.0f m   %s\ncells %d   waiting %d   kept %d (%.0f MB)   built %d\nbuilding %d of %d at once (target %s)   late frames %d\nbuildings near %d   feet to wall: %s   clouds: %s%s\n%s\n%s" % [
+	text = "%d fps   %s\nalong %.2f km   around %.0f°   height %.0f m   from centre line %.0f m   %s\ncells %d   waiting %d   kept %d (%.0f MB)   built %d\nbuilding %d of %d at once (target %s)   late frames %d\nbuildings near %d   feet to wall: %s   clouds: %s   sound: %s%s\n%s\n%s" % [
 		Engine.get_frames_per_second(), state,
 		way.get_along(p) / 1000.0, rad_to_deg(WayFrame.angle_of(p)), way.get_altitude(p), WayFrame.radius_of(p), _find_movement(),
 		way.get_cell_count(), way.get_pending_count(), way.get_cached_count(), way.get_cache_mb(), way.get_build_count(),
 		way.get_builder_count(), way.get_max_builders(),
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
-		"on" if camera.feet_to_wall else "off", _cloud_state(), _find_city(p),
+		"on" if camera.feet_to_wall else "off", _cloud_state(), _sound_state(), _find_city(p),
 		_find_gravity(p),
-		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   F3: hide this" if camera.is_walking()
-		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   F3: hide this" if camera.is_gliding()
-		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from the city   B: throw a ball   H: gravity   K: clouds   F3: hide this"]
+		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_walking()
+		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this" if camera.is_gliding()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from the city   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this"]
 
 
 func _find_movement() -> String:
@@ -93,6 +95,10 @@ func _find_clouds() -> WayClouds:
 func _cloud_state() -> String:
 	var clouds: WayClouds = _find_clouds()
 	return "off" if clouds == null or not clouds.enabled else ["low", "medium", "high"][clouds.quality]
+
+
+func _sound_state() -> String:
+	return "off" if way.sound == null or not way.sound.enabled else "on"
 
 
 func _count_buildings() -> int:

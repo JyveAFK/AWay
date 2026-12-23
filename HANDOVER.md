@@ -6,7 +6,7 @@ code is worth reusing.
 
 **Status, 23 December 2026: all four steps of the suggested order are built, with lakes added to step 2.
 Rivers are saved for later. The city is a placeholder in `city/city.tscn`, 1 km across and parked by default. See [CODEMAP.md](CODEMAP.md) for the code. Clouds round the tube, adapted from WebSDFCloud, were added on 23 December, then their `spin`, the rest of the tree impostor settings, the F3 read-out and a fix for
-rainbow trees in Compatibility. Buildings, trees and the city are solid,
+rainbow trees in Compatibility. Wind, a centre line hum and lake water sounds came next. Buildings, trees and the city are solid,
 and the city has its own gravity towards its hub. Do not build anything more until Jyve says "build".**
 
 ## The idea
