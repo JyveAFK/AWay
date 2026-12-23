@@ -100,6 +100,14 @@ func _init() -> void:
 	walker.camera = camera
 	camera.walker = walker
 
+	var glider: CharacterBody3D = CharacterBody3D.new()
+	glider.name = "Glider"
+	glider.set_script(load("res://demo/glider.gd"))
+	root.add_child(glider)
+	glider.way = way
+	glider.camera = camera
+	camera.glider = glider
+
 	var balls: Node3D = Node3D.new()
 	balls.name = "Balls"
 	balls.set_script(load("res://demo/ball_thrower.gd"))
@@ -120,7 +128,7 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, city, sun, world, camera, walker, body, balls, layer, label]:
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, city, sun, world, camera, walker, body, glider, balls, layer, label]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

@@ -15,6 +15,8 @@ Open the project and press Play.
 | Z C | Roll (it levels itself again while feet to the wall is on) |
 | F | Change between flying and walking |
 | W A S D, Shift, Space | While walking: walk, run, jump |
+| L | Glide: launch off the city, or from your feet while walking |
+| W S, A D, Q E | While gliding: nose down and up, bank, turn flat. F lets go and flies freely, L starts again |
 | B | Throw a ball, to see gravity at work |
 | H | Gravity on or off (off is weightless) |
 | F3 | Show or hide the debug read-out: frame rate, position, streaming and the keys |
@@ -62,6 +64,11 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `solid_ground`, `ground_reach` | Whether the land is solid, and how far around each thing |
 | `Walker` | `walk_speed`, `run_boost`, `jump_speed`, `eye_height` | How you walk |
 | | `drop_height` | Start walking from higher up than this and you drop from here instead |
+| `Glider` | `trim_speed`, `max_speed`, `glide_ratio`, `stall_speed` | How fast it goes, hands off and in a dive, how far it glides, and how slow it can go |
+| | `most_pull`, `max_bank_degrees`, `max_dive_degrees`, the `rate` settings | How tightly it turns, loops and dives, and how quickly it answers |
+| | `launch_speed`, `launch_climb_degrees` | The push at the start, and how steeply you leave from your feet |
+| | `invert_pitch` | W pulls up and S pushes down |
+| | `glider_scene`, `view_distance`, `bank_follow` | Your own glider, how far behind the camera is, and how much it leans |
 | `Way/EndCap` | `cap_scene` | Your own scene instead of the rock wall |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
@@ -96,6 +103,17 @@ under the `Buildings` node. To use your own, put it there and delete `Placeholde
 - Only the land is solid. You walk through buildings, trees and the city.
 - In deep water the walker swims. Other things sink to the bottom.
 - It also works with Jolt Physics, but there things at rest never go to sleep, so many of them cost more.
+
+## Gliding
+
+- L launches you off the top of the city, on the side nearest the camera. It is a long way down: hands off it
+  glides for the best part of an hour, so hold W and dive. A dive from the city takes about a minute.
+- Speed is height. Let go of the keys and it settles to a steady glide; pull S with plenty of speed and it loops.
+- Up fades out near the centre line, and swaps over as you cross it, so the glider rolls over gently by itself.
+  With gravity off (H) it flies where it points, and slowly loses speed.
+- Land anywhere level, or on water. When it stops you are walking, and L takes off again from there.
+- Your own `glider_scene` faces -Z, with its origin under the pilot's feet. If its root has
+  `pose(standing: bool, lean: float, delta: float)`, that is called every frame; lean is -1 (left) to 1 (right).
 
 ## Compatibility and web
 

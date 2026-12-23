@@ -79,8 +79,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 - `demo.tscn` (the main scene) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
-- `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking.
+- `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking and gliding.
 - `walker.gd`: walking, jumping and swimming. It carries the fly camera, so there is only one camera.
+- `glider.gd`: the hang glider: launching, flying, landing and its chase view. Like the walker it carries the fly camera,
+  which starts and stops it. Its feel comes from SolarPunkGlider. `glider_model.gd`: the built-in glider and pilot.
 - `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), and K for the clouds.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
@@ -94,11 +96,12 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world |
+| `glider_test.gd` | Launching, gliding, diving, looping, crossing the centre line, landing, moving back with the world |
 | `cloud_test.gd` | Blocks fit tubes of any width, jumps through clear air stay clear, amount, spin, moving the world back |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display) |
 
-The seven tests fail with an exit code.
+The eight tests fail with an exit code.
 
 ## Where to start for common jobs
 
@@ -112,6 +115,7 @@ The seven tests fail with an exit code.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
+- **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`.
 - **Something new that should be lit and hazed like the land:** include `way_light.gdshaderinc` in its
