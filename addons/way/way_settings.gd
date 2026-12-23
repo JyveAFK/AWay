@@ -16,7 +16,7 @@ extends Resource
 ## Biomes come from three slow noises that vary both along and around the tube: wet or dry
 ## (moisture_at()), cold or hot (temperature_at()) and wild or settled (settled_at()).
 
-@export var seed: int = 1
+@warning_ignore("shadowed_global_identifier") @export var seed: int = 1
 ## Metres across the tube, from ground to ground.
 @export_range(500.0, 50000.0, 100.0, "or_greater") var width: float = 10000.0
 ## About how many metres the biggest (most distant) cells should be in a tube 10 km across. The real size
@@ -235,7 +235,7 @@ func _setup(n: FastNoiseLite, offset: int, frequency: float, octaves: int, fract
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.seed = seed * 31 + offset * 1013
 	n.frequency = frequency
-	n.fractal_type = fractal
+	n.fractal_type = fractal as FastNoiseLite.FractalType
 	n.fractal_octaves = octaves
 
 

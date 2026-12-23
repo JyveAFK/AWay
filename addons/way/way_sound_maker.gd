@@ -68,6 +68,7 @@ static func make_water() -> AudioStreamWAV:
 	var lower: float = 0.0
 	var rumble: float = 0.0
 	for i: int in n + fade:
+		@warning_ignore("integer_division")
 		var level: float = minf(wash[(i % n) / coarse], 1.3)
 		# A stronger wash is brighter too. Taking away the lowest part leaves water, not wind.
 		low += (rng.randf_range(-1.0, 1.0) - low) * (0.08 + 0.22 * level)

@@ -148,6 +148,7 @@ func _sort_parts() -> void:
 
 
 func _show_part() -> void:
+	@warning_ignore("shadowed_variable_base_class")
 	for show: Callable in _parts.pop_back():
 		if show.is_valid():
 			show.call()

@@ -187,6 +187,7 @@ func _add_site() -> void:
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_colors = true
 		multi.mesh = _library[key.x][key.y]
+		@warning_ignore("integer_division")
 		multi.instance_count = buffer.size() / WayTownPlan.FLOATS
 		multi.buffer = buffer
 		total += multi.instance_count

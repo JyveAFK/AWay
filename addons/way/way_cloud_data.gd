@@ -6,7 +6,7 @@ extends Resource
 ##
 ## The settings here only matter to the bake: change them, then bake again.
 
-@export var seed: int = 1
+@warning_ignore("shadowed_global_identifier") @export var seed: int = 1
 
 @export_group("Clouds")
 ## Big clouds in the block, each a heap of puffs.

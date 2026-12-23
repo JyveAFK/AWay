@@ -9,6 +9,7 @@ func _init() -> void:
 	print("save settings: ", ResourceSaver.save(settings, "res://demo/way_settings.tres"))
 	settings = load("res://demo/way_settings.tres")
 
+	@warning_ignore("shadowed_variable_base_class")
 	var root: Node3D = Node3D.new()
 	root.name = "Demo"
 

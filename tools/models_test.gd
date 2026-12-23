@@ -253,6 +253,7 @@ func _picture(a: Color, b: Color) -> ImageTexture:
 	var image: Image = Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
 	for y: int in 64:
 		for x: int in 64:
+			@warning_ignore("integer_division")
 			image.set_pixel(x, y, a if (x / 8 + y / 8) % 2 == 0 else b)
 	return _texture(image)
 
@@ -261,7 +262,9 @@ func _bricks() -> ImageTexture:
 	var image: Image = Image.create_empty(256, 256, false, Image.FORMAT_RGB8)
 	for y: int in 256:
 		for x: int in 256:
+			@warning_ignore("integer_division")
 			var joint: bool = y % 8 == 0 or (x + (y / 8 % 2) * 8) % 16 == 0
+			@warning_ignore("integer_division")
 			image.set_pixel(x, y, Color(0.75, 0.7, 0.62) if joint else Color(0.62, 0.36, 0.26).lightened(WayHash.unit((x + (y / 8 % 2) * 8) / 16, y / 8, 1) * 0.25))
 	return _texture(image)
 
@@ -270,6 +273,7 @@ func _bumps() -> ImageTexture:
 	var heights: Image = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
 	for y: int in 256:
 		for x: int in 256:
+			@warning_ignore("integer_division")
 			heights.set_pixel(x, y, Color.BLACK if y % 8 == 0 or (x + (y / 8 % 2) * 8) % 16 == 0 else Color.WHITE)
 	heights.bump_map_to_normal_map(2.0)
 	return _texture(heights)
