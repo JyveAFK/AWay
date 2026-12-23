@@ -243,6 +243,7 @@ func _test_trees() -> void:
 			for p: Vector3 in faces:
 				room = room.expand(p)
 			var drawn: AABB = _way.trees._models[kind].get_aabb()
+			@warning_ignore("integer_division")
 			_check("kind %d %s: %d triangles, %.2f wide and %.2f tall, of %.2f" % [kind, "with crown" if crowns else "trunk", faces.size() / 3, maxf(room.size.x, room.size.z), room.end.y, maxf(drawn.size.x, drawn.size.z)],
 				room.end.y <= 1.0 and faces.size() / 3 < 400 and (maxf(room.size.x, room.size.z) > maxf(drawn.size.x, drawn.size.z) * 0.6 if crowns else maxf(room.size.x, room.size.z) < 0.2))
 

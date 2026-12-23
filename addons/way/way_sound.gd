@@ -208,6 +208,7 @@ func _look_for_water(p: Vector3) -> void:
 			_towards = Vector3.ZERO
 			_weight = 0.0
 			_shore = false
+		@warning_ignore("integer_division")
 		var out: float = _RINGS[0 if _look == 0 else 1 + (_look - 1) / _SPOKES] * water_reach
 		var way_out: Vector2 = Vector2.from_angle(TAU * float(_look % _SPOKES) / _SPOKES) * out
 		var angle: float = _way.angle_of(p) + way_out.x / level

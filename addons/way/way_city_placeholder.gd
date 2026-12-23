@@ -6,7 +6,7 @@ extends Node3D
 ## Its boxes are solid, through get_solid_faces().
 ## Delete this node from city.tscn once there are real buildings beside it.
 
-@export var seed: int = 1
+@warning_ignore("shadowed_global_identifier") @export var seed: int = 1
 ## Metres from one tower to the next. Smaller = more towers.
 @export_range(20.0, 200.0) var tower_spacing: float = 45.0
 ## Replaces the built-in material. The instance colour's alpha is 0.5 where there are windows.
@@ -86,9 +86,12 @@ func _add_towers(size: float) -> void:
 	var rows: int = clampi(roundi(size * 0.94 / tower_spacing), 12, _MOST)
 	var plot: Vector2 = Vector2(TAU * drum / float(around), size * 0.94 / float(rows))
 	var most: float = size * 0.5 - drum
+	@warning_ignore("integer_division")
 	var tallest: int = around * (rows / 2) + rng.randi() % around # This one makes the full size.
 	for i: int in around * rows:
+		@warning_ignore("integer_division")
 		var angle: float = TAU * (float(i % around) + 0.5 * float(i / around % 2)) / float(around) # Every other row half a plot over.
+		@warning_ignore("integer_division")
 		var z: float = (float(i / around) + 0.5) * plot.y - size * 0.47
 		var share: float = 1.0 - pow(absf(z) / (size * 0.5), 1.5)
 		var place: Vector3 = WayFrame.point(angle, drum, z)
