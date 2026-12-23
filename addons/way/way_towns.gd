@@ -27,6 +27,7 @@ var _plan: WayTownPlan
 var _plan_site: Vector2i
 var _looked_from: Vector3 = Vector3(INF, INF, INF)
 var _building_count: int = 0
+var _waiting_most: int = 0 # Sites found the last time it looked around.
 
 
 func _ready() -> void:
@@ -82,6 +83,16 @@ func is_loading() -> bool:
 	return is_processing() and (_task >= 0 or not _waiting.is_empty() or _looked_from.x == INF)
 
 
+## How many of the sites last found are laid out, from 0 to 1.
+func get_load_progress() -> float:
+	if not is_loading():
+		return 1.0
+	if _looked_from.x == INF:
+		return 0.0
+	var left: int = _waiting.size() + (1 if _task >= 0 else 0)
+	return clampf(1.0 - float(left) / float(maxi(_waiting_most, 1)), 0.0, 0.99)
+
+
 func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
@@ -127,6 +138,7 @@ func _look_around(p: Vector3) -> void:
 			if distance < reach and not _sites.has(site) and not (_task >= 0 and site == _plan_site):
 				distances[site] = distance
 				_waiting.append(site)
+	_waiting_most = _waiting.size()
 	_waiting.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return distances[a] > distances[b])
 	for site: Vector2i in _sites.keys():
 		var far: float = _site_middle(site).distance_to(p)

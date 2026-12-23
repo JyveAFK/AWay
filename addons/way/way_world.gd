@@ -302,6 +302,13 @@ func is_loading() -> bool:
 	return _last_select.x == INF or not _queue.is_empty() or not _running.is_empty()
 
 
+## How much of the current batch of cells is built, from 0 to 1.
+func get_load_progress() -> float:
+	if not is_loading():
+		return 1.0
+	return minf(float(_batch_done) / float(maxi(_batch_total, 1)), 0.99)
+
+
 func get_cell_count() -> int:
 	return _nodes.size()
 

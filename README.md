@@ -3,7 +3,7 @@
 An endless straight tube with land all round the inside, lit from its centre line, after the Way in
 Greg Bear's *Eon*. Godot 4.8, Forward+.
 
-Open the project and press Play.
+Open the project and press Play. A loading screen stays up until everything around the start is made.
 
 | Key | Does |
 | --- | --- |
@@ -87,11 +87,17 @@ run is slower while shaders compile, and each start spends a moment baking the d
 | | `cap_scene` | Your own scene instead of the whole cap |
 | | `works_material`, `rock_material`, `chamber_light_material` | Your own materials |
 | `Sun` | colour, energy | How brightly the land is lit, all the way round |
+| `Loading` | `picture`, `background`, `bar_color` | Your own loading picture and colours |
+| | `fade_time`, `settle_frames` | How long it takes to fade, and how many frames of the finished scene are drawn behind it first |
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
 
 Most settings are read once, at the start: change them, then press Play. The `Physics` and `Walker` ones can be
 changed while it runs, and so can the clouds' and the sound's, except where the inspector says otherwise. Deleting the `Water`,
-`Trees`, `Towns`, `Clouds`, `Sound` or `City` node removes that part.
+`Trees`, `Towns`, `Clouds`, `Sound` or `City` node removes that part. Without the `Loading` node the scene shows at
+once and fills in as you watch.
+
+The same picture shows while Godot itself starts, before the progress bar can. That one is set in Project Settings >
+Application > Boot Splash.
 
 If it runs slowly, press K to see what the clouds cost. Then try these: the clouds' `resolution_scale` 0.35, `tree_detail_boost` 0, `tree_grid` 14, then `view_distance`.
 

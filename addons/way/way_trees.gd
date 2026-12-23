@@ -74,6 +74,7 @@ var _materials: Array[ShaderMaterial] = [] # Every tree material.
 var _models_until: float = 0.0 # Metres from the camera.
 var _clock: float = 0.0
 var _baking: int = 0 # Kinds of tree whose impostors are not finished.
+var _baked: Array[float] = [0.0, 0.0, 0.0] # How much of each kind's impostors is done, from 0 to 1.
 
 
 func _ready() -> void:
@@ -94,6 +95,11 @@ func _process(delta: float) -> void:
 	_clock += delta
 	for m: ShaderMaterial in _materials:
 		m.set_shader_parameter("tree_clock", _clock)
+
+
+## How much of the start-up work is done, from 0 to 1.
+func get_load_progress() -> float:
+	return 1.0 if is_ready else minf((_baked[0] + _baked[1] + _baked[2]) / 3.0, 0.99)
 
 
 ## For the cell builders, or null when no trees are wanted.
@@ -228,6 +234,9 @@ func _bake(kind: int, source: Mesh) -> void:
 	baker.collapse_empty = impostor_collapse_empty
 	baker.blend_padding = impostor_blend
 	baker.bake_normals = impostor_normal_map
+	baker.progress.connect(func(stage: String, done: int, total: int) -> void:
+		var stages: Array[String] = ["rendering views", "rendering normals", "fitting layouts", "done"]
+		_baked[kind] = minf((float(stages.find(stage)) + float(done) / float(total)) / 3.0, 1.0))
 	var baked: WayImpostor = await baker.bake(source, self)
 	_baking -= 1
 	if baked == null:

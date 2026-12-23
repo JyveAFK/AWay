@@ -132,7 +132,13 @@ func _init() -> void:
 	label.way = way
 	label.camera = camera
 
-	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, layer, label]:
+	var loading: WayLoadingScreen = WayLoadingScreen.new()
+	loading.name = "Loading"
+	loading.picture = load("res://LuvDGodot.png")
+	root.add_child(loading)
+	loading.way = way
+
+	for node: Node in [way, line, cap, water, trees, towns, physics, clouds, sound, city, sun, world, camera, walker, body, glider, balls, layer, label, loading]:
 		node.owner = root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(root))

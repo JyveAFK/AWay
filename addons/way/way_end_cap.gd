@@ -91,6 +91,11 @@ func _exit_tree() -> void:
 		_task = -1
 
 
+## True while the built-in cap is still being made.
+func is_loading() -> bool:
+	return _task >= 0
+
+
 func _place() -> void:
 	position.z = -_way.get_origin()
 

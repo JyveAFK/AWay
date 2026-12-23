@@ -194,7 +194,7 @@ func _process(delta: float) -> void:
 	_drifted += drift * delta
 	_turned += turn_now
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var on: bool = enabled and amount > 0.0 and is_visible_in_tree() and camera != null
+	var on: bool = enabled and amount > 0.0 and is_visible_in_tree() and camera != null and not get_viewport().disable_3d
 	_sheet.visible = on
 	if not on:
 		if _last_valid:
