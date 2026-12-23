@@ -10,10 +10,14 @@ so it loads faster. K can still turn the clouds on later.
 Touch nothing for 5 seconds and the camera swoops down and flies along the Way by itself, 150 feet up, over the hills. The first key,
 click or mouse movement stops it there and you have the controls. To see it again, start again.
 
+Escape pauses, with a menu to go on, change the options, or go back to the title page for another seed or size. It
+still has the ones you used last, until you close the game.
+
 To skip the title page, open `demo/demo.tscn` and run that scene (F6).
 
 | Key | Does |
 | --- | --- |
+| Escape | The menu: pause, options, back to the title page |
 | Right mouse button, or Tab | Look around |
 | W A S D, Q E | Fly, down and up |
 | Shift, mouse wheel | Go 8 times faster, change speed |
@@ -31,6 +35,26 @@ To skip the title page, open `demo/demo.tscn` and run that scene (F6).
 
 Lakes, farmland, forests, snow, desert and small towns change both along the Way and around it. The first
 run is slower while shaders compile, and each start spends a moment baking the distant trees.
+
+## Options
+
+The same page opens from the title page and from the Escape menu. Changes count at once and are kept for next time,
+in `options.cfg` in the project's user data folder (in the browser, for a web build).
+
+| Option | What it does |
+| --- | --- |
+| Master, wind, centre line hum, water | How loud. 100% is what is set on `Way/Sound` |
+| Look sensitivity | How far the view turns with the mouse |
+| Glider: W up, S down | The other way round from usual |
+| Cloud quality | The same as K, without off |
+| Detail | How far you see, how fine the ground is far away, and how many trees there are. Medium is what is set in the scene. It counts from the next Start |
+| Render scale | Draws the 3D view and the clouds with fewer pixels, and the menus as sharp as ever. Try it first if it runs slowly |
+| Glider camera | How far behind the glider the camera is. Medium is what is set on `Glider` |
+| Fullscreen | Not in a browser, which has its own |
+| Autoplay flight | Whether it flies by itself when you touch nothing at the start |
+
+An option you never touched leaves the scene as you set it up. Once you have, it wins over the inspector: delete
+`options.cfg` to go back.
 
 ## Your own models
 

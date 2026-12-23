@@ -34,6 +34,7 @@ func _count_hidden(scene: Node) -> int:
 
 ## Presses Start on the title page, with clouds and trees both on or both off.
 func _test_title(on: bool) -> void:
+	WayOptions.last_start.clear() # Or it remembers the time before.
 	var title: Control = load("res://demo/title.tscn").instantiate()
 	root.add_child(title)
 	current_scene = title

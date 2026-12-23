@@ -19,6 +19,8 @@ extends Camera3D
 @export var calm_radius: float = 500.0
 ## How quickly the camera levels itself. Higher = quicker.
 @export var level_rate: float = 1.6
+## How far the view turns with the mouse, here and while walking and gliding. 1 = as usual.
+@export_range(0.1, 5.0, 0.05) var look_sensitivity: float = 1.0
 
 const _LOOK: float = 0.0025
 const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down, in radians.
@@ -36,14 +38,14 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			_set_looking(event.pressed)
+			set_looking(event.pressed)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			speed *= 1.25
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			speed /= 1.25
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_TAB:
-			_set_looking(not _looking)
+			set_looking(not _looking)
 		elif event.keycode == KEY_G:
 			feet_to_wall = not feet_to_wall
 		elif event.keycode == KEY_F and _gliding:
@@ -54,12 +56,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_gliding(true)
 	elif event is InputEventMouseMotion and _looking:
 		if _gliding:
-			glider.look(event.relative)
+			glider.look(event.relative * look_sensitivity)
 		else:
-			look(event.relative)
+			look(event.relative * look_sensitivity)
 
 
-func _set_looking(on: bool) -> void:
+## Holds the mouse for looking about, or lets go of it.
+func set_looking(on: bool) -> void:
 	_looking = on
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 

@@ -38,6 +38,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   shows one kind of thing at a time behind its cover, so that shaders compile a few at a time.
 - The project opens on `demo/title.tscn`, which is small. Start puts up the loading screen (`standby`), loads
   `demo/demo.tscn`, sets the choices on it and calls `begin()`.
+- `WayOptions` (static) keeps the options and saves them. `WayOptionsPage` changes them, on the title page and in the Escape
+  menu. `demo/game_menu.gd` puts them to use on the Way, `title.gd` the detail, before the Way is in the scene.
 - Wide tubes: `WayWorld.get_look_scale()` is how much further you see than at 10 km (`haze_scaling`), and
   `WaySettings.get_extra_levels()` how much bigger the biggest cells are, so that this takes few more cells. Use
   `get_view_distance()` and `get_levels()`, not the settings `view_distance` and `max_lod`.
@@ -110,7 +112,9 @@ again. It adds the Models dock to the editor.
 
 ## `demo/`
 
-- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, size, clouds and trees on or off, Start.
+- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, seed, size, clouds and trees on or off, Start, Options.
+- `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
+- `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept, with its defaults and the three levels of detail.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
 - `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
@@ -140,11 +144,12 @@ again. It adds the Models dock to the editor.
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind against speed, hum by the line, water by a lake, moving the world back |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
+| `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size |
 
-The fifteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The sixteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
@@ -166,6 +171,7 @@ The fifteen tests fail with an exit code. Untick "Use my models" in the Models d
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.
 - **How the glider flies:** `_fly()` and `_drag()` in `demo/glider.gd`, then `glider_test.gd`.
+- **A new option:** `DEFAULTS` in `demo/way_options.gd`, a row in `_ready()` in `options_page.gd`, and `_apply()` in `game_menu.gd`. Then `menu_test.gd`.
 - **The flight at the start:** `demo/autoplay.gd`, then `autoplay_test.gd`.
 - **Clouds:** the settings in `way_clouds.gd`; their shapes in `way_cloud_data.gd` and `way_cloud_baker.gd`, then
   bake; their light in `way_cloud_march.gdshader`. Turn on `show_steps` to see where the time goes. Then `cloud_test.gd`
