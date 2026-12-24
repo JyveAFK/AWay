@@ -11,7 +11,7 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D cloud_image : filter_nearest, repeat_disable;
 uniform ivec2 color_size = ivec2(8, 8);
 uniform float shadows = 0.5;
-uniform float shadows_until = 1.0e9; // Metres away. Beyond, a Ringworld's land is painted with cloud (way_cloud_far.gdshaderinc).
+uniform float shadows_until = 1.0e9; // Metres away. On a Ringworld, where the clouds end: further off shadows would be specks, also on the sky.
 
 // Metres above the tube wall between which shadows fade out. Higher than any land there is only the end cap,
 // where the shadow of a cloud beside it runs all the way down: in a wide tube that is a streak many kilometres long.
