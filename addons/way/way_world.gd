@@ -322,6 +322,16 @@ func keep_inside(p: Vector3, clearance: float) -> Vector3:
 	return p
 
 
+## Slows a move that comes near a limit of the world, before keep_inside() stops it there. The Way has none.
+func ease_move(_from: Vector3, to: Vector3, _clearance: float) -> Vector3:
+	return to
+
+
+## Metres of clear air round a scene position, at least: down to the ground, and in a Ringworld to its walls and roof.
+func get_room(p: Vector3) -> float:
+	return get_altitude(p)
+
+
 ## Gives a material the light and haze values now and whenever they change. Its shader should
 ## include way_light.gdshaderinc.
 func add_material(material: ShaderMaterial) -> void:

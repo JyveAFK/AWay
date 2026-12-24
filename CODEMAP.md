@@ -46,8 +46,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   `WaySettings.get_extra_levels()` how much bigger the biggest cells are, so that this takes few more cells. Use
   `get_view_distance()` and `get_levels()`, not the settings `view_distance` and `max_lod`.
 - The Ringworld (`demo/ring.tscn`) is `WayRing`, a `WayWorld` that is very wide and cut very short: you go round it, and along
-  (Z) is from edge to edge, 0 in the middle. It overrides which big cells there are (`_find_roots()`), the edges (`keep_off_start()`) and
-  the haze, and adds the far arch: the big cells once more with few points, hidden where the real land is. In the shaders,
+  (Z) is from edge to edge, 0 in the middle. It overrides which big cells there are (`_find_roots()`), the edges (`keep_off_start()`),
+  the limit to how high you get (`get_ceiling()`, `ease_move()`) and the haze, and adds the far arch: the big cells once more with few points,
+  hidden where the real land is, and painted from one picture of the whole ring (`_paint_arch()`). In the shaders,
   `ring_half` above 0 means a ring. So far round, metres are too coarse for the ground's textures and fields, so each cell counts from
   near itself (`WaySettings.around_start()`, `around_from` in the shaders).
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
@@ -96,6 +97,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_ring_settings.gd` | `WaySettings` for a ring: the width of the land, and cells that fit between its edges. | Extends `way_settings.gd` |
 | `way_ring_light.gd` | The one light in the middle, and turning the scene's light. | Ring, `way_ring_light.gdshader` |
 | `way_ring_sky.gd` | The stars, on a ball round the camera. | Ring, `way_ring_sky.gdshader` |
+| `way_ring_walls.gd` | The side walls, the clear roof and its ribs: one piece of eight ribs, shown many times round the ring. Tells the ring where they are (`set_shell()`). | Ring, `way_ring_wall.gdshader`, `way_ring_roof.gdshader`, `way_ring_roof_outside.gdshader` |
 | `way_ring_water.gd` | The lakes near you: a piece of curved sheet that follows the camera. | Extends `way_water.gd` |
 
 **`impostor/`** (distant trees, from NoisyTerrain): `way_impostor_baker.gd` renders a tree from many views,
@@ -117,6 +119,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   `way_chamber_light` (end cap: rock, stonework, and the light at the end of its passage), `way_line` (the line),
   `way_far_end` (plain haze closing the view).
 - `way_ring_sky` (stars and air) and `way_ring_light` (the light) of the Ringworld. Its air is `ring_air()` in `way_light.gdshaderinc`.
+- `way_ring_wall` (the Ringworld's walls and ribs), `way_ring_roof` and `way_ring_roof_outside` (its roof from below, and from outside on the far side)
+  with `way_ring_roof.gdshaderinc` (what those two share), `way_ring_shell.gdshaderinc` (what all of them share).
 
 ## `addons/model_override/`
 
@@ -154,7 +158,7 @@ again. It adds the Models dock to the editor.
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
-| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its edges, moving the world, the lakes, and opening it from the title page |
+| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, moving the world, the lakes, and opening it from the title page |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
@@ -174,7 +178,7 @@ again. It adds the Models dock to the editor.
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
-| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld |
+| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--open` leaves out its roof) |
 
 The nineteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
@@ -194,7 +198,7 @@ The nineteen tests fail with an exit code. Untick "Use my models" in the Models 
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
-- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, then `ring_test.gd`.
+- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, then `ring_test.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.

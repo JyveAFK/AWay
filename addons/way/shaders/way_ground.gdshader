@@ -47,6 +47,13 @@ uniform vec3 tree_shade_color : source_color = vec3(0.27, 0.23, 0.16); // Multip
 uniform float tree_shade_strength = 0.0;
 uniform float tree_shade_distance = 400.0;
 
+// The far arch of a Ringworld, painted from two pictures of the whole ring: see _paint_arch() in WayRing.
+uniform sampler2D arch_land : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D arch_shape : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float arch_scale = 0.0; // Points per metre.
+uniform float arch_height = 1500.0;
+instance uniform float arch_from = -1.0; // Metres round the ring from which UV.y counts. Below 0: not the arch.
+
 varying vec3 world_pos;
 varying float tree_shade;
 varying vec3 world_normal;
@@ -95,12 +102,33 @@ void fragment() {
 	vec3 bump = texture(detail_normal, ground / 32.0).rgb * 2.0 - 1.0;
 	n = normalize(n + (across * bump.x + vec3(0.0, 0.0, bump.y)) * 0.35 * smoothstep(500.0, 30.0, dist));
 
-	float slope = 1.0 - dot(n, up);
-	float moist = COLOR.r + (n_big - 0.5) * 0.25 + (n_mid - 0.5) * 0.1;
-
+	vec4 land = COLOR; // Moisture, forest, farmland, temperature.
 	float height = way_radius - length(way_out(world_pos));
 	float above = height - water_height; // Metres above the water.
-	float warm = COLOR.a + (n_big - 0.5) * 0.06 + (n_mid - 0.5) * 0.03;
+	float wet = step(above, 0.0);
+	float beach_share = 1.0;
+	if (arch_from >= 0.0) {
+		vec2 points = vec2(textureSize(arch_land, 0));
+		vec2 at = vec2(arch_from + UV.y, world_pos.z - ring_middle + ring_half) * arch_scale + 0.5;
+		// Partly from further off, which takes the edge off the patches.
+		land = mix(texture(arch_land, at / points), texture(arch_land, at / points, 2.5), 0.6);
+		vec3 shape = texture(arch_shape, at / points).rgb;
+		float soft = clamp(max(length(dFdx(at)), length(dFdy(at))) * 0.5, 0.05, 0.5);
+		wet = smoothstep(0.5 - soft, 0.5 + soft, shape.r);
+		height = shape.g * arch_height;
+		n = normalize(up * shape.b + across * sqrt(max(1.0 - shape.b * shape.b, 0.0)));
+		above = 100.0; // Beaches are too small to see.
+	} else if (ring_half > 0.0) {
+		// So far away, shores and beaches can be smaller than a pixel: they fade instead of breaking up into dots.
+		float step_up = max(fwidth(above), 0.001);
+		wet = smoothstep(step_up * 0.5, -step_up * 0.5, above);
+		beach_share = clamp(4.0 / step_up, 0.0, 1.0);
+	}
+
+	float slope = 1.0 - dot(n, up);
+	float moist = land.r + (n_big - 0.5) * 0.25 + (n_mid - 0.5) * 0.1;
+
+	float warm = land.a + (n_big - 0.5) * 0.06 + (n_mid - 0.5) * 0.03;
 	float hot = smoothstep(0.52, 0.64, warm);
 
 	vec3 sand = mix(sand_color_a, sand_color_b, n_big);
@@ -114,14 +142,14 @@ void fragment() {
 	// Forest: the floor under trees that are drawn, the canopy of those that are not.
 	float tree_far = 1.0 - tree_drawn_share(tree_metric(world_pos));
 	vec3 canopy = mix(conifer_color, broadleaf_color, smoothstep(0.36, 0.41, warm));
-	canopy = mix(canopy, autumn_color, tree_autumn(COLOR.a) * 0.75);
+	canopy = mix(canopy, autumn_color, tree_autumn(land.a) * 0.75);
 	canopy = mix(canopy, palm_color, smoothstep(0.58, 0.63, warm)) * (0.4 + 0.7 * n_mid + 0.5 * n_big);
 	// Broken forest edges and clearings, rather than a smooth blend.
-	float trees_here = smoothstep(0.35, 0.6, COLOR.g + (n_big - 0.5) * 0.7 + (n_mid - 0.5) * 0.6);
+	float trees_here = smoothstep(0.35, 0.6, land.g + (n_big - 0.5) * 0.7 + (n_mid - 0.5) * 0.6);
 	vec3 wood_floor = forest_floor_color * (0.7 + 0.6 * n_mid);
 	colour = mix(colour, mix(wood_floor, canopy, tree_far), trees_here * mix(0.75, 0.9, tree_far));
 
-	float farm = smoothstep(0.42, 0.52, COLOR.b + (n_mid - 0.5) * 0.12);
+	float farm = smoothstep(0.42, 0.52, land.b + (n_mid - 0.5) * 0.12);
 	if (farm > 0.0) {
 		vec2 field_at = vec2(UV.y, world_pos.z - way_start);
 		colour = mix(colour, farm_ground(field_at, ground, n_fine, n_mid, canopy, tree_far), farm);
@@ -140,7 +168,7 @@ void fragment() {
 
 	// Shores: a strip of beach, then the lake bed.
 	float shore = above + (n_mid - 0.5) * 2.5;
-	colour = mix(beach_color * (0.85 + 0.3 * n_fine), colour, smoothstep(1.2, 3.0, shore + slope * 20.0));
+	colour = mix(beach_color * (0.85 + 0.3 * n_fine), colour, max(smoothstep(1.2, 3.0, shore + slope * 20.0), 1.0 - beach_share));
 	colour = mix(lake_bed_color, colour, smoothstep(-4.0, 0.0, shore));
 
 	if (town_spot.z > 0.01) {
@@ -166,7 +194,7 @@ void fragment() {
 	}
 
 	vec3 mirror = vec3(0.0); // What a far lake reflects: much the same as in way_water.gdshader.
-	float painted = water_painted(dist) * step(above, 0.0);
+	float painted = water_painted(dist) * wet;
 	if (painted > 0.0) {
 		float shine = 0.02 + 0.98 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - world_pos), up), 0.0, 1.0), 5.0);
 		colour = mix(colour, water_color * (1.0 - shine), painted);

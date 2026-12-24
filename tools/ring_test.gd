@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks the Ringworld: land all the way round with no holes, cells that meet, flying level round it, staying
-## between the edges, the world moving to keep you near the origin, the lakes' sheet at the right height, and
+## between the walls and below the roof, slowing down on the way there, walls and roof that close all the way round, the world moving to keep you near the origin, the lakes' sheet at the right height, and
 ## the title page opening it. Run: godot --headless --path . -s tools/ring_test.gd
 
 const _LONGEST: int = 120000 # Milliseconds.
@@ -111,9 +111,11 @@ func _run() -> void:
 	# To the edges, the ground and all the way to the far side.
 	for side: float in [-1.0, 1.0]:
 		p = _way.keep_inside(_camera.global_position + Vector3(0.0, 0.0, side * 100000.0), 10.0)
-		_check(absf(_way.get_along(p) - side * (half - _way.edge_margin - 10.0)) < 1.0, "the edge of the land stops you, %.1f km from the middle" % (_way.get_along(p) / 1000.0))
+		_check(absf(_way.get_along(p) - side * _way._most_along(10.0)) < 1.0, "the edge of the land stops you, %.1f km from the middle" % (_way.get_along(p) / 1000.0))
 	p = _way.keep_inside(_camera.global_position - _way.up_at(_camera.global_position) * 9000.0, 10.0)
 	_check(absf(_way.get_radius() - _way.radius_of(p) - _way.get_surface_height(p) - 10.0) < 1.0, "the ground stops you")
+	_test_limits()
+	_test_walls(scene.get_node("Way/Walls"))
 	_camera.global_position = _way.point(PI, _way.get_radius() - 3000.0, -_way.get_origin())
 	await _wait()
 	_check(_camera.global_position.length() < 15000.0 and absf(_way.get_radius() - _way.radius_of(_camera.global_position) - 3000.0) < 1.0, "on the far side the world has moved there")
@@ -130,6 +132,76 @@ func _run() -> void:
 	await _test_title()
 	print("RING TEST %s" % ("FAILED" if _failed else "PASSED"))
 	quit(1 if _failed else 0)
+
+
+## How high above the tube wall a scene position is.
+func _height(p: Vector3) -> float:
+	return _way.get_radius() - _way.radius_of(p)
+
+
+## Flies from the middle of the land, 1,500 m up, for some seconds at 2,400 m/s. Gives the heights or places along on the way.
+func _fly(direction: Vector3, seconds: float, fps: int) -> Vector3:
+	_camera.global_position = _way.point(0.3, _way.get_radius() - 1500.0, -_way.get_origin())
+	for i: int in roundi(seconds * float(fps)):
+		var up: Vector3 = _way.up_at(_camera.global_position)
+		_camera.fly((up * direction.y + Vector3.BACK * direction.z) * 2400.0 / float(fps), 1.0 / float(fps))
+	return _camera.global_position
+
+
+func _test_limits() -> void:
+	var walls: WayRingWalls = _way.get_node("Walls")
+	var middle: Vector3 = _way.point(0.3, _way.get_radius(), -_way.get_origin())
+	var roof: float = walls.get_roof_height()
+	_check(_way.get_ceiling(middle) < roof - walls.rib_depth and _way.get_ceiling(middle) > roof - walls.rib_depth - 500.0, "the limit is just below the ribs of the roof")
+	var early: float = _height(_fly(Vector3.UP, 2.0, 60))
+	_check(absf(early - 6300.0) < 5.0, "climbing is at full speed well below the roof: %.0f m after 2 s" % early)
+	var speeds: PackedFloat32Array = PackedFloat32Array()
+	for seconds: float in [4.0, 5.0, 6.0, 8.0, 12.0]:
+		speeds.append(_height(_fly(Vector3.UP, seconds + 0.1, 60)) - _height(_fly(Vector3.UP, seconds, 60)))
+	var slower: bool = true
+	for i: int in speeds.size() - 1:
+		slower = slower and speeds[i + 1] < speeds[i]
+	_check(slower and speeds[4] < 24.0, "then slower and slower: %.0f, %.0f, %.0f, %.0f and %.0f m in a tenth of a second" % [speeds[0], speeds[1], speeds[2], speeds[3], speeds[4]])
+	var high: float = _height(_fly(Vector3.UP, 60.0, 60))
+	_check(high <= _way.get_ceiling(middle) and high > _way.get_ceiling(middle) - 50.0, "a minute of climbing ends just below the roof, %.0f m up" % high)
+	_check(absf(_height(_fly(Vector3.UP, 6.0, 20)) - _height(_fly(Vector3.UP, 6.0, 120))) < 5.0, "the same at 20 as at 120 frames a second")
+	_camera.fly(-_way.up_at(_camera.global_position) * 100.0, 1.0 / 60.0)
+	var top: float = _height(_fly(Vector3.UP, 20.0, 60))
+	_camera.fly(-_way.up_at(_camera.global_position) * 100.0, 1.0 / 60.0)
+	_check(absf(top - _height(_camera.global_position) - 100.0) < 1.0, "going back down is not slowed")
+	for side: float in [-1.0, 1.0]:
+		var along: float = _way.get_along(_fly(Vector3(0.0, 0.0, side), 60.0, 60)) * side
+		var room: float = _way.get_half_width() - along
+		_check(room > walls.rib_depth and room < walls.rib_depth + 500.0, "flying at a wall stops %.0f m from it" % room)
+		var p: Vector3 = _fly(Vector3(0.0, 1.0, side * 0.7), 60.0, 60)
+		_check(_height(p) <= _way.get_ceiling(p) and _height(p) > _way.get_surface_height(p) and _way.get_room(p) > 50.0, "flying up and sideways stays inside, %.0f m up" % _height(p))
+
+
+## The pieces must meet, stand along the edges of the land, and reach from the ground to the roof.
+func _test_walls(walls: WayRingWalls) -> void:
+	var pieces: Array[Node3D] = walls._pieces
+	var wide: float = float(WayRingWalls._RIBS) * walls._spacing
+	var gap: float = 0.0
+	for i: int in pieces.size():
+		for up: float in [0.0, walls.wall_height, walls.get_roof_height()]:
+			gap = maxf(gap, (pieces[i].transform * walls._at(wide, up, 20000.0)).distance_to(pieces[(i + 1) % pieces.size()].transform * walls._at(0.0, up, 20000.0)))
+	_check(gap < 0.5, "the %d pieces of the walls and roof meet to within %.0f cm" % [pieces.size(), gap * 100.0])
+	var low: float = INF
+	var high: float = 0.0
+	var off: float = 0.0
+	for shown: MeshInstance3D in pieces[3].get_children():
+		for point: Vector3 in shown.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var p: Vector3 = shown.global_transform * point
+			low = minf(low, _height(p))
+			high = maxf(high, _height(p))
+			off = maxf(off, absf(_way.get_along(p)))
+	_check(low < 0.0 and absf(high - walls.get_roof_height()) < 1.0 and absf(off - _way.get_half_width()) < 2.0, "they reach from the ground to %.0f m up, along the edges of the land" % high)
+	var with_roof: int = pieces[0].get_child_count()
+	walls.roof = false
+	walls.rebuild()
+	_check(walls._pieces[0].get_child_count() == with_roof - 2 and _way.get_ceiling(_camera.global_position) < INF, "the roof can be left out, and the limit stays")
+	walls.roof = true
+	walls.rebuild()
 
 
 func _test_title() -> void:

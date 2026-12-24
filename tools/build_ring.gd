@@ -40,6 +40,10 @@ func _init() -> void:
 	water.name = "Water"
 	ring.add_child(water)
 
+	var walls: WayRingWalls = WayRingWalls.new()
+	walls.name = "Walls"
+	ring.add_child(walls)
+
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -102,7 +106,7 @@ func _init() -> void:
 	scene_root.add_child(loading)
 	loading.way = ring
 
-	for node: Node in [ring, sun, light, sky, water, world, camera, layer, label, menu, touch, loading]:
+	for node: Node in [ring, sun, light, sky, water, walls, world, camera, layer, label, menu, touch, loading]:
 		node.owner = scene_root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(scene_root))

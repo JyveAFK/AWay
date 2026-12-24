@@ -22,7 +22,7 @@ extends Camera3D
 @export var level_rate: float = 1.6
 ## How far the view turns with the mouse, here and while walking and gliding. 1 = as usual.
 @export_range(0.1, 5.0, 0.05) var look_sensitivity: float = 1.0
-## Share of the height above the ground nearer than which nothing is drawn. The Ringworld uses it: seeing so far, the
+## Share of the distance to the ground, walls and roof nearer than which nothing is drawn. The Ringworld uses it: seeing so far, the
 ## Compatibility renderer would otherwise draw things through each other. 0 = `near` stays as it is.
 @export_range(0.0, 0.2, 0.005) var near_share: float = 0.0
 
@@ -191,7 +191,7 @@ func fly(offset: Vector3, delta: float) -> void:
 		var r: float = WayFrame.radius_of(before, _centre())
 		var around: float = offset.dot(Vector3(above.y, -above.x, 0.0))
 		after = after.lerp(WayFrame.point(WayFrame.angle_of(before, _centre()) + around / r, r - offset.dot(above), after.z, _centre()), held)
-	move_to(way.keep_inside(after, min_clearance) if way != null else after, delta)
+	move_to(way.keep_inside(way.ease_move(before, after, min_clearance), min_clearance) if way != null else after, delta)
 
 
 ## Puts the camera somewhere near, turning it with the land and levelling it where the feet are held.
@@ -218,7 +218,7 @@ func move_to(p: Vector3, delta: float) -> void:
 ## Sets how near things are drawn, from near_share.
 func fit_near() -> void:
 	if near_share > 0.0 and way != null:
-		near = maxf(way.get_altitude(global_position) * near_share, _near)
+		near = maxf(way.get_room(global_position) * near_share, _near)
 
 
 func _process(delta: float) -> void:
