@@ -29,17 +29,23 @@ extends Node3D
 ## Metres round the ring, and how far they stand out from the wall and roof.
 @export_range(10.0, 2000.0) var rib_width: float = 220.0
 @export_range(10.0, 2000.0) var rib_depth: float = 350.0
+## The ribs grow out of the walls on the way up, so that nothing stands in the way below. They begin this many metres
+## above the walkway, and stand out fully at the second. You can get right up to the wall below the first.
+@export_range(0.0, 5000.0, 10.0) var rib_foot: float = 200.0
+@export_range(10.0, 10000.0, 10.0) var rib_full: float = 1800.0
 @export var rib_color: Color = Color(0.60, 0.63, 0.66)
 ## Metres away up to which ribs are solid things. Further off they are painted on the walls and roof.
 @export_range(10000.0, 500000.0, 1000.0) var rib_reach: float = 90000.0
 
 @export_group("Flying")
 ## Metres from the roof at which climbing begins to slow down, and from the walls at which nearing them does.
+## Near the ground you slow down only just before the wall.
 @export_range(100.0, 20000.0, 100.0) var slow_distance: float = 4000.0
 
 const _RIBS: int = 8 # In one piece.
 const _STEPS: int = 4 # Round, from rib to rib. Even, so that there is a row of points under the middle of each rib.
 const _ACROSS: int = 64 # Over the roof.
+const _RISE: int = 12 # Parts of a rib where it grows out of the wall.
 const _FOOT: float = -300.0 # The walls begin this far below the ground's lowest level.
 
 var _ring: WayRing
@@ -48,6 +54,8 @@ var _roof_materials: Array[ShaderMaterial] = [ShaderMaterial.new(), ShaderMateri
 var _pieces: Array[Node3D] = []
 var _half: float = 0.0 # From the middle of the land to the walls.
 var _spacing: float = 0.0 # From rib to rib, as it fits.
+var _rib_from: float = 0.0 # Metres up between which the ribs grow out of the walls.
+var _rib_to: float = 0.0
 # The piece being made.
 var _vertices: PackedVector3Array = PackedVector3Array()
 var _normals: PackedVector3Array = PackedVector3Array()
@@ -83,7 +91,11 @@ func rebuild() -> void:
 	var round_ring: float = TAU * _ring.get_radius()
 	var count: int = maxi(roundi(round_ring / rib_spacing / float(_RIBS)), 3)
 	_spacing = round_ring / float(count * _RIBS)
-	_ring.set_shell(wall_height, get_roof_height(), rib_depth + 150.0, slow_distance)
+	var settings: WayRingSettings = _ring.settings
+	var floor_height: float = settings.walkway_height if settings.has_ridge() else 0.0
+	_rib_from = minf(floor_height + rib_foot, wall_height * 0.8)
+	_rib_to = clampf(floor_height + rib_full, _rib_from + 10.0, wall_height)
+	_ring.set_shell(wall_height, get_roof_height(), rib_depth + 150.0, slow_distance, _rib_from, _rib_to)
 
 	var walls: ArrayMesh = _make_walls()
 	var ribs: ArrayMesh = _make_ribs()
@@ -241,26 +253,45 @@ func _make_roof() -> ArrayMesh:
 	return _finish_mesh()
 
 
+## Points up the wall on one side (-1 or 1) where the rib there grows out of it.
+func _rise_line(side: float) -> PackedVector2Array:
+	var line: PackedVector2Array = PackedVector2Array()
+	for k: int in _RISE + 1:
+		line.append(Vector2(side * _half, lerpf(_rib_from, _rib_to, float(k) / float(_RISE))))
+	return line
+
+
+## How many metres a rib stands out at a point of its line.
+func _depth_at(p: Vector2) -> float:
+	return rib_depth * _ring.rib_share(p.y) if p.y < wall_height - 0.5 else rib_depth
+
+
 ## The ribs: up one wall, over the roof if there is one, and down the other wall.
 func _make_ribs() -> ArrayMesh:
 	var lines: Array[PackedVector2Array] = []
+	var one: PackedVector2Array = _rise_line(-1.0)
+	var other: PackedVector2Array = _rise_line(1.0)
+	other.reverse()
 	if roof:
-		var whole: PackedVector2Array = [Vector2(-_half, _FOOT)]
-		whole.append_array(_roof_line())
-		whole.append(Vector2(_half, _FOOT))
-		lines.append(whole)
+		one.append_array(_roof_line())
+		one.append_array(other)
+		lines.append(one)
 	else:
-		lines.append(PackedVector2Array([Vector2(-_half, _FOOT), Vector2(-_half, wall_height)]))
-		lines.append(PackedVector2Array([Vector2(_half, wall_height), Vector2(_half, _FOOT)]))
+		one.append(Vector2(-_half, wall_height))
+		other.insert(0, Vector2(_half, wall_height))
+		lines.append(one)
+		lines.append(other)
 	for r: int in _RIBS:
 		var middle: float = (float(r) + 0.5) * _spacing
 		for line: PackedVector2Array in lines:
 			var gone: float = 0.0
 			for k: int in line.size() - 1:
+				if line[k].distance_to(line[k + 1]) < 0.01:
+					continue # They stand out fully only at the top of the wall.
 				_add_rib_part(middle, line[k], line[k + 1], gone)
 				gone += line[k].distance_to(line[k + 1])
 			if not roof: # Close the top.
-				var top: Vector2 = line[0] if line[0].y > line[1].y else line[1]
+				var top: Vector2 = line[0] if line[0].y > line[1].y else line[line.size() - 1]
 				var back: Vector3 = _facing(middle, Vector3(0.0, 0.0, signf(top.x) * rib_depth))
 				var up: Vector3 = _facing(middle, Vector3.UP)
 				var from: Vector3 = _at(middle - rib_width * 0.5, top.y, top.x)
@@ -279,8 +310,14 @@ func _add_rib_part(middle: float, a: Vector2, b: Vector2, gone: float) -> void:
 	var from_uv: Vector2 = Vector2(0.0, gone)
 	var to_uv: Vector2 = Vector2(0.0, gone + a.distance_to(b))
 	var uvs: Array[Vector2] = [from_uv, to_uv, to_uv, from_uv]
-	var sink_a: Vector3 = -deep_a * rib_depth
-	var sink_b: Vector3 = -deep_b * rib_depth
+	var depth_a: float = _depth_at(a)
+	var depth_b: float = _depth_at(b)
+	var sink_a: Vector3 = -deep_a * depth_a
+	var sink_b: Vector3 = -deep_b * depth_b
+	# The front leans where the rib grows out of the wall.
+	var lean: float = (depth_b - depth_a) / a.distance_to(b)
+	var front_a: Vector3 = (deep_a - _facing(middle, Vector3(0.0, (b.y - a.y), (b.x - a.x)).normalized()) * lean).normalized()
+	var front_b: Vector3 = (deep_b - _facing(middle, Vector3(0.0, (b.y - a.y), (b.x - a.x)).normalized()) * lean).normalized()
 	var edges: Array[Vector3] = []
 	for side: float in [-1.0, 1.0]:
 		var around: float = middle + side * rib_width * 0.5
@@ -290,4 +327,4 @@ func _add_rib_part(middle: float, a: Vector2, b: Vector2, gone: float) -> void:
 		_add_quad([from, to, to - sink_b, from - sink_a], [out, out, out, out], uvs, Color.WHITE, [Vector3.ZERO, Vector3.ZERO, sink_b, sink_a])
 		edges.append(from - sink_a)
 		edges.append(to - sink_b)
-	_add_quad([edges[0], edges[1], edges[3], edges[2]], [deep_a, deep_b, deep_b, deep_a], uvs, Color.WHITE, [sink_a, sink_b, sink_b, sink_a])
+	_add_quad([edges[0], edges[1], edges[3], edges[2]], [front_a, front_b, front_b, front_a], uvs, Color.WHITE, [sink_a, sink_b, sink_b, sink_a])

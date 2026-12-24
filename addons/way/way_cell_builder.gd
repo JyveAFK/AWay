@@ -79,7 +79,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			var here: Vector3 = climate[j * vw + i]
 			var moist: float = here.x
 			var warm: float = here.y
-			var forest: float = s.forest_cover(moist, h, steep)
+			var forest: float = s.forest_cover(moist, h, steep) * s.plant_share(along)
 			var farm: float = s.farm_cover(here.z, moist, warm, h, steep)
 			var town: WayTown = s.town_near(around, along) if has_towns else null
 			var spot: Vector3 = town.spot(around, along) if town != null else Vector3.ZERO

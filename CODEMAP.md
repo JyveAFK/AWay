@@ -94,7 +94,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | File | What it does | Connects to |
 | --- | --- | --- |
 | `way_ring.gd` | The main node, in place of `way_world.gd`, which it extends: the land near you, the far arch, the edges and the air. | World, ring settings, cell builder |
-| `way_ring_settings.gd` | `WaySettings` for a ring: the width of the land, and cells that fit between its edges. | Extends `way_settings.gd` |
+| `way_ring_settings.gd` | `WaySettings` for a ring: the width of the land, cells that fit between its edges, and the ridge and walkway along the walls (`land_at()`, `settled_at()`, `plant_share()`). | Extends `way_settings.gd`; the walkway is painted by `way_ground.gdshader` |
 | `way_ring_light.gd` | The one light in the middle, and turning the scene's light. | Ring, `way_ring_light.gdshader` |
 | `way_ring_sky.gd` | The stars, on a ball round the camera. | Ring, `way_ring_sky.gdshader` |
 | `way_ring_walls.gd` | The side walls, the clear roof and its ribs: one piece of eight ribs, shown many times round the ring. Tells the ring where they are (`set_shell()`). | Ring, `way_ring_wall.gdshader`, `way_ring_roof.gdshader`, `way_ring_roof_outside.gdshader` |
@@ -158,7 +158,7 @@ again. It adds the Models dock to the editor.
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
-| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, moving the world, the lakes, and opening it from the title page |
+| `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
@@ -198,7 +198,7 @@ The nineteen tests fail with an exit code. Untick "Use my models" in the Models 
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
-- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, then `ring_test.gd`.
+- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, the ridge and walkway in `way_ring_settings.gd`, how near the walls you get in `_most_along()` and `ease_move()` in `way_ring.gd`, then `ring_test.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.

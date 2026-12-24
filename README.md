@@ -216,24 +216,29 @@ If it runs slowly, press K to see what the clouds cost. Then try these: the clou
 A ring 1,000 km across, with land 50 km wide on the inside that rises ahead of you and meets high overhead. One light hangs in the
 middle, so it is always noon, with stars all round. Walls 4 km high stand along both edges of the land, and a clear roof with ribs arches
 from one to the other, 15 km up in the middle. You can't fly out: near the roof you climb more and more slowly, and near the walls you
-come closer more and more slowly. Clouds, towns, trees, walking and the glider are not there yet. The keys for flying are the same. At 300 m/s, or 2,400 with Shift, the ring is 3,140 km round, so turn the mouse wheel up to see more of it.
+come closer more and more slowly. Lower down you can get right up to them. A rocky ridge runs along the foot of each wall, with a level
+walkway on top against the wall, and the fields give way to rough ground before it. Clouds, towns, trees, walking and the glider are not there yet. The keys for flying are the same. At 300 m/s, or 2,400 with Shift, the ring is 3,140 km round, so turn the mouse wheel up to see more of it.
 
 It is its own scene, `demo/ring.tscn`, with its own settings, `demo/ring_settings.tres`, and the same recipe for the land as the Way.
 
 | Where | Setting | What it does |
 | --- | --- | --- |
 | `Way` > settings | `width`, `land_width` | Metres across the ring, and from one edge of the land to the other |
+| | `walkway_width`, `walkway_height` | The walkway along the walls: metres across, and up from the ground's lowest level |
+| | `ridge_width`, `ridge_crags` | The ridge it is on: metres from the wall to its foot (0 = no ridge or walkway), and how high its rocks are |
+| | `rough_width` | Over how many metres the fields give way to rough ground, and the hills come down, before the ridge |
 | | `land_scale` | How large seas, plains and regions are. They are what gives the arch its pattern |
 | `Way` | `haze_distance`, `air_height` | How thick the air is near the ground, and how quickly it thins out with height. Less of either: a blacker sky and a clearer arch. More: a bluer sky with fewer stars |
 | | `haze_color`, `thin_air_color` | The colour of thick haze, and what thin haze is multiplied by |
 | | `view_distance` | How far round the land is drawn in full. Beyond it is the far arch |
 | | `arch_resolution` | How finely the far arch is made. Higher takes longer at the start. At 1,000 km across, 32 is the most that is used |
-| | `edge_margin` | How near the edges of the land you can get. With walls, never nearer than just off their ribs |
+| | `edge_margin` | How near the edges of the land you can get, without walls |
 | `Way/Walls` | `wall_height`, `roof_height` | Metres up to the top of the walls, and to the roof in the middle |
 | | `roof` | Off = open sky above the walls. How high you can fly stays the same |
 | | `sheen`, `pane_strength` | How much the glass and the thin frames between its panes show |
 | | `rib_spacing`, `rib_width`, `rib_depth`, `rib_reach` | The ribs, and how far away they are still solid things rather than painted on |
-| | `slow_distance` | How far from the roof and the walls you begin to slow down |
+| | `rib_foot`, `rib_full` | Metres above the walkway where the ribs begin to grow out of the walls, and where they stand out fully. Below the first you can get right up to the wall |
+| | `slow_distance` | How far from the roof and the walls you begin to slow down. Near the ground you do so only just before the wall |
 | | `wall_color`, `rib_color`, `sheen_color` | Colours |
 | `Way/Light` | `ball_size`, `ball_brightness`, `halo_brightness` | The light in the middle. The colour and strength of the light on the land are on `Sun` |
 | `Way/Sky` | `star_brightness`, `star_amount`, `band_brightness` | The stars, and the faint band across them |
