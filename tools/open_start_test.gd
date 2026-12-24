@@ -4,6 +4,7 @@ extends SceneTree
 ## nothing holds you, the city, the line or the light at the start. Then that all of it still stops there with the cap.
 ## Run: godot --headless --path . -s tools/open_start_test.gd
 
+const Cover: GDScript = preload("res://tools/cover_check.gd")
 const _SPEED: float = 2400.0 # Metres per second.
 
 var _failed: bool = false
@@ -160,20 +161,11 @@ func _run() -> void:
 	for frame: int in 900:
 		camera.global_position.z -= _SPEED / 60.0
 		await create_timer(0.0166).timeout # Real time, so the worker threads get a fair 60 fps.
-		var covered: bool = false
-		for key: Vector3i in way._nodes:
-			if not way._nodes[key].visible:
-				continue
-			var k: Vector3i = key
-			while k.x > 0:
-				k = WayWorld._parent(k)
-				doubles += int(way._nodes.has(k) and way._nodes[k].visible)
-			var size: float = way.settings.cell_size() / float(1 << key.x)
-			covered = covered or (key.y == floori(fposmod(way.angle_of(camera.global_position), TAU) * way.get_radius() / size)
-				and key.z == floori(way.get_along(camera.global_position) / size))
-		gaps += int(not covered)
+		var faults: Vector3i = Cover.find_faults(way)
+		doubles += faults.x
+		gaps += faults.y + int(Cover.cell_at(way, fposmod(way.angle_of(camera.global_position), TAU) * way.get_radius(), way.get_along(camera.global_position)).x < 0)
 	var along: float = way.get_along(camera.global_position)
-	_check("flew back to %.0f m: %d cells drawn twice, %d frames with no ground" % [along, doubles, gaps], along < -29000.0 and doubles == 0 and gaps == 0 and way.get_origin() < 0.0)
+	_check("flew back to %.0f m: %d squares drawn twice, %d holes" % [along, doubles, gaps], along < -29000.0 and doubles == 0 and gaps == 0 and way.get_origin() < 0.0)
 	while way.is_loading() or towns.is_loading():
 		await process_frame
 	_check("%d buildings near there" % towns.get_building_count(), towns.get_building_count() > 0)

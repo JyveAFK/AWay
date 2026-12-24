@@ -10,6 +10,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `WayWorld` (node) follows a target or the camera, picks ground cells by distance, has them built on
   worker threads, then shows, hides and caches them. It moves the world, along Z and in wide tubes
   sideways, to keep you near the scene's origin (`_shift_origin()`, `origin_shifted`).
+- What is drawn is planned square by square (`_resolve()`, `_plan()`): `_cover` says which cell is drawn in each square. A big, bare cell
+  is drawn only in the pieces where smaller ones are still missing (`_draw_pieces()`), so near land and its trees show early in a
+  long countdown. Cells with trees are never cut. To see whether land is drawn somewhere, a cell's `visible` is not enough: see `tools/cover_check.gd`.
 - `end_cap` on `WayWorld` off = endless both ways: numbers along the Way go below 0. The settings know it as `endless`. Use
   `first_along()` there and `get_first_along()` on the world, not 0, and `way_begins` in shaders for where light and water begin.
 - `WayLight` and `WayEndCap` are children of `WayWorld`. They ask it for sizes in `_ready()`.
@@ -166,7 +169,9 @@ again. It adds the Models dock to the editor.
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
-| `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
+| `tree_wait_test.gd` | Trees near you show early in the countdown over new land, in the Way and on the Ringworld, with no land missing or drawn twice meanwhile. `--width=90` for another size (takes over 2 minutes) |
+| `cover_check.gd` | Not a test: finds land drawn twice or not at all, for the tests that need it |
+| `seam_test.gd` | Cracks between cells, also while they are being built, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `autoplay_test.gd` | The flight by itself: when it starts, a smooth path that clears the land, water, trees and buildings, looking about, and only moving yourself ending it. `--width=90` for another size |
@@ -187,14 +192,15 @@ again. It adds the Models dock to the editor.
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof) |
 
-The twenty tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-one tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
 
 - **Shape of the land:** `land_at()` in `way_settings.gd` (or a subclass).
 - **Ground colours:** `way_ground.gdshader`. **Haze, glow, light:** `way_light.gdshaderinc`.
-- **Holes, pop-in, build order:** `_select()`, `_resolve()`, `_sort_queue()` in `way_world.gd`, then `stream_test.gd`.
+- **Holes, pop-in, build order:** `_select()`, `_resolve()`, `_plan()`, `_sort_queue()` in `way_world.gd`, then `stream_test.gd`
+  and `tree_wait_test.gd`.
 - **Cracks:** `way_cell_builder.gd`, `_update_edge_drops()` and `way_ground.gdshader`, then `seam_test.gd`.
 - **What grows where:** `forest_cover()`, `farm_cover()` and `_find_town()` in `way_settings.gd`, then
   `way_tree_placer.gd` and `land_test.gd`.

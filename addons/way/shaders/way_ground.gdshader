@@ -68,9 +68,10 @@ varying vec3 light_from; // View space.
 varying vec3 town_spot; // Metres from the town's middle along its streets, and town or not.
 
 // How many levels coarser the shown cell across each edge is (start, far end, two sides); set per
-// cell by WayWorld. Edge points move onto the coarser cell's edge (CUSTOM0 holds the moves for
-// 1 to 4 levels, UV.x which edge the point is on), so no crack or skirt shows.
-instance uniform vec4 edge_drop = vec4(0.0);
+// cell by WayWorld. Each edge has 8 numbers of 4 bits, one for every eighth of it. Edge points move onto the
+// coarser cell's edge (CUSTOM0 holds the moves for 1 to 4 levels, CUSTOM2 for 5 to 8, UV.x which edge
+// the point is on and how far along it, or which corner it is), so no crack or skirt shows.
+instance uniform ivec4 edge_drop = ivec4(0);
 
 // 1 = the buildings here are too far away to be drawn.
 uniform float town_fade_start = 0.0;
@@ -81,14 +82,21 @@ float town_far(vec3 world) {
 }
 
 void vertex() {
-	int edge = int(UV.x + 0.5);
-	if (edge > 0) {
-		int drop = int(edge_drop[edge - 1] + 0.5);
-		if (drop > 0) {
-			// The centre line is way_radius above the cell's own origin.
-			VERTEX.xy += normalize(vec2(0.0, way_radius) - VERTEX.xy) * CUSTOM0[drop - 1];
-		}
+	int edge = int(UV.x);
+	float move = 0.0;
+	if (edge > 4) { // A corner, which has two edges.
+		int row = (edge - 5) & 1;
+		int column = (edge - 5) >> 1;
+		int around = (edge_drop[row] >> (column * 28)) & 15;
+		int along = (edge_drop[2 + column] >> (row * 28)) & 15;
+		move = around > 4 ? CUSTOM0[around - 5] : (along > 4 ? CUSTOM2[along - 5] : 0.0);
+	} else if (edge > 0) {
+		int part = min(int(fract(UV.x) / 0.875 * 8.0 + 0.01), 7);
+		int drop = (edge_drop[edge - 1] >> (part * 4)) & 15;
+		move = drop > 4 ? CUSTOM2[drop - 5] : (drop > 0 ? CUSTOM0[drop - 1] : 0.0);
 	}
+	// The centre line is way_radius above the cell's own origin.
+	VERTEX.xy += normalize(vec2(0.0, way_radius) - VERTEX.xy) * move;
 	town_spot = CUSTOM1.xyz;
 	tree_shade = CUSTOM1.w;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
