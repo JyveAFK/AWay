@@ -5,7 +5,7 @@ extends SceneTree
 ## own (repeatable): degrees around the tube, metres above the tube wall, metres along, then
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
 ## "--width=90" renders a tube that many kilometres across, "--open" one without the end cap, and "--clouds=2000"
-## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it.
+## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it; with "--open", without its roof.
 
 var shots: Array = [
 	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
@@ -27,10 +27,12 @@ var ring_shots: Array = [
 	["ring_up", 0.0, 1500.0, 0.0, 50.0, 90.0],
 	["ring_low", 40.0, 500.0, -9000.0, 5.0, 60.0],
 	["ring_edge", 100.0, 3000.0, 23000.0, 5.0, 40.0],
-	["ring_high", 180.0, 40000.0, 0.0, -5.0, 90.0],
+	["ring_high", 180.0, 13000.0, 0.0, -5.0, 90.0],
 	["ring_down", 250.0, 2500.0, 5000.0, -35.0, 90.0],
 	["ring_ground", 30.0, 12.0, 2000.0, 8.0, 90.0],
 	["ring_light", 0.0, 1500.0, 0.0, 85.0, 90.0],
+	["ring_wall", 60.0, 1800.0, 21000.0, 4.0, 55.0],
+	["ring_roof", 60.0, 14000.0, 6000.0, 12.0, 70.0],
 ]
 
 
@@ -51,7 +53,10 @@ func _run() -> void:
 		if a.begins_with("--width="):
 			way.settings.width = float(a.trim_prefix("--width=")) * 1000.0
 		elif a == "--open":
-			way.end_cap = false
+			if is_ring:
+				way.get_node("Walls").roof = false
+			else:
+				way.end_cap = false
 		elif a.begins_with("--clouds="):
 			way.get_node("Clouds").cloud_height = float(a.trim_prefix("--clouds="))
 	root.add_child(scene)

@@ -12,7 +12,7 @@ extends WayWorld
 ##  - The haze is air that thins out with height (air_height), so that the arch and the stars show through it. haze_distance
 ##    is for looking along the ground. haze_curve, haze_scaling and end_cap are not used.
 ##
-## Give it WayRingSettings. WayRingLight, WayRingSky and WayRingWater go under it in place of WayLight and WayWater.
+## Give it WayRingSettings. WayRingLight, WayRingSky, WayRingWater and WayRingWalls go under it in place of WayLight and WayWater.
 
 @export_group("Ring")
 ## Metres up at which the air is 2.7 times thinner. Higher = a bluer sky, with fewer stars.
@@ -20,9 +20,12 @@ extends WayWorld
 ## The haze where there is little of it, such as overhead, is multiplied by this.
 @export var thin_air_color: Color = Color(0.42, 0.66, 1.0)
 ## Squares along one side of each big cell of the far arch. More = finer land and lakes on it, and a longer start.
-@export_range(4, 48) var arch_resolution: int = 24
+## It is painted from one picture of the whole ring with as many points, which may be 4,096 long at most.
+@export_range(4, 64) var arch_resolution: int = 32
 ## How near the edges of the land you can get, in metres.
 @export_range(0.0, 5000.0) var edge_margin: float = 200.0
+
+const _ARCH_HEIGHT: float = 1500.0 # Metres: the highest land its picture can hold.
 
 var _arch: Dictionary[Vector3i, MeshInstance3D] = {}
 var _arch_queue: Array[Vector3i] = []
@@ -30,6 +33,16 @@ var _arch_tasks: Array[int] = []
 var _arch_results: Array[Dictionary] = [] # _mutex.
 var _arch_indices: PackedInt32Array = PackedInt32Array()
 var _arch_total: int = 0
+var _arch_squares: int = 0 # arch_resolution, as far as the picture has room for it.
+var _arch_land: Image # That picture: the colours of the cells' points (see WayCellBuilder),
+var _arch_shape: Image # and how far under water they are, their height, and how level.
+var _arch_settings: WaySettings # The same land without its small hills: they would only fray the shores of the arch.
+# The walls and roof, set by WayRingWalls: metres up to the top of the walls and to the middle of the roof (0 = there
+# are none), how near you can get, and how near you begin to slow down.
+var _wall_height: float = 0.0
+var _roof_height: float = 0.0
+var _shell_gap: float = 0.0
+var _slow_distance: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -46,7 +59,14 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	super()
-	_arch_indices = WayCellBuilder.make_indices(arch_resolution)
+	_arch_squares = clampi(floori(4096.0 / float(_around)), 1, arch_resolution)
+	_arch_land = Image.create_empty(_around * _arch_squares, 2 * _rows() * _arch_squares + 1, false, Image.FORMAT_RGBA8)
+	_arch_shape = Image.create_empty(_arch_land.get_width(), _arch_land.get_height(), false, Image.FORMAT_RGBA8)
+	_arch_settings = settings.duplicate()
+	_arch_settings.detail_octaves = mini(settings.detail_octaves, 2)
+	_arch_settings.dune_height = 0.0
+	_arch_settings.prepare()
+	_arch_indices = WayCellBuilder.make_indices(_arch_squares)
 	for a: int in _around: # The far side last, as the nearest are the ones you see first.
 		for l: int in range(-_rows(), _rows()):
 			_arch_queue.append(Vector3i(0, a, l))
@@ -94,9 +114,73 @@ func get_look_scale() -> float:
 
 ## Keeps things between the edges of the land.
 func keep_off_start(p: Vector3, clearance: float) -> Vector3:
-	var most: float = maxf(get_half_width() - edge_margin - clearance, 0.0)
+	var most: float = _most_along(clearance)
 	p.z = clampf(p.z, -most - _origin, most - _origin)
 	return p
+
+
+## Also below the roof.
+func keep_inside(p: Vector3, clearance: float) -> Vector3:
+	p = keep_off_start(p, clearance)
+	var over: float = _radius - radius_of(p) - (get_ceiling(p) - clearance)
+	if over > 0.0:
+		p -= up_at(p) * over
+	return super(p, clearance)
+
+
+## Nearing a wall, or climbing towards the roof, gets slower and slower, and never quite gets there. Sideways under the
+## roof, where it comes down to the walls, you follow it down. Moving away is never slowed.
+func ease_move(from: Vector3, to: Vector3, clearance: float) -> Vector3:
+	if _slow_distance <= 0.0:
+		return to
+	var most: float = _most_along(clearance)
+	var side: float = signf(to.z - from.z)
+	var gap: float = most - side * (from.z + _origin)
+	to.z = side * (most - _ease_gap(gap, side * (to.z - from.z))) - _origin if side != 0.0 else to.z
+	var before: float = get_ceiling(from) - clearance - _radius + radius_of(from)
+	var after: float = get_ceiling(to) - clearance - _radius + radius_of(to)
+	if after < before:
+		to += up_at(to) * (after - _ease_gap(before, before - after))
+	return to
+
+
+func get_room(p: Vector3) -> float:
+	var room: float = super(p)
+	if _wall_height > 0.0:
+		room = minf(room, get_half_width() - absf(get_along(p)))
+		room = minf(room, get_ceiling(p) + _shell_gap - _radius + radius_of(p))
+	return maxf(room, 0.0)
+
+
+## How high above the tube wall you can be at a scene position: just below the roof, or where it would be. INF = no limit.
+func get_ceiling(p: Vector3) -> float:
+	if _wall_height <= 0.0:
+		return INF
+	var share: float = minf(absf(get_along(p)) / get_half_width(), 1.0)
+	return _wall_height + (_roof_height - _wall_height) * sqrt(1.0 - share * share) - _shell_gap
+
+
+## WayRingWalls says here where the walls and roof are: metres up to the top of the walls and to the roof over the
+## middle of the land, how near to them you can get, and how near you begin to slow down.
+func set_shell(wall: float, roof: float, gap: float, slow_distance: float) -> void:
+	_wall_height = wall
+	_roof_height = roof
+	_shell_gap = gap
+	_slow_distance = slow_distance
+
+
+## How far from the middle of the land you can get.
+func _most_along(clearance: float) -> float:
+	return maxf(get_half_width() - maxf(edge_margin, _shell_gap) - clearance, 0.0)
+
+
+## What is left of a gap after moving this far towards the end of it: the speed falls with the gap, once that is less
+## than _slow_distance. Exact, so it does not depend on the frame rate.
+func _ease_gap(gap: float, move: float) -> float:
+	var free: float = maxf(gap - _slow_distance, 0.0)
+	if move <= free:
+		return gap - move
+	return maxf(gap - free, 0.0) * exp(-(move - free) / _slow_distance)
 
 
 func push_look() -> void:
@@ -199,16 +283,60 @@ func _build_arch() -> void:
 		_tell_around(cell, key)
 		add_child(cell)
 		_arch[key] = cell
+		var place: Vector2i = Vector2i(key.y, key.z + _rows()) * _arch_squares
+		_arch_land.blit_rect(r.land, Rect2i(Vector2i.ZERO, r.land.get_size()), place)
+		_arch_shape.blit_rect(r.shape, Rect2i(Vector2i.ZERO, r.shape.get_size()), place)
 	if not made.is_empty():
 		_show_arch()
+		if is_arch_ready():
+			_paint_arch()
 
 
 ## On a worker thread.
 func _build_arch_cell(key: Vector3i) -> void:
-	var result: Dictionary = WayCellBuilder.build(settings, key, arch_resolution, _arch_indices, ground_material)
+	var result: Dictionary = WayCellBuilder.build(_arch_settings, key, _arch_squares, _arch_indices, ground_material)
+	_draw_arch_cell(result)
 	_mutex.lock()
 	_arch_results.append(result)
 	_mutex.unlock()
+
+
+## On a worker thread: a cell's points as two small pictures, for the big ones.
+func _draw_arch_cell(result: Dictionary) -> void:
+	var n: int = _arch_squares
+	var arrays: Array = result.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var land: Image = Image.create_empty(n, n + 1, false, Image.FORMAT_RGBA8)
+	var shape: Image = Image.create_empty(n, n + 1, false, Image.FORMAT_RGBA8)
+	for j: int in n + 1:
+		for i: int in n: # The last column is the next cell's first.
+			var v: int = j * (n + 1) + i
+			var up: Vector2 = Vector2(-points[v].x, _radius - points[v].y)
+			var height: float = _radius - up.length()
+			var wet: float = 0.5 - (height - settings.water_level) / (2.0 * maxf(settings.lake_depth, 1.0)) if settings.lakes else 0.0
+			land.set_pixel(i, j, colours[v])
+			shape.set_pixel(i, j, Color(wet, height / _ARCH_HEIGHT, up.normalized().dot(Vector2(normals[v].x, normals[v].y))))
+	result.land = land
+	result.shape = shape
+
+
+## Once all of the arch is made: from here on the ground's shader reads it from the pictures. Those blend smoothly where
+## it is near and average out where it is far, instead of leaving stray pixels.
+func _paint_arch() -> void:
+	if not ground_material is ShaderMaterial:
+		return
+	var pictures: Dictionary[String, Image] = {"arch_land": _arch_land, "arch_shape": _arch_shape}
+	for parameter: String in pictures:
+		pictures[parameter].generate_mipmaps()
+		ground_material.set_shader_parameter(parameter, ImageTexture.create_from_image(pictures[parameter]))
+	ground_material.set_shader_parameter("arch_scale", float(_arch_squares) / _size)
+	ground_material.set_shader_parameter("arch_height", _ARCH_HEIGHT)
+	for key: Vector3i in _arch:
+		_arch[key].set_instance_shader_parameter("arch_from", settings.around_start(float(key.y) * _size).x)
+	_arch_land = null
+	_arch_shape = null
 
 
 ## The arch shows where there is no real land yet. Once its big cell is built, there always is.

@@ -1,17 +1,18 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/way/ring/way_ring.gd" id="1_jjomo"]
-[ext_resource type="Resource" path="res://demo/ring_settings.tres" id="2_ylxt8"]
-[ext_resource type="Script" path="res://addons/way/ring/way_ring_light.gd" id="3_2wbxy"]
-[ext_resource type="Script" path="res://addons/way/ring/way_ring_sky.gd" id="4_3ywol"]
-[ext_resource type="Script" path="res://addons/way/ring/way_ring_water.gd" id="5_1iffr"]
-[ext_resource type="Script" path="res://demo/fly_camera.gd" id="6_k8lde"]
-[ext_resource type="Script" path="res://demo/hud.gd" id="7_nigw7"]
-[ext_resource type="Script" path="res://demo/touch_controls.gd" id="8_6p8li"]
-[ext_resource type="Script" path="res://demo/game_menu.gd" id="9_7r57l"]
-[ext_resource type="PackedScene" path="res://demo/loading.tscn" id="10_p0ucs"]
+[ext_resource type="Script" path="res://addons/way/ring/way_ring.gd" id="1_ylxt8"]
+[ext_resource type="Resource" path="res://demo/ring_settings.tres" id="2_2wbxy"]
+[ext_resource type="Script" path="res://addons/way/ring/way_ring_light.gd" id="3_3ywol"]
+[ext_resource type="Script" path="res://addons/way/ring/way_ring_sky.gd" id="4_1iffr"]
+[ext_resource type="Script" path="res://addons/way/ring/way_ring_water.gd" id="5_k8lde"]
+[ext_resource type="Script" path="res://addons/way/ring/way_ring_walls.gd" id="6_nigw7"]
+[ext_resource type="Script" path="res://demo/fly_camera.gd" id="7_6p8li"]
+[ext_resource type="Script" path="res://demo/hud.gd" id="8_7r57l"]
+[ext_resource type="Script" path="res://demo/touch_controls.gd" id="9_p0ucs"]
+[ext_resource type="Script" path="res://demo/game_menu.gd" id="10_uxcnh"]
+[ext_resource type="PackedScene" path="res://demo/loading.tscn" id="11_pppad"]
 
-[sub_resource type="Environment" id="Environment_uxcnh"]
+[sub_resource type="Environment" id="Environment_3jemr"]
 background_mode = 1
 ambient_light_source = 2
 ambient_light_color = Color(0.7, 0.8, 0.95, 1)
@@ -20,70 +21,73 @@ tonemap_mode = 2
 tonemap_white = 4.0
 glow_enabled = true
 
-[node name="Ringworld" type="Node3D" unique_id=676043445]
+[node name="Ringworld" type="Node3D" unique_id=767749436]
 
-[node name="Way" type="Node3D" parent="." unique_id=2120132077]
-script = ExtResource("1_jjomo")
-settings = ExtResource("2_ylxt8")
+[node name="Way" type="Node3D" parent="." unique_id=719504702]
+script = ExtResource("1_ylxt8")
+settings = ExtResource("2_2wbxy")
 end_cap = false
 view_distance = 130000.0
 haze_distance = 32000.0
 
-[node name="Light" type="Node3D" parent="Way" unique_id=15672761 node_paths=PackedStringArray("sun")]
-script = ExtResource("3_2wbxy")
+[node name="Light" type="Node3D" parent="Way" unique_id=474062141 node_paths=PackedStringArray("sun")]
+script = ExtResource("3_3ywol")
 sun = NodePath("../../Sun")
 
-[node name="Sky" type="Node3D" parent="Way" unique_id=74691146]
-script = ExtResource("4_3ywol")
+[node name="Sky" type="Node3D" parent="Way" unique_id=283116495]
+script = ExtResource("4_1iffr")
 
-[node name="Water" type="Node3D" parent="Way" unique_id=1521129803]
-script = ExtResource("5_1iffr")
+[node name="Water" type="Node3D" parent="Way" unique_id=1016282040]
+script = ExtResource("5_k8lde")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=242327710]
+[node name="Walls" type="Node3D" parent="Way" unique_id=796334545]
+script = ExtResource("6_nigw7")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1275050466]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
 light_color = Color(1, 0.96, 0.88, 1)
 light_energy = 1.5
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1977399144]
-environment = SubResource("Environment_uxcnh")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1332075957]
+environment = SubResource("Environment_3jemr")
 
-[node name="FlyCamera" type="Camera3D" parent="." unique_id=1978197817 node_paths=PackedStringArray("way")]
+[node name="FlyCamera" type="Camera3D" parent="." unique_id=1082223699 node_paths=PackedStringArray("way")]
 transform = Transform3D(-4.371139e-08, -0.2419219, -0.9702957, 0, 0.9702957, -0.2419219, 1, -1.0574742e-08, -4.2412974e-08, 0, 1500, 0)
 current = true
 fov = 70.0
 near = 1.0
 far = 1500000.0
-script = ExtResource("6_k8lde")
+script = ExtResource("7_6p8li")
 way = NodePath("../Way")
 near_share = 0.02
 
-[node name="HUD" type="CanvasLayer" parent="." unique_id=1790819808]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=918113244]
 
-[node name="Info" type="Label" parent="HUD" unique_id=937116918 node_paths=PackedStringArray("way", "camera")]
+[node name="Info" type="Label" parent="HUD" unique_id=526882722 node_paths=PackedStringArray("way", "camera")]
 offset_left = 12.0
 offset_top = 8.0
 offset_right = 12.0
 offset_bottom = 8.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-script = ExtResource("7_nigw7")
+script = ExtResource("8_7r57l")
 way = NodePath("../../Way")
 camera = NodePath("../../FlyCamera")
 
-[node name="Touch" type="Control" parent="HUD" unique_id=1729632403 node_paths=PackedStringArray("camera", "menu")]
+[node name="Touch" type="Control" parent="HUD" unique_id=482729211 node_paths=PackedStringArray("camera", "menu")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-script = ExtResource("8_6p8li")
+script = ExtResource("9_p0ucs")
 camera = NodePath("../../FlyCamera")
 menu = NodePath("../../Menu")
 
-[node name="Menu" type="CanvasLayer" parent="." unique_id=79582564 node_paths=PackedStringArray("way", "camera")]
-script = ExtResource("9_7r57l")
+[node name="Menu" type="CanvasLayer" parent="." unique_id=76937428 node_paths=PackedStringArray("way", "camera")]
+script = ExtResource("10_uxcnh")
 way = NodePath("../Way")
 camera = NodePath("../FlyCamera")
 
-[node name="Loading" parent="." unique_id=1706075594 node_paths=PackedStringArray("way") instance=ExtResource("10_p0ucs")]
+[node name="Loading" parent="." unique_id=1382693157 node_paths=PackedStringArray("way") instance=ExtResource("11_pppad")]
 way = NodePath("../Way")
