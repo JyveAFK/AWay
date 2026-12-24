@@ -132,7 +132,7 @@ again. It adds the Models dock to the editor.
 
 - `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way or the Ringworld, seed, size, clouds, trees and end cap on or off, Start, Options.
 - `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
-- `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also the size of the tube), with its defaults and the three levels of detail.
+- `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also the Way or the Ringworld, and the size of the tube), with its defaults and the three levels of detail.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
 - `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
