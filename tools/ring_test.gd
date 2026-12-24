@@ -3,6 +3,7 @@ extends SceneTree
 ## between the walls and below the roof, slowing down on the way there, the ridge and walkway at the foot of the walls, walls and roof that close all the way round, the world moving to keep you near the origin, the lakes' sheet at the right height, and
 ## the title page opening it. Run: godot --headless --path . -s tools/ring_test.gd
 
+const Cover: GDScript = preload("res://tools/cover_check.gd")
 const _LONGEST: int = 120000 # Milliseconds.
 
 var _failed: bool = false
@@ -40,11 +41,10 @@ func _count_wrong_places() -> int:
 			var root_key: Vector3i = Vector3i(0, floori(around), floori(along))
 			if _way._arch.has(root_key) and _way._arch[root_key].visible:
 				covers += 1
-			for level: int in _way.get_levels() + 1:
-				var key: Vector3i = Vector3i(level, floori(around * float(1 << level)), floori(along * float(1 << level)))
-				if _way._nodes.has(key) and _way._nodes[key].visible:
-					covers += 1
+			covers += int(Cover.cell_at(_way, around * size, along * size).x >= 0)
 			wrong += 1 if covers != 1 else 0
+	var faults: Vector3i = Cover.find_faults(_way)
+	wrong += faults.x + faults.y
 	print("   %d places of %.1f km looked at" % [_way.settings.cells_around() * 16 * rows * 8, size / 8000.0])
 	return wrong
 

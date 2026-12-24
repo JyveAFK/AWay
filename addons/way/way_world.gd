@@ -10,7 +10,7 @@ extends Node3D
 ## radius_of(), point(), get_along() and get_centre(). The ground is a grid of big cells wrapped round the
 ## tube. Each splits into four smaller cells as the target gets close, again and again up to
 ## max_lod, so detail arrives where you are and far land stays cheap. Cells are built on worker
-## threads and swapped in only when their replacements are ready, so there are no holes.
+## threads. A big cell gives way piece by piece as the smaller ones in it are ready, so there are no holes.
 ## The streaming comes from NoisyTerrain's NoiseTerrain.
 
 ## Sent after the world is moved: everything in it moved by -offset, along Z, sideways or both.
@@ -48,7 +48,7 @@ signal progress(done: int, total: int)
 @export_range(0, 8) var max_lod: int = 6
 ## A cell splits when the target is nearer than this many cell widths. Higher = more detail further out.
 @export_range(0.8, 4.0) var lod_distance: float = 1.7
-## Squares along one side of every cell.
+## Squares along one side of every cell. A multiple of 16 lets big cells give way in the smallest pieces.
 @export_range(8, 128) var cell_resolution: int = 48
 
 @export_group("Streaming")
@@ -78,8 +78,8 @@ signal progress(done: int, total: int)
 @export_range(1.0, 8.0) var view_priority: float = 3.0
 ## Re-order the waiting cells when the camera turns this many degrees, even standing still.
 @export_range(5.0, 90.0) var view_resort_degrees: float = 15.0
-## On a first build, cells this many levels above the finest are built first and shown until
-## the finest are ready. 0 = no stand-ins.
+## Where only much coarser land shows, cells this many levels above the finest are built first and shown
+## until the finest are ready. 0 = no stand-ins.
 @export_range(0, 4) var stand_in_levels: int = 1
 
 @export_group("Materials")
@@ -101,14 +101,24 @@ var city: WayCity
 var sound: WaySound
 
 const _SHADERS: String = "res://addons/way/shaders/"
+# Across each edge of a cell: the start, the far end, the two sides.
+const _ACROSS: Array[Vector3i] = [Vector3i(0, 0, -1), Vector3i(0, 0, 1), Vector3i(0, -1, 0), Vector3i(0, 1, 0)]
+const _MOST_CUTS: int = 4 # A piece is at least a sixteenth of its cell wide.
+const _BARE_LATER: float = 2.0 # Cells too big to have trees wait as if they were this many times further away.
+const _FINER_LATER: float = 2.0 # The same for cells that only add detail where there are trees, or soon will be.
 const TEXTURE_WRAP: float = 1024.0 # Ground and water textures repeat within this many metres.
 
 var _nodes: Dictionary = {} # Vector3i(level, around, along) -> MeshInstance3D, built and in the scene
 var _desired: Dictionary = {} # Vector3i -> distance, the cells we want on screen
 var _base: Dictionary = {} # Every big cell in range. These are always built and kept as a safety net.
 var _stand_ins: Dictionary = {} # Vector3i -> distance: middle-sized cells covering a first build.
-var _stand_in_roots: Dictionary = {} # The big cells those are in.
-var _active: Dictionary = {} # Big cells currently shown because finer cells are late.
+# What is drawn, as squares of the cells' grid that together cover the ground exactly once (see _resolve()).
+var _cover: Dictionary = {} # Vector3i square -> Vector3i: the cell drawn there. The same, or a bigger one.
+var _drawn: Dictionary = {} # Each cell drawn -> which of its pieces (_pieces) are.
+var _mixed: Dictionary = {} # Squares only partly covered by a cell bigger than they are.
+var _inner: Dictionary = {} # Squares outside _was_split with built cells somewhere inside them.
+var _missing: Array[Vector3i] = [] # While planning: squares with nothing built yet to draw there.
+var _planned: Array[Vector3i] = [] # While planning: square, cell, square, cell...
 var _cache: Dictionary = {} # Vector3i -> MeshInstance3D: cells no longer wanted, kept hidden for reuse.
 var _cache_bytes: int = 0
 var _cell_bytes: int = 0 # One cell's ground, without its trees.
@@ -133,6 +143,9 @@ var _round_wait: int = 0 # Frames until finished cells are added again.
 var _results: Array[Dictionary] = []
 var _mutex: Mutex = Mutex.new()
 var _indices: PackedInt32Array = PackedInt32Array()
+var _cuts: int = 0 # Times a cell can be cut in two both ways, to draw only some of its pieces.
+var _pieces: Array[PackedByteArray] = [] # The triangles of each piece, as the mesh stores them.
+var _all_pieces: PackedByteArray = PackedByteArray() # A one for each.
 var _origin: float = 0.0 # How far along the Way the scene's origin is.
 var _centre: Vector2 = Vector2.ZERO # Where the centre line is in the scene: its x and y, in whole metres.
 var _last_select: Vector3 = Vector3(INF, INF, INF)
@@ -170,9 +183,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_make_far_ends()
-	_indices = WayCellBuilder.make_indices(cell_resolution)
+	_make_pieces()
 	var vertex_count: int = (cell_resolution + 1) * (cell_resolution + 5)
-	_cell_bytes = vertex_count * 68 + _indices.size() * 2
+	_cell_bytes = vertex_count * 76 + _indices.size() * 2
 	print("[Way] %.1f km across, %d big cells of %.0f m around, smallest cell %.0f m, view %.0f km" % [
 		settings.width / 1000.0, _around, _size, _size / float(1 << _levels), get_view_distance() / 1000.0])
 
@@ -599,30 +612,23 @@ func _find_roots() -> Array[Vector3i]:
 	return roots
 
 
-## Stand-ins for finer cells still to come in big cells being built for the first time (no
-## smaller cell of theirs on hand to stand in instead): their ancestor at the stand-in level.
+## Stand-ins for finer cells still to come where only something much coarser is shown: their ancestor at the
+## stand-in level, which takes a quarter of the building or less.
 func _pick_stand_ins() -> void:
 	var old: Dictionary = _stand_ins
 	_stand_ins = {}
-	_stand_in_roots = {}
 	var level: int = _stand_in_level()
 	if level <= 0:
 		return
-	var worked: Dictionary = {} # Big cells that already have smaller cells (other than stand-ins) built.
-	for key: Vector3i in _nodes:
-		if key.x > 0 and not old.has(key):
-			worked[_root_of(key)] = true
 	for key: Vector3i in _desired:
 		if key.x <= level or _nodes.has(key):
 			continue
 		var k: Vector3i = key
 		while k.x > level:
 			k = _parent(k)
-		# Keep the stand-ins already chosen while their cells are still coming; add new ones
-		# only in big cells being built for the first time.
-		if not _stand_ins.has(k) and (old.has(k) or not worked.has(_root_of(key))):
+		# Keep the stand-ins already chosen while their cells are still coming.
+		if not _stand_ins.has(k) and (old.has(k) or _shown_level(key) < level - 1):
 			_stand_ins[k] = _cell_distance(k)
-			_stand_in_roots[_root_of(k)] = true
 
 
 func _visit(key: Vector3i, split_now: Dictionary) -> void:
@@ -668,7 +674,6 @@ func _reuse_cached() -> void:
 func _retire(key: Vector3i) -> void:
 	var cell: MeshInstance3D = _nodes[key]
 	_nodes.erase(key)
-	_active.erase(key)
 	cell.visible = false
 	_cache[key] = cell
 	_cache_bytes += cell.get_meta("bytes")
@@ -708,16 +713,36 @@ func _drop_cached(key: Vector3i) -> void:
 # ---------------------------------------------------------------- build order
 
 ## Orders the waiting cells, most urgent last, so pop_back() hands it out. Big cells always
-## go first (they are the safety net), then the stand-ins and the other cells no finer than
-## them (so the big cells can step aside), then the rest. Within each, urgency is distance
-## measured in cell widths, shortened for cells in front of the camera and lengthened for
-## those behind it.
+## go first (they are the safety net), then the rest by urgency: distance measured in cell widths,
+## shortened for cells in front of the camera and lengthened for those behind it, for cells too big
+## to have trees, and for finer cells where trees show already.
 func _sort_queue() -> void:
 	_view_at = _view()
 	var urgency: Dictionary = {}
+	var soonest: Dictionary = {} # Piece of a bare cell -> the most urgent cell in it.
 	for key: Vector3i in _queue:
 		urgency[key] = _urgency(key)
+		var piece: Vector3i = _piece_of(key)
+		if piece.x >= 0:
+			soonest[piece] = minf(soonest.get(piece, INF), urgency[key])
+	# A piece only gives way once all in it is built, what is beside and behind you too: one after the other.
+	for key: Vector3i in _queue:
+		var piece: Vector3i = _piece_of(key)
+		if piece.x >= 0:
+			urgency[key] = soonest[piece] + urgency[key] * 0.001
 	_queue.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return urgency[a] > urgency[b])
+
+
+## The smallest piece of the bare cell shown now that has to give way before a waiting cell can show. x = -1: none,
+## or it is waiting only to add detail.
+func _piece_of(key: Vector3i) -> Vector3i:
+	var level: int = _shown_level(key)
+	if level < 0 and not _nodes.has(_root_of(key)):
+		level = 0 # Nothing there yet: its big cell comes first.
+	if key.x == 0 or level < 0 or _has_trees(level) or (not _stand_ins.has(key) and _stand_ins.has(_parent(key))):
+		return Vector3i(-1, 0, 0)
+	var up: int = key.x - level - _cuts
+	return Vector3i(key.x - up, key.y >> up, key.z >> up) if up > 0 else key
 
 
 func _urgency(key: Vector3i) -> float:
@@ -725,9 +750,11 @@ func _urgency(key: Vector3i) -> float:
 	if key.x == 0:
 		return -3000000.0 + _cell_distance(key) / _size # Nearest first, so the view fills outwards.
 	var u: float = distance * float(1 << key.x) / _size * _view_factor(key)
-	if _stand_ins.has(key) or (key.x <= _stand_in_level() and _stand_in_roots.has(_root_of(key))):
-		u -= 2000000.0 # Stand-ins, and the coarse cells beside them, so their big cell can step aside.
-	return u
+	if trees == null or _stand_ins.has(key):
+		return u
+	if not _has_trees(key.x):
+		return u * _BARE_LATER
+	return u * _FINER_LATER if _stand_ins.has(_parent(key)) or _has_trees(_shown_level(key)) else u
 
 
 ## The level stand-ins are built at (0 when there are none).
@@ -778,129 +805,182 @@ static func _root_of(key: Vector3i) -> Vector3i:
 
 # ---------------------------------------------------------------- what is shown
 
-## Decides which built cells are shown. An old cell stays until everything replacing it is
-## ready, and new cells stay hidden until the old one can go, so the ground never has a hole
-## and never draws twice. If flying outruns the builders, the big cell underneath is shown
-## as a coarse stand-in until the finer cells catch up.
+## Decides what is drawn, square by square: the wanted cell where it is built, or else the best there is. An old
+## cell stays until everything replacing it is ready. A big, bare cell gives way piece by piece: it is drawn only
+## where smaller ones are missing. A cell with trees goes all at once, as its trees cannot be cut. So the
+## ground never has a hole and never draws twice, even if flying outruns the builders.
 func _resolve() -> void:
-	var blocked: Dictionary = {} # Cells with a wanted, unfinished cell somewhere inside them.
-	for key: Vector3i in _desired:
-		if not _nodes.has(key):
-			var k: Vector3i = key
-			while k.x > 0:
-				k = _parent(k)
-				blocked[k] = true
-	var kept: Dictionary = {}
-	var spare_roots: Array[Vector3i] = []
+	_inner.clear()
+	for key: Vector3i in _nodes:
+		if _desired.has(key): # What is round those is in _was_split.
+			continue
+		var k: Vector3i = key
+		while k.x > 0:
+			k = _parent(k)
+			if _inner.has(k) or _was_split.has(k):
+				break
+			_inner[k] = true
+	var before: Array[Vector3i] = _planned
+	_planned = []
+	for root: Vector3i in _base:
+		if _nodes.has(root): # Until then there is nothing to fall back on.
+			_plan(root, 0)
+	_missing.clear()
+	if _planned != before:
+		_draw_planned()
 	for key: Vector3i in _nodes.keys():
-		if _desired.has(key):
-			_active.erase(key)
-			continue
-		if key.x == 0 and _base.has(key):
-			spare_roots.append(key)
-			continue
-		var keep: bool = false
-		if blocked.has(key):
-			keep = true # Splitting: its smaller cells are not all ready.
-		else:
-			var k: Vector3i = key
-			while k.x > 0:
-				k = _parent(k)
-				if _desired.has(k):
-					keep = not _nodes.has(k) # Merging: the bigger cell is not ready.
-					break
-		if keep:
-			kept[key] = true # Stays as it is: shown, or hidden under an older cell that is also kept.
-		else:
+		if _drawn.has(key):
+			if trees != null and _desired.has(key):
+				trees.update_models(_nodes[key], _desired[key])
+		elif not (_desired.has(key) or _base.has(key) or _stand_ins.has(key)):
 			_retire(key)
 
-	# Find wanted cells that nothing is standing in for, and switch on the big cell under them.
-	if not spare_roots.is_empty():
-		var below: Dictionary = {} # Cells that have an old, shown cell somewhere inside them.
-		for key: Vector3i in kept:
-			if _nodes[key].visible:
-				var k: Vector3i = key
-				while k.x > 0:
-					k = _parent(k)
-					below[k] = true
-		var holes: Dictionary = {}
-		for key: Vector3i in _desired:
-			if _nodes.has(key) or key.x == 0 or below.has(key):
-				continue
-			var covered: bool = false
-			var k: Vector3i = key
-			while k.x > 1:
-				k = _parent(k)
-				if _nodes.has(k) and (_nodes[k].visible or (kept.has(k) and _stand_ins.has(k))):
-					covered = true # (A built stand-in covers it: it is shown below once the big cell steps aside.)
-					break
-			if not covered:
-				holes[_root_of(key)] = true
-		for root: Vector3i in spare_roots:
-			var cell: MeshInstance3D = _nodes[root]
-			if _active.has(root):
-				if blocked.has(root) and holes.has(root):
-					kept[root] = true
-				else:
-					_active.erase(root)
-					cell.visible = false
-			elif holes.has(root):
-				_active[root] = true
-				kept[root] = true
-				cell.visible = true
-				for key: Vector3i in kept: # Hide older cells inside it so nothing draws twice.
-					if key.x > 0 and _root_of(key) == root:
-						_nodes[key].visible = false
-			else:
-				cell.visible = false
 
-	# Built stand-ins still waiting on their smaller cells show, unless the big cell under them
-	# is still up (it steps aside once nothing else in it is missing).
-	for key: Vector3i in kept:
-		if _stand_ins.has(key):
-			var root: Vector3i = _root_of(key)
-			_nodes[key].visible = not (_nodes.has(root) and _nodes[root].visible)
+## Switches cells and their pieces on and off as planned.
+func _draw_planned() -> void:
+	_cover.clear()
+	_mixed.clear()
+	var was_drawn: Dictionary = _drawn
+	_drawn = {}
+	for i: int in range(0, _planned.size(), 2):
+		var square: Vector3i = _planned[i]
+		var key: Vector3i = _planned[i + 1]
+		_cover[square] = key
+		if square == key:
+			_drawn[key] = _all_pieces
+			continue
+		var k: Vector3i = _parent(square)
+		while k.x > key.x and not _mixed.has(k):
+			_mixed[k] = true
+			k = _parent(k)
+		if not _drawn.has(key):
+			var none: PackedByteArray = PackedByteArray()
+			none.resize(_pieces.size())
+			_drawn[key] = none
+		_mark_pieces(_drawn[key], key, square)
 
-	for key: Vector3i in _desired:
-		if _nodes.has(key):
-			@warning_ignore("shadowed_variable_base_class")
-			var show: bool = true
-			var k: Vector3i = key
-			while k.x > 0:
-				k = _parent(k)
-				if kept.has(k) and _nodes[k].visible:
-					show = false
-					break
-			_nodes[key].visible = show
-			if trees != null:
-				trees.update_models(_nodes[key], _desired[key])
+	for key: Vector3i in was_drawn:
+		if not _drawn.has(key) and _nodes.has(key):
+			_nodes[key].visible = false
+	for key: Vector3i in _drawn:
+		var cell: MeshInstance3D = _nodes[key]
+		_draw_pieces(cell, _drawn[key])
+		cell.visible = true
+		if trees != null and cell.has_meta("fresh_rank"):
+			trees.first_shown(cell)
 	_update_edge_drops()
-	if trees != null:
-		for key: Vector3i in _nodes:
-			if _nodes[key].visible and _nodes[key].has_meta("fresh_rank"):
-				trees.first_shown(_nodes[key])
+
+
+## Plans what is drawn in a square of the grid. What nothing can be drawn for goes to _missing, for a bigger cell
+## to fill in. limit = the finest squares that bigger cell can be cut into.
+func _plan(square: Vector3i, limit: int) -> void:
+	var built: bool = _nodes.has(square)
+	if (built and _desired.has(square)) or not (_was_split.has(square) or _inner.has(square)):
+		if built:
+			_planned.append(square)
+			_planned.append(square)
+		else:
+			_missing.append(square)
+		return
+	var cuts: int = _cuts if built and not _has_trees(square.x) else 0
+	var planned: int = _planned.size()
+	var missing: int = _missing.size()
+	for j: int in 2:
+		for i: int in 2:
+			_plan(Vector3i(square.x + 1, square.y * 2 + i, square.z * 2 + j), square.x + cuts if cuts > 0 else limit)
+	if _missing.size() == missing:
+		return
+	var nothing: bool = planned == _planned.size()
+	if built and cuts > 0 and not nothing:
+		for i: int in range(missing, _missing.size()):
+			_planned.append(_missing[i])
+			_planned.append(square)
+		_missing.resize(missing)
+		return
+	if built and not nothing and square.x <= limit and not _nodes[square].visible:
+		# Not over smaller cells that show already, if something else can fill in beside them.
+		for i: int in range(planned, _planned.size(), 2):
+			if _nodes[_planned[i + 1]].visible:
+				return
+	if built or nothing or square.x >= limit: # The whole square, and nothing smaller in it.
+		_planned.resize(planned)
+		_missing.resize(missing)
+		if built:
+			_planned.append(square)
+			_planned.append(square)
+		else:
+			_missing.append(square)
+
+
+func _has_trees(level: int) -> bool:
+	return trees != null and trees.get_placer() != null and trees.get_placer().plants(level)
+
+
+## Marks the pieces of a cell that lie in a smaller square.
+func _mark_pieces(part: PackedByteArray, key: Vector3i, square: Vector3i) -> void:
+	var deeper: int = square.x - key.x
+	var wide: int = 1 << (_cuts - deeper) # Of the square, in pieces.
+	var column: int = (square.y - (key.y << deeper)) * wide
+	var row: int = (square.z - (key.z << deeper)) * wide
+	for j: int in range(row, row + wide):
+		for i: int in range(column, column + wide):
+			part[(j << _cuts) + i] = 1
+
+
+## Leaves out the other pieces of a cell: their triangles become points, which are never drawn.
+func _draw_pieces(cell: MeshInstance3D, part: PackedByteArray) -> void:
+	if cell.get_meta("pieces", _all_pieces) == part:
+		return
+	cell.set_meta("pieces", part)
+	var indices: PackedByteArray = PackedByteArray()
+	for i: int in part.size():
+		if part[i] == 1:
+			indices.append_array(_pieces[i])
+	indices.resize(_indices.size() * 2) # The rest is 0.
+	RenderingServer.mesh_surface_update_index_region(cell.mesh.get_rid(), 0, 0, indices)
+
+
+## The level of the cell shown in a square: the square's own or coarser. -1 = none, or finer ones.
+func _shown_level(square: Vector3i) -> int:
+	var k: Vector3i = square
+	while not _cover.has(k):
+		if k.x == 0:
+			return -1
+		k = _parent(k)
+	return _cover[k].x
 
 
 ## Tells each shown cell how many levels coarser the shown cell across each of its edges is
 ## (0 when it is the same size or finer), so the ground shader can bend the edge onto it.
 func _update_edge_drops() -> void:
-	var sides: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
-	for key: Vector3i in _nodes:
+	for key: Vector3i in _drawn:
 		var cell: MeshInstance3D = _nodes[key]
-		if not cell.visible:
-			continue
-		var drops: Vector4 = Vector4.ZERO
-		for e: int in 4:
-			var na: int = posmod(key.y + sides[e].x, _around << key.x) # The tube meets itself.
-			var nl: int = key.z + sides[e].y
-			for d: int in range(1, key.x + 1):
-				var k: Vector3i = Vector3i(key.x - d, na >> d, nl >> d)
-				if _nodes.has(k) and _nodes[k].visible:
-					drops[e] = float(mini(d, WayCellBuilder.MAX_EDGE_DROP))
-					break
-		if cell.get_meta("edge_drop", Vector4.ZERO) != drops:
+		var drops: Vector4i = Vector4i(_edge_drops(key, 0), _edge_drops(key, 1), _edge_drops(key, 2), _edge_drops(key, 3))
+		if cell.get_meta("edge_drop", Vector4i.ZERO) != drops:
 			cell.set_meta("edge_drop", drops)
 			cell.set_instance_shader_parameter("edge_drop", drops)
+
+
+## For one edge (0: start, 1: far end, 2 and 3: the two sides): 8 numbers of 4 bits, one for each eighth of it.
+func _edge_drops(key: Vector3i, e: int) -> int:
+	var next: Vector3i = key + _ACROSS[e]
+	next.y = posmod(next.y, _around << key.x) # The tube meets itself.
+	if _cover.has(next):
+		return 0x11111111 * mini(key.x - _cover[next].x, WayCellBuilder.MAX_EDGE_DROP)
+	if not _mixed.has(next):
+		return 0x11111111 * _drop(key.x, _shown_level(next))
+	# Smaller cells there, and pieces of a bigger one.
+	var drops: int = 0
+	for part: int in WayCellBuilder.EDGE_PARTS:
+		var in_y: int = part if e < 2 else (7 if e == 2 else 0)
+		var in_z: int = part if e >= 2 else (7 if e == 0 else 0)
+		drops |= _drop(key.x, _shown_level(Vector3i(key.x + 3, next.y * 8 + in_y, next.z * 8 + in_z))) << (part * 4)
+	return drops
+
+
+## How many levels coarser the cell across an edge is, where it is.
+func _drop(level: int, across: int) -> int:
+	return clampi(level - across, 0, WayCellBuilder.MAX_EDGE_DROP) if across >= 0 else 0
 
 
 # ---------------------------------------------------------------- building cells
@@ -999,19 +1079,32 @@ func _add_cell(key: Vector3i, mesh: Mesh, planted: Array[PackedFloat32Array]) ->
 ## above the returned value. Splitting from a bigger cell: the ones that cell lacked. Merging
 ## from smaller cells: none (2.0). Nothing there before: all of them (0.0).
 func _fresh_rank(key: Vector3i) -> float:
-	var k: Vector3i = key
-	while k.x > 0:
-		k = _parent(k)
-		if _nodes.has(k) and _nodes[k].visible:
-			return trees.rank_missing_from(k.x)
+	var level: int = _shown_level(key)
+	if level >= 0:
+		return trees.rank_missing_from(level)
 	for other: Vector3i in _nodes:
 		var finer: int = other.x - key.x
-		if finer > 0 and _nodes[other].visible and Vector3i(key.x, other.y >> finer, other.z >> finer) == key:
+		if finer > 0 and trees.get_placer().plants(other.x) and _nodes[other].visible and Vector3i(key.x, other.y >> finer, other.z >> finer) == key:
 			return 2.0
 	return 0.0
 
 
 # ---------------------------------------------------------------- one-off setup
+
+## The triangles of a cell, in as many pieces as its squares allow.
+func _make_pieces() -> void:
+	while _cuts < _MOST_CUTS and cell_resolution % (2 << _cuts) == 0:
+		_cuts += 1
+	for piece: PackedInt32Array in WayCellBuilder.make_pieces(cell_resolution, _cuts):
+		_indices.append_array(piece)
+		var bytes: PackedByteArray = PackedByteArray() # A cell has few enough points for Godot to keep 16-bit numbers.
+		bytes.resize(piece.size() * 2)
+		for i: int in piece.size():
+			bytes.encode_u16(i * 2, piece[i])
+		_pieces.append(bytes)
+	_all_pieces.resize(_pieces.size())
+	_all_pieces.fill(1)
+
 
 func _make_materials() -> void:
 	if ground_material == null:

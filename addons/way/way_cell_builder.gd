@@ -7,10 +7,13 @@ extends RefCounted
 ## (WayFrame.basis_at()). The curve inside the cell is baked into the mesh, so plain materials work.
 ## Vertex data: COLOR moisture, forest cover, farmland and temperature, CUSTOM1 the place in a town
 ## (WayTown.spot()) and how dark the ground is under trees, UV.x which edge the point is on (1 to 4,
-## 0 inside), UV.y metres around the tube (from WaySettings.around_start()), CUSTOM0 edge stitching (see build()).
+## 0 inside) plus how far along it (0 to EDGE_SPAN), or which corner it is (5 to 8), UV.y metres around the tube (from WaySettings.around_start()),
+## CUSTOM0 and CUSTOM2 edge stitching (see build()).
 ## Trees for the cell come from WayTreePlacer.
 
-const MAX_EDGE_DROP: int = 4 # Edges are stitched to neighbours up to this many levels coarser.
+const MAX_EDGE_DROP: int = 8 # Edges are stitched to neighbours up to this many levels coarser.
+const EDGE_SPAN: float = 0.875 # Below 1, and exact in a float. way_ground.gdshader has it too.
+const EDGE_PARTS: int = 8 # Each edge can meet a different cell along every eighth of it.
 
 
 ## key = level, number around, number along. squares = squares along one side. trees = null for none.
@@ -128,28 +131,40 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	# Edge stitching: where the cell next door is coarser, its edge is a straight line between
 	# its own (wider spaced) points, so this cell's edge points in between sit above or below it
 	# and leave a crack. For each edge point, store how far up it has to move to lie on that line
-	# when the neighbour is 1, 2, 3 or 4 levels coarser (CUSTOM0). The ground shader picks the
-	# right one from the cell's edge_drop, set by WayWorld.
+	# when the neighbour is 1 to 4 (CUSTOM0) or 5 to 8 (CUSTOM2) levels coarser. The ground shader picks
+	# the right one from the cell's edge_drop, set by WayWorld. Corners lie on the points of cells up to
+	# 4 levels coarser, so they only have moves for 5 to 8: for the edge round the tube in CUSTOM0, for
+	# the one along it in CUSTOM2.
 	var moves: PackedFloat32Array = PackedFloat32Array()
 	moves.resize(total * 4)
+	var far_moves: PackedByteArray = PackedByteArray() # Four 16-bit floats a point.
+	far_moves.resize(total * 8)
+	var most_drop: int = mini(key.x, MAX_EDGE_DROP) # Never coarser than a big cell.
+	if s.towns and most_drop > 0: # The coarser cells' points reach further than this one's.
+		var wide: float = size * float(1 << most_drop)
+		s.keep_towns_near(Rect2(float(key.y >> most_drop) * wide, float(key.z >> most_drop) * wide, wide, wide))
 	for e: int in 4:
 		var number: int = key.y if e < 2 else key.z
 		for k: int in range(1, n):
-			var src: int = edge_vertex(e, k, n)
-			var own: float = _edge_height(s, key, e, k, n, heights)
-			for v: int in [src, main + e * vw + k]: # The point and the skirt point under it.
-				uvs[v].x = float(e + 1)
-			for d: int in range(1, MAX_EDGE_DROP + 1):
-				var dd: int = mini(d, key.x) # Never coarser than a big cell.
-				if dd == 0:
-					break
-				var m: int = 1 << dd
-				var offset: int = (number - ((number >> dd) << dd)) * n # This cell's start on the coarse grid, in steps.
-				var k0: int = (((offset + k) >> dd) << dd) - offset
-				if k0 == k:
+			for v: int in [edge_vertex(e, k, n), main + e * vw + k]: # The point and the skirt point under it.
+				uvs[v].x = float(e + 1) + EDGE_SPAN * float(k) / float(n)
+		for k: int in [0, n]:
+			for v: int in _corner_points(e, k, n):
+				uvs[v].x = float(5 + (e if e < 2 else signi(k)) + 2 * (signi(k) if e < 2 else e - 2))
+		for d: int in range(1, most_drop + 1):
+			var m: int = 1 << d
+			var offset: int = (number - ((number >> d) << d)) * n # This cell's start on the coarse grid, in steps.
+			var k0: int = -m * 2
+			var r0: float = 0.0
+			var r1: float = 0.0
+			for k: int in range(0 if d > 4 else 1, n + 1 if d > 4 else n):
+				var before: int = (((offset + k) >> d) << d) - offset
+				if before == k:
 					continue # On a point of the coarse edge already: nothing to move.
-				var r0: float = radius - _edge_height(s, key, e, k0, n, heights)
-				var r1: float = radius - _edge_height(s, key, e, k0 + m, n, heights)
+				if before != k0:
+					r0 = r1 if before == k0 + m else radius - _edge_height(s, key, e, before, n, heights)
+					r1 = radius - _edge_height(s, key, e, before + m, n, heights)
+					k0 = before
 				var line: float
 				if e < 2:
 					# Around the tube the coarse edge cuts straight across the curve: find where
@@ -159,9 +174,15 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 					line = r0 * r1 * sin(a0 + a1) / (r0 * sin(a0) + r1 * sin(a1))
 				else:
 					line = lerpf(r0, r1, float(k - k0) / float(m))
-				var move: float = radius - line - own
-				moves[src * 4 + d - 1] = move
-				moves[(main + e * vw + k) * 4 + d - 1] = move
+				var move: float = radius - line - _edge_height(s, key, e, k, n, heights)
+				var corner: bool = k == 0 or k == n
+				for v: int in _corner_points(e, k, n) if corner else ([edge_vertex(e, k, n), main + e * vw + k] as Array[int]):
+					if d <= 4:
+						moves[v * 4 + d - 1] = move
+					elif corner and e < 2:
+						moves[v * 4 + d - 5] = move
+					else:
+						far_moves.encode_half(v * 8 + (d - 5) * 2, move)
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -171,10 +192,12 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_CUSTOM0] = moves
 	arrays[Mesh.ARRAY_CUSTOM1] = spots
+	arrays[Mesh.ARRAY_CUSTOM2] = far_moves
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var format: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	format |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	format |= Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	mesh.surface_set_material(0, material)
 	mesh.custom_aabb = mesh.get_aabb().grow(skirt) # Room for the stitching to move points.
@@ -247,6 +270,14 @@ static func edge_vertex(e: int, k: int, n: int) -> int:
 	return k * vw + n
 
 
+## The corner at the start (k = 0) or end (k = n) of an edge, and the two skirt points under it.
+static func _corner_points(e: int, k: int, n: int) -> Array[int]:
+	var row: int = e if e < 2 else signi(k)
+	var column: int = signi(k) if e < 2 else e - 2
+	var main: int = (n + 1) * (n + 1)
+	return [edge_vertex(e, k, n), main + row * (n + 1) + column * n, main + (2 + column) * (n + 1) + row * n]
+
+
 ## Ground height at point k along edge e, which may lie past the cell's corners.
 static func _edge_height(s: WaySettings, key: Vector3i, e: int, k: int, n: int, heights: PackedFloat32Array) -> float:
 	var i: int = k if e < 2 else (0 if e == 2 else n)
@@ -259,19 +290,35 @@ static func _edge_height(s: WaySettings, key: Vector3i, e: int, k: int, n: int, 
 
 ## Triangles for a cell: the same for all of them, so made once.
 static func make_indices(n: int) -> PackedInt32Array:
+	return make_pieces(n, 0)[0]
+
+
+## The same triangles in separate pieces, so that a cell can be drawn without some of them: it is cut in two both ways
+## this many times (n has to divide by that). One piece after the other round the tube, then the next row along it.
+static func make_pieces(n: int, cuts: int) -> Array[PackedInt32Array]:
 	var vw: int = n + 1
 	var main: int = vw * vw
-	var out: PackedInt32Array = PackedInt32Array()
-	for j: int in n:
-		for i: int in n:
-			var a: int = j * vw + i
-			out.append_array([a, a + 1, a + vw, a + 1, a + vw + 1, a + vw])
-	# Skirt strips, drawn both ways round so they show from either side.
-	for e: int in 4:
-		for k: int in n:
-			var a: int = edge_vertex(e, k, n)
-			var b: int = edge_vertex(e, k + 1, n)
-			var c: int = main + e * vw + k
-			var d: int = c + 1
-			out.append_array([a, b, c, b, d, c, a, c, b, b, c, d])
-	return out
+	var side: int = 1 << cuts
+	var width: int = n >> cuts # Of a piece, in squares.
+	var pieces: Array[PackedInt32Array] = []
+	for row: int in side:
+		for column: int in side:
+			var out: PackedInt32Array = PackedInt32Array()
+			for j: int in range(row * width, (row + 1) * width):
+				for i: int in range(column * width, (column + 1) * width):
+					var a: int = j * vw + i
+					out.append_array([a, a + 1, a + vw, a + 1, a + vw + 1, a + vw])
+			# Skirt strips, drawn both ways round so they show from either side.
+			for e: int in 4:
+				var place: int = row if e < 2 else column
+				if place != (0 if e == 0 or e == 2 else side - 1):
+					continue
+				var first: int = (column if e < 2 else row) * width
+				for k: int in range(first, first + width):
+					var a: int = edge_vertex(e, k, n)
+					var b: int = edge_vertex(e, k + 1, n)
+					var c: int = main + e * vw + k
+					var d: int = c + 1
+					out.append_array([a, b, c, b, d, c, a, c, b, b, c, d])
+			pieces.append(out)
+	return pieces
