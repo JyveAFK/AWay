@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks the Ringworld: land all the way round with no holes, cells that meet, flying level round it, staying
-## between the walls and below the roof, slowing down on the way there, walls and roof that close all the way round, the world moving to keep you near the origin, the lakes' sheet at the right height, and
+## between the walls and below the roof, slowing down on the way there, the ridge and walkway at the foot of the walls, walls and roof that close all the way round, the world moving to keep you near the origin, the lakes' sheet at the right height, and
 ## the title page opening it. Run: godot --headless --path . -s tools/ring_test.gd
 
 const _LONGEST: int = 120000 # Milliseconds.
@@ -111,10 +111,11 @@ func _run() -> void:
 	# To the edges, the ground and all the way to the far side.
 	for side: float in [-1.0, 1.0]:
 		p = _way.keep_inside(_camera.global_position + Vector3(0.0, 0.0, side * 100000.0), 10.0)
-		_check(absf(_way.get_along(p) - side * _way._most_along(10.0)) < 1.0, "the edge of the land stops you, %.1f km from the middle" % (_way.get_along(p) / 1000.0))
+		_check(absf(_way.get_along(p) - side * _way._most_along(10.0, _height(p))) < 1.0, "the edge of the land stops you, %.1f km from the middle" % (_way.get_along(p) / 1000.0))
 	p = _way.keep_inside(_camera.global_position - _way.up_at(_camera.global_position) * 9000.0, 10.0)
 	_check(absf(_way.get_radius() - _way.radius_of(p) - _way.get_surface_height(p) - 10.0) < 1.0, "the ground stops you")
 	_test_limits()
+	_test_foot()
 	_test_walls(scene.get_node("Way/Walls"))
 	_camera.global_position = _way.point(PI, _way.get_radius() - 3000.0, -_way.get_origin())
 	await _wait()
@@ -175,6 +176,52 @@ func _test_limits() -> void:
 		_check(room > walls.rib_depth and room < walls.rib_depth + 500.0, "flying at a wall stops %.0f m from it" % room)
 		var p: Vector3 = _fly(Vector3(0.0, 1.0, side * 0.7), 60.0, 60)
 		_check(_height(p) <= _way.get_ceiling(p) and _height(p) > _way.get_surface_height(p) and _way.get_room(p) > 50.0, "flying up and sideways stays inside, %.0f m up" % _height(p))
+
+
+## The ridge along the walls, the level walkway on it, and getting right up to the wall there.
+func _test_foot() -> void:
+	var s: WayRingSettings = _way.settings
+	var walls: WayRingWalls = _way.get_node("Walls")
+	var half: float = _way.get_half_width()
+	var uneven: float = 0.0
+	var steepest: float = 0.0
+	var plants: float = 0.0
+	var farms: float = 0.0
+	for i: int in 400:
+		var angle: float = TAU * float(i) / 400.0
+		var wall: Vector2 = s.wall_point(angle * s.radius())
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		for share: float in [0.0, 0.5, 1.0]:
+			uneven = maxf(uneven, absf(s.height(angle, side * (half - s.walkway_width * share)) - s.walkway_height))
+		plants = maxf(plants, s.plant_share(side * (half - s.walkway_width)))
+		farms = maxf(farms, s.settled_at(wall.x, wall.y, side * (half - s.ridge_width)))
+		var last: float = s.walkway_height
+		for k: int in range(1, 251): # Over the ridge and the rough ground, 10 m at a time.
+			var h: float = s.height(angle, side * (half - float(k) * 10.0))
+			steepest = maxf(steepest, absf(h - last) / 10.0)
+			last = h
+	_check(uneven < 0.05, "the walkway is level all the way round, to %.0f mm" % (uneven * 1000.0))
+	_check(plants == 0.0 and farms == 0.0, "no trees on the walkway, no farms or towns on the ridge")
+	_check(steepest < 2.5, "no cliffs between the land and the walkway: at most %.1f m up for each metre" % steepest)
+	for side: float in [-1.0, 1.0]:
+		for fps: int in [20, 60]:
+			_camera.global_position = _way.point(0.3, _way.get_radius() - s.walkway_height - 20.0, side * (half - 1500.0) - _way.get_origin())
+			for i: int in 10 * fps:
+				_camera.fly(Vector3(0.0, 0.0, side * 300.0 / float(fps)), 1.0 / float(fps))
+			var p: Vector3 = _camera.global_position
+			var room: float = half - absf(_way.get_along(p))
+			_check(room > 1.5 and room < 8.0 and absf(_height(p) - s.walkway_height - 20.0) < 30.0,
+					"near the ground you get within %.1f m of the wall in 10 s, %.0f m above the walkway" % [room, _height(p) - s.walkway_height])
+		# Straight up the wall from there: always clear of the ribs, and moving evenly.
+		var jump: float = 0.0
+		var least: float = INF
+		for i: int in 60 * 60:
+			var before: Vector3 = _camera.global_position
+			_camera.fly(_way.up_at(before) * 5.0, 1.0 / 60.0)
+			var p: Vector3 = _camera.global_position
+			jump = maxf(jump, before.distance_to(p))
+			least = minf(least, half - absf(_way.get_along(p)) - walls.rib_depth * _way.rib_share(_height(p)))
+		_check(least > 1.5 and jump < 10.0, "climbing the wall from there eases you clear of the ribs, never nearer than %.1f m" % least)
 
 
 ## The pieces must meet, stand along the edges of the land, and reach from the ground to the roof.

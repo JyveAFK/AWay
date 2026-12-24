@@ -54,6 +54,12 @@ uniform float arch_scale = 0.0; // Points per metre.
 uniform float arch_height = 1500.0;
 instance uniform float arch_from = -1.0; // Metres round the ring from which UV.y counts. Below 0: not the arch.
 
+// The foot of a Ringworld's walls: metres from the wall to the edge of the walkway, and to the foot of the ridge. WayRing sets them.
+uniform float walkway_width = 0.0;
+uniform float ridge_width = 0.0;
+uniform vec3 walkway_color : source_color = vec3(0.50, 0.51, 0.51);
+uniform vec3 walkway_edge_color : source_color = vec3(0.66, 0.66, 0.63);
+
 varying vec3 world_pos;
 varying float tree_shade;
 varying vec3 world_normal;
@@ -170,6 +176,26 @@ void fragment() {
 	float shore = above + (n_mid - 0.5) * 2.5;
 	colour = mix(beach_color * (0.85 + 0.3 * n_fine), colour, max(smoothstep(1.2, 3.0, shore + slope * 20.0), 1.0 - beach_share));
 	colour = mix(lake_bed_color, colour, smoothstep(-4.0, 0.0, shore));
+
+	if (ring_half > 0.0 && ridge_width > 0.0 && arch_from < 0.0) {
+		float off = ring_half - abs(world_pos.z - ring_middle); // Metres from the wall.
+		float craggy = off / ridge_width + (n_big - 0.5) * 0.6 + (n_mid - 0.5) * 0.4;
+		vec3 crag = rock_color * (0.55 + 0.6 * n_fine + 0.5 * n_mid);
+		colour = mix(colour, crag, smoothstep(1.25, 0.95, craggy) * (1.0 - trees_here * 0.5) * smoothstep(0.0, 4.0, above));
+		float px = max(fwidth(off), 0.01);
+		float walk = 1.0 - smoothstep(-0.5, 0.5, (off - walkway_width) / px);
+		if (walk > 0.0) {
+			// Slabs of 8 m with joints, which even out where they get too small to see.
+			vec2 slab = vec2(ground.x, off) / 8.0;
+			vec2 joint = abs(fract(slab + 0.5) - 0.5) * 8.0;
+			float wide = max(fwidth(ground.x), px);
+			float joints = (1.0 - smoothstep(0.06, 0.06 + wide, min(joint.x, joint.y))) * smoothstep(2.0, 0.3, wide);
+			vec3 paving = walkway_color * (0.8 + 0.25 * n_fine + 0.15 * n_mid) * (1.0 - 0.4 * joints);
+			paving = mix(paving, walkway_edge_color, smoothstep(-0.5, 0.5, (off - walkway_width + 2.0) / px));
+			colour = mix(colour, paving, walk);
+			n = normalize(mix(n, normalize(world_normal), walk));
+		}
+	}
 
 	if (town_spot.z > 0.01) {
 		// Distance to the middle of the nearest street, both ways.

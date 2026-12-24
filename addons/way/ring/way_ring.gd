@@ -22,9 +22,11 @@ extends WayWorld
 ## Squares along one side of each big cell of the far arch. More = finer land and lakes on it, and a longer start.
 ## It is painted from one picture of the whole ring with as many points, which may be 4,096 long at most.
 @export_range(4, 64) var arch_resolution: int = 32
-## How near the edges of the land you can get, in metres.
+## How near the edges of the land you can get, in metres, if there are no walls. With walls, see WayRingWalls.
 @export_range(0.0, 5000.0) var edge_margin: float = 200.0
 
+const _NEAREST: float = 2.0 # Metres from the edge of the land, just inside the wall: how near its foot you get.
+const _SLOW_LOW: float = 120.0 # Metres from the wall at which nearing it slows down near the ground.
 const _ARCH_HEIGHT: float = 1500.0 # Metres: the highest land its picture can hold.
 
 var _arch: Dictionary[Vector3i, MeshInstance3D] = {}
@@ -43,6 +45,8 @@ var _wall_height: float = 0.0
 var _roof_height: float = 0.0
 var _shell_gap: float = 0.0
 var _slow_distance: float = 0.0
+var _rib_from: float = 0.0 # Metres up at which the walls' ribs begin to stand out,
+var _rib_to: float = 1.0 # and at which they do so fully.
 
 
 func _enter_tree() -> void:
@@ -114,7 +118,7 @@ func get_look_scale() -> float:
 
 ## Keeps things between the edges of the land.
 func keep_off_start(p: Vector3, clearance: float) -> Vector3:
-	var most: float = _most_along(clearance)
+	var most: float = _most_along(clearance, _radius - radius_of(p))
 	p.z = clampf(p.z, -most - _origin, most - _origin)
 	return p
 
@@ -129,18 +133,21 @@ func keep_inside(p: Vector3, clearance: float) -> Vector3:
 
 
 ## Nearing a wall, or climbing towards the roof, gets slower and slower, and never quite gets there. Sideways under the
-## roof, where it comes down to the walls, you follow it down. Moving away is never slowed.
+## roof, where it comes down to the walls, you follow it down. Moving away is never slowed. Near the ground you can go
+## right up to the wall.
 func ease_move(from: Vector3, to: Vector3, clearance: float) -> Vector3:
 	if _slow_distance <= 0.0:
 		return to
-	var most: float = _most_along(clearance)
+	var up: float = _radius - radius_of(to)
+	var most: float = _most_along(clearance, up)
+	var slow: float = lerpf(minf(_SLOW_LOW, _slow_distance), _slow_distance, rib_share(up))
 	var side: float = signf(to.z - from.z)
 	var gap: float = most - side * (from.z + _origin)
-	to.z = side * (most - _ease_gap(gap, side * (to.z - from.z))) - _origin if side != 0.0 else to.z
+	to.z = side * (most - _ease_gap(gap, side * (to.z - from.z), slow)) - _origin if side != 0.0 else to.z
 	var before: float = get_ceiling(from) - clearance - _radius + radius_of(from)
 	var after: float = get_ceiling(to) - clearance - _radius + radius_of(to)
-	if after < before:
-		to += up_at(to) * (after - _ease_gap(before, before - after))
+	if after < before: # Beside the walls the roof is low, so it slows you from nearer to it: not down at the ground.
+		to += up_at(to) * (after - _ease_gap(before, before - after, minf(_slow_distance, get_ceiling(to) * 0.5)))
 	return to
 
 
@@ -161,26 +168,35 @@ func get_ceiling(p: Vector3) -> float:
 
 
 ## WayRingWalls says here where the walls and roof are: metres up to the top of the walls and to the roof over the
-## middle of the land, how near to them you can get, and how near you begin to slow down.
-func set_shell(wall: float, roof: float, gap: float, slow_distance: float) -> void:
+## middle of the land, how near to them you can get, and how near you begin to slow down. Then how high up the ribs begin
+## to stand out from the walls, and do so fully: below that you can get nearer.
+func set_shell(wall: float, roof: float, gap: float, slow_distance: float, rib_from: float, rib_to: float) -> void:
 	_wall_height = wall
 	_roof_height = roof
 	_shell_gap = gap
 	_slow_distance = slow_distance
+	_rib_from = rib_from
+	_rib_to = maxf(rib_to, rib_from + 1.0)
 
 
-## How far from the middle of the land you can get.
-func _most_along(clearance: float) -> float:
-	return maxf(get_half_width() - maxf(edge_margin, _shell_gap) - clearance, 0.0)
+## How far the ribs stand out from the walls this many metres up: 0 = not at all, 1 = fully.
+func rib_share(up: float) -> float:
+	return smoothstep(_rib_from, _rib_to, up)
+
+
+## How far from the middle of the land you can get, this many metres up.
+func _most_along(clearance: float, up: float) -> float:
+	var gap: float = lerpf(_NEAREST, _shell_gap, rib_share(up)) if _wall_height > 0.0 else edge_margin
+	return maxf(get_half_width() - gap - clearance, 0.0)
 
 
 ## What is left of a gap after moving this far towards the end of it: the speed falls with the gap, once that is less
-## than _slow_distance. Exact, so it does not depend on the frame rate.
-func _ease_gap(gap: float, move: float) -> float:
-	var free: float = maxf(gap - _slow_distance, 0.0)
+## than slow. Exact, so it does not depend on the frame rate.
+func _ease_gap(gap: float, move: float, slow: float) -> float:
+	var free: float = maxf(gap - slow, 0.0)
 	if move <= free:
 		return gap - move
-	return maxf(gap - free, 0.0) * exp(-(move - free) / _slow_distance)
+	return maxf(gap - free, 0.0) * exp(-(move - free) / slow)
 
 
 func push_look() -> void:
@@ -190,6 +206,9 @@ func push_look() -> void:
 		m.set_shader_parameter("ring_middle", -_origin)
 		m.set_shader_parameter("air_height", air_height)
 		m.set_shader_parameter("thin_air_color", thin_air_color)
+		if m == ground_material:
+			m.set_shader_parameter("walkway_width", settings.walkway_width)
+			m.set_shader_parameter("ridge_width", settings.ridge_width)
 
 
 func is_loading() -> bool:

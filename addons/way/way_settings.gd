@@ -341,6 +341,11 @@ func forest_cover(moist: float, h: float, steep: float) -> float:
 	return forest_wetness(moist) * tree_room(h) * smoothstep(0.74, 0.88, steep)
 
 
+## How much may grow at this distance along, from 0 to 1, whatever the land is like. The Ringworld keeps its walkway clear.
+func plant_share(_along: float) -> float:
+	return 1.0
+
+
 ## How much of the land this wet is forest, from 0 to 1, before height and slope are counted.
 func forest_wetness(moist: float) -> float:
 	return smoothstep(_forest_from, _forest_full, moist)

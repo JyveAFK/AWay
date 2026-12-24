@@ -98,6 +98,9 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			# Tested on the true ground, not this cell's mesh, so every level agrees. The dice
 			# roll that thins the forest edge comes before the height lookups (the slow part).
 			var roll: float = WayHash.unit(fx, fz, 13)
+			var share: float = s.plant_share(along)
+			if share <= 0.02:
+				continue
 			var wall: Vector2 = s.wall_point(around)
 			var moist: float = s.moisture_at(wall.x, wall.y, along)
 			var in_forest: bool = forests and roll < pow(s.forest_wetness(moist), 0.6)
@@ -123,7 +126,7 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 				if not in_field or roll > 0.8:
 					continue
 			else:
-				var cover: float = s.forest_cover(moist, ground, steep) if in_forest else 0.0
+				var cover: float = s.forest_cover(moist, ground, steep) * share if in_forest else 0.0
 				if cover <= 0.02 or roll > pow(cover, 0.6):
 					continue
 			# Cold and hot places have their own trees, mixed where they meet.
