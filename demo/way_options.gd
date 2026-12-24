@@ -1,6 +1,6 @@
 class_name WayOptions
 extends RefCounted
-## What you pick on the options page and the size of the tube, kept in a file for next time, and the title page's
+## What you pick on the options page, the Way or the Ringworld, and the size of the tube, kept in a file for next time, and the title page's
 ## other choices, kept until the game closes. All static, so the title page and the Way itself share it.
 ##
 ## Until you touch an option, what is set in the scene stays as it is. The loudness and the glider's camera
@@ -46,6 +46,7 @@ static var last_start: Dictionary[StringName, Variant] = {}
 static var in_scene: Dictionary[StringName, Variant] = {}
 
 static var _width: float = 0.0
+static var _ring: bool = false
 static var _chosen: Dictionary[StringName, Variant] = {} # Only the options you have touched.
 static var _loaded: bool = false
 
@@ -79,6 +80,19 @@ static func save_width(width: float) -> void:
 	save()
 
 
+## Whether the Ringworld was last picked on the title page, also the time before. If not, the Way.
+static func read_ring() -> bool:
+	_load()
+	return _ring
+
+
+## Keeps the Way or the Ringworld for next time.
+static func save_ring(ring: bool) -> void:
+	_load()
+	_ring = ring
+	save()
+
+
 ## Writes the options to the file.
 static func save(path: String = FILE) -> void:
 	if path == FILE and _is_tool():
@@ -88,6 +102,7 @@ static func save(path: String = FILE) -> void:
 		file.set_value(_SECTION, key, _chosen[key])
 	if _width > 0.0:
 		file.set_value(_TITLE, "width", _width)
+	file.set_value(_TITLE, "ring", _ring)
 	var error: Error = file.save(path)
 	if error != OK:
 		push_warning("WayOptions: could not save %s (%s)." % [path, error_string(error)])
@@ -98,12 +113,15 @@ static func load_from(path: String) -> void:
 	_loaded = true
 	_chosen.clear()
 	_width = 0.0
+	_ring = false
 	var file: ConfigFile = ConfigFile.new()
 	if file.load(path) != OK:
 		return # Nothing saved yet.
 	var width: Variant = file.get_value(_TITLE, "width", 0.0)
 	if width is float and is_finite(width):
 		_width = maxf(width, 0.0)
+	var ring: Variant = file.get_value(_TITLE, "ring", false)
+	_ring = ring is bool and ring
 	for key: StringName in DEFAULTS:
 		var value: Variant = file.get_value(_SECTION, key, DEFAULTS[key])
 		if not file.has_section_key(_SECTION, key) or typeof(value) != typeof(DEFAULTS[key]):

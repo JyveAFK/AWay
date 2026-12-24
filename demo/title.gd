@@ -40,6 +40,7 @@ func _ready() -> void:
 	var width: float = settings.width if settings != null else 0.0
 	if WayOptions.read_width() in sizes.values(): # Picked the last time, perhaps before the game was closed.
 		width = WayOptions.read_width()
+	_world.select(_Worlds.RING if WayOptions.read_ring() else _Worlds.WAY)
 	var last: Dictionary[StringName, Variant] = WayOptions.last_start
 	if not last.is_empty(): # Back from the Way: as you left it.
 		_seed.value = last[&"seed"]
@@ -53,7 +54,9 @@ func _ready() -> void:
 		if width == sizes[called]:
 			_size.select(_size.item_count - 1)
 	_size.item_selected.connect(func(which: int) -> void: WayOptions.save_width(sizes.values()[which]))
-	_world.item_selected.connect(func(_which: int) -> void: _show_choices())
+	_world.item_selected.connect(func(which: int) -> void:
+		WayOptions.save_ring(which == _Worlds.RING)
+		_show_choices())
 	_show_choices()
 	_start.pressed.connect(start)
 	WayOptions.apply_to_window(get_window())

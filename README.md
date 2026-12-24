@@ -4,7 +4,7 @@ An endless straight tube with land all round the inside, lit from its centre lin
 Greg Bear's *Eon*. Godot 4.8, Forward+.
 
 Open the project and press Play. On the title page, set the seed (another seed is another land) and the size (10,
-30, 50 or 90 km across), and turn clouds, trees and the end cap on or off. The size is remembered for next time. With the end cap off the Way goes on
+30, 50 or 90 km across), and turn clouds, trees and the end cap on or off. The Way or the Ringworld and the size are remembered for next time. With the end cap off the Way goes on
 for ever behind the start as well, with land, towns and all, so expect fewer frames per second there. Start brings up a loading screen, until everything around the start is made. What is off is never made,
 so it loads faster. K can still turn the clouds on later.
 
