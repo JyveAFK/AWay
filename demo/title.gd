@@ -6,7 +6,7 @@ extends Control
 ## The scene to open. It needs a WayWorld called Way. A camera called FlyCamera is kept as high above the
 ## ground as it is in the scene, whatever the size.
 @export_file("*.tscn") var main_scene: String = "res://demo/demo.tscn"
-## The scene to open for the Ringworld. Its WayRing is called Way too. It takes the seed; the other choices are the Way's.
+## The scene to open for the Ringworld. Its WayRing is called Way too. It takes the seed, clouds and trees; the other choices are the Way's.
 @export_file("*.tscn") var ring_scene: String = "res://demo/ring.tscn"
 @export var loading_scene: PackedScene
 ## Where the seed and size shown at first come from.
@@ -66,10 +66,10 @@ func _ready() -> void:
 	_start.grab_focus()
 
 
-## The Ringworld has one size so far, and no clouds, trees or end cap.
+## The Ringworld has one size so far, and no end cap.
 func _show_choices() -> void:
 	%SizeRow.visible = not _is_ring()
-	%Choices.visible = not _is_ring()
+	_end_cap.visible = not _is_ring()
 
 
 func _is_ring() -> bool:
@@ -121,17 +121,15 @@ func start() -> void:
 func _apply(way: WayWorld, camera: Camera3D) -> void:
 	way.settings = way.settings.duplicate() if way.settings != null else WaySettings.new()
 	way.settings.seed = int(_seed.value)
-	if _is_ring():
-		WayOptions.apply_detail(way)
-		return
-	way.end_cap = _end_cap.button_pressed
-	var radius_before: float = way.settings.radius()
-	way.settings.width = sizes.values()[_size.selected]
-	if camera != null:
-		var r: float = WayFrame.radius_of(camera.position)
-		if r > 0.0:
-			var moved: float = (r + way.settings.radius() - radius_before) / r
-			camera.position *= Vector3(moved, moved, 1.0)
+	if not _is_ring():
+		way.end_cap = _end_cap.button_pressed
+		var radius_before: float = way.settings.radius()
+		way.settings.width = sizes.values()[_size.selected]
+		if camera != null:
+			var r: float = WayFrame.radius_of(camera.position)
+			if r > 0.0:
+				var moved: float = (r + way.settings.radius() - radius_before) / r
+				camera.position *= Vector3(moved, moved, 1.0)
 	for child: Node in way.get_children():
 		if child is WayClouds:
 			child.enabled = _clouds.button_pressed

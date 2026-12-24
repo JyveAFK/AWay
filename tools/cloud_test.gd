@@ -133,8 +133,8 @@ func _run() -> void:
 	for i: int in 5:
 		await process_frame
 	turned = (_clouds._turned - turned) * _clouds.get_base_radius()
-	var same: bool = is_equal_approx(_clouds._marches[_clouds._frame % 2].get_shader_parameter("cloud_turn"), fposmod(_clouds._turned, TAU))
-	same = same and is_equal_approx(_clouds._sheet_material.get_shader_parameter("cloud_turn"), fposmod(_clouds._turned, TAU))
+	var same: bool = is_equal_approx(_clouds._marches[_clouds._frame % 2].get_shader_parameter("cloud_region"), wrapf(_way.angle_of(root.get_camera_3d().global_position) - _clouds._turned, -PI, PI))
+	same = same and is_equal_approx(_clouds._sheet_material.get_shader_parameter("cloud_region"), wrapf(_way.angle_of(root.get_camera_3d().global_position) - _clouds._turned, -PI, PI))
 	_check("spin moved the clouds %.2f m round the tube, and their shadows with them" % turned, turned > 0.0 and same)
 	var tall: float = _clouds.get_base_radius() - _clouds.get_top_radius()
 	_clouds.cloud_height = 5000.0 # As high as they go: 3500.

@@ -13,6 +13,8 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export var enabled: bool = true
 ## How cloudy it is. 0 = none, 1 = everything there is in the block, which covers over half of the land.
 @export_range(0.0, 1.0) var amount: float = 0.22
+## How much cloudier some regions are than others. 0 = the same everywhere. Regions are for a Ringworld: some 30 to 200 km long.
+@export_range(0.0, 1.0) var variety: float = 0.0
 
 @export_group("Quality")
 ## How finely the clouds are looked through. Lower is faster and grainier, and thins far clouds.
@@ -24,6 +26,8 @@ enum Quality { LOW, MEDIUM, HIGH }
 ## Clouds fade out before this many metres, and further in tubes wider than 10 km (haze_scaling on WayWorld).
 ## Shorter is faster.
 @export_range(5000.0, 80000.0, 1000.0) var draw_distance: float = 45000.0
+## Beyond draw_distance, paint clouds on the land and lakes. For a Ringworld, whose land you see from very far away.
+@export var paint_far: bool = false
 
 @export_group("Place")
 ## Metres from the tube wall, where the land begins, up to the flat bases. The same in any tube, though never more than
@@ -71,10 +75,13 @@ const _STEPS: Array[int] = [64, 96, 144]
 const _LIGHT_STEPS: Array[int] = [3, 4, 5]
 const _STEP_LENGTHS: Array[float] = [80.0, 55.0, 38.0]
 const _BOUNCE: Color = Color(0.62, 0.66, 0.55) # The colour of light coming back up from the land.
+const _FAR_AMOUNTS: Array[float] = [0.125, 0.25, 0.5, 1.0] # As in way_cloud_far.gdshaderinc.
 const _JUMP: float = 2000.0 # A camera that moves this far in a frame was put there: start afresh.
 
 var _way: WayWorld
 var _line: WayLight
+var _sun: DirectionalLight3D # The one that WayLight or WayRingLight turns.
+var _painted: Array[ShaderMaterial] = [] # Land and water that show far clouds.
 var _views: Array[SubViewport] = []
 var _marches: Array[ShaderMaterial] = [] # One for each view, each reading the other.
 var _sheet: MeshInstance3D
@@ -103,6 +110,8 @@ func _ready() -> void:
 	for child: Node in _way.get_children():
 		if child is WayLight:
 			_line = child
+		if child is WayLight or child is WayRingLight:
+			_sun = child.sun
 	process_priority = 1000 # After whatever moves the camera, and the world.
 	if enabled and amount > 0.0:
 		_make()
@@ -161,11 +170,11 @@ func _make_nodes() -> void:
 	_sheet_material = ShaderMaterial.new()
 	_sheet_material.shader = load("res://addons/way/shaders/way_clouds.gdshader")
 	_sheet_material.set_shader_parameter("cloud_map", map)
-	# After the water, before the line, which works out for itself what is in front of it.
-	_sheet_material.render_priority = 1
+	# After the water and a Ringworld's roof, before the line, which works out for itself what is in front of it.
+	_sheet_material.render_priority = 2
 	_way.add_material(_sheet_material)
 	if _line != null and _line.line_material is ShaderMaterial:
-		_line.line_material.render_priority = 2
+		_line.line_material.render_priority = 3
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	_sheet = MeshInstance3D.new()
@@ -174,6 +183,39 @@ func _make_nodes() -> void:
 	_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sheet.custom_aabb = AABB(Vector3.ONE * -1.0e6, Vector3.ONE * 2.0e6)
 	add_child(_sheet)
+	if paint_far:
+		_prepare_far()
+
+
+## Finds what shows painted clouds, and gives it a map of how much of the land they hide.
+func _prepare_far() -> void:
+	for m: ShaderMaterial in _way.get_materials():
+		if m.shader != null and m.shader.code.contains("way_cloud_far.gdshaderinc"):
+			_painted.append(m)
+	var covers: PackedByteArray = PackedByteArray()
+	covers.resize(data.map_bytes.size() * 2)
+	for i: int in range(0, data.map_bytes.size(), 2):
+		var overhead: float = float(data.map_bytes[i]) / 255.0
+		var keep: float = float(data.map_bytes[i + 1]) / 255.0
+		for k: int in 4: # As the shadows do it in way_clouds.gdshader.
+			var left: float = 1.0 - clampf((1.0 - keep - _FAR_AMOUNTS[k]) * 5.0, 0.0, 1.0)
+			covers[i * 2 + k] = roundi((1.0 - exp(-overhead * left * 6.0)) * 255.0)
+	var image: Image = Image.create_from_data(data.voxels.x, data.voxels.z, false, Image.FORMAT_RGBA8, covers)
+	image.generate_mipmaps()
+	var map: ImageTexture = ImageTexture.create_from_image(image)
+	for m: ShaderMaterial in _painted:
+		m.set_shader_parameter("far_cloud_map", map)
+
+
+## Stops painting far clouds, while there are none.
+func _clear_far() -> void:
+	for m: ShaderMaterial in _painted:
+		m.set_shader_parameter("far_clouds", 0.0)
+
+
+## How far away the last real clouds are, in metres.
+func get_draw_distance() -> float:
+	return minf(draw_distance * _way.get_look_scale(), _way.get_view_distance())
 
 
 ## Stretches the block so that a whole number of them goes round the middle of the shell.
@@ -186,7 +228,7 @@ func _fit() -> void:
 	_scale = _find_scale()
 	var top: float = get_top_radius()
 	var middle: float = (get_base_radius() + top) * 0.5
-	for m: ShaderMaterial in [_marches[0], _marches[1], _sheet_material]:
+	for m: ShaderMaterial in ([_marches[0], _marches[1], _sheet_material] as Array[ShaderMaterial]) + _painted:
 		m.set_shader_parameter("cloud_base", get_base_radius())
 		m.set_shader_parameter("cloud_top", top)
 		m.set_shader_parameter("cloud_tiles", float(tiles))
@@ -223,6 +265,7 @@ func _process(delta: float) -> void:
 	if not on:
 		if _last_valid:
 			_show_line(null)
+			_clear_far()
 		_last_valid = false
 		return
 	var eye: Transform3D = camera.get_camera_transform().orthonormalized()
@@ -246,7 +289,20 @@ func _process(delta: float) -> void:
 	var m: ShaderMaterial = _marches[turn]
 	var image: ViewportTexture = _views[turn].get_texture()
 	var along: float = fposmod(_way.get_origin() - _drifted, data.tile_size * _scale)
-	var turn_round: float = fposmod(_turned, TAU)
+	var angle: float = _way.angle_of(eye.origin)
+	var place: Dictionary[String, Variant] = {
+		"cloud_along": along,
+		"cloud_from": Vector2(sin(angle), cos(angle)),
+		"cloud_turn": fposmod((angle - _turned) / TAU * float(get_tiles()), 1.0),
+		"cloud_region": wrapf(angle - _turned, -PI, PI),
+		"cloud_amount": amount,
+		"cloud_variety": variety,
+	}
+	for shown: ShaderMaterial in ([m, _sheet_material] as Array[ShaderMaterial]) + _painted:
+		for key: String in place:
+			shown.set_shader_parameter(key, place[key])
+	for painted: ShaderMaterial in _painted:
+		painted.set_shader_parameter("far_clouds", get_draw_distance())
 	m.set_shader_parameter("camera_position", eye.origin)
 	m.set_shader_parameter("camera_basis", eye.basis)
 	m.set_shader_parameter("inverse_projection", projection.inverse())
@@ -256,8 +312,6 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("moved_turn", Vector2.from_angle(turn_now))
 	m.set_shader_parameter("frame", _frame)
 	m.set_shader_parameter("color_size", color_size)
-	m.set_shader_parameter("cloud_along", along)
-	m.set_shader_parameter("cloud_turn", turn_round)
 	# The noise slides through the clouds a little, so they change shape as they go.
 	m.set_shader_parameter("billow_along", fposmod(_way.get_origin() - _drifted * 1.3, 600.0 * _scale))
 	m.set_shader_parameter("wisp_along", fposmod(_way.get_origin() - _drifted * 1.6, 170.0 * _scale))
@@ -268,9 +322,7 @@ func _process(delta: float) -> void:
 
 	_sheet_material.set_shader_parameter("cloud_image", image)
 	_sheet_material.set_shader_parameter("color_size", color_size)
-	_sheet_material.set_shader_parameter("cloud_along", along)
-	_sheet_material.set_shader_parameter("cloud_turn", turn_round)
-	_sheet_material.set_shader_parameter("cloud_amount", amount)
+	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance() if paint_far else 1.0e9)
 	_sheet_material.set_shader_parameter("shadows", shadows)
 	_show_line(image, float(color_size.x) / float(image_size.x))
 
@@ -281,17 +333,16 @@ func _process(delta: float) -> void:
 
 func _push_look(m: ShaderMaterial) -> void:
 	var light: Color = Color.WHITE
-	if _line != null and _line.sun != null:
-		light = _line.sun.light_color.srgb_to_linear() * (_line.sun.light_energy if _line.sun.is_visible_in_tree() else 0.0)
+	if _sun != null:
+		light = _sun.light_color.srgb_to_linear() * (_sun.light_energy if _sun.is_visible_in_tree() else 0.0)
 	var haze: Color = _way.haze_color.srgb_to_linear()
 	m.set_shader_parameter("light_color", _vector(light) * brightness)
 	m.set_shader_parameter("shade_color", _vector(haze) * fill_light)
 	m.set_shader_parameter("bounce_color", _vector(haze * _BOUNCE) * fill_light)
-	m.set_shader_parameter("cloud_amount", amount)
 	m.set_shader_parameter("thickness", thickness / _scale)
 	m.set_shader_parameter("erosion", erosion)
 	m.set_shader_parameter("edge_erosion", edge_erosion)
-	m.set_shader_parameter("draw_distance", minf(draw_distance * _way.get_look_scale(), _way.get_view_distance()))
+	m.set_shader_parameter("draw_distance", get_draw_distance())
 	m.set_shader_parameter("max_steps", _STEPS[quality])
 	m.set_shader_parameter("light_steps", _LIGHT_STEPS[quality])
 	m.set_shader_parameter("step_length", _STEP_LENGTHS[quality] * _scale)

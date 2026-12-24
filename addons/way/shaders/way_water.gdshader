@@ -7,6 +7,7 @@ render_mode blend_mix, cull_back, depth_draw_never;
 // and the line itself.
 
 #include "way_light.gdshaderinc"
+#include "way_cloud_far.gdshaderinc"
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D wave_normal : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -68,10 +69,12 @@ void fragment() {
 
 	float clear = mix(0.0, 0.97, smoothstep(0.0, 0.04, d) * 0.35 + smoothstep(0.0, 0.5, d) * 0.65);
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALPHA = max(clear, shine) * (1.0 - water_painted(far));
+	float cloud = far_cloud_cover(world_pos, far);
+	float alpha = mix(max(clear, shine), 1.0, cloud);
+	ALPHA = alpha * (1.0 - water_painted(far));
 	float shade = blob_shade(world_pos, up);
-	ALBEDO = mix(shallow_color, deep_color, sqrt(d)) * shade * (1.0 - shine) * (1.0 - haze);
-	EMISSION = mirror * shine * shade / max(clear, shine) * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = mix(mix(shallow_color, deep_color, sqrt(d)) * shade * (1.0 - shine), far_cloud_color, cloud) * (1.0 - haze);
+	EMISSION = mirror * shine * shade / alpha * (1.0 - cloud) * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

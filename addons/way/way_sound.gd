@@ -119,7 +119,7 @@ func get_airspeed() -> float:
 func _start(which: int, stream: AudioStream) -> void:
 	var player: Node = [_wind, _hum, _water][which]
 	player.stream = stream
-	if is_inside_tree():
+	if player.is_inside_tree():
 		player.play()
 
 

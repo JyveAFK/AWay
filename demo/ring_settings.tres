@@ -22,4 +22,3 @@ land_scaling = 0.0
 height_curve = SubResource("Curve_n1jgq")
 roughness_curve = SubResource("Curve_eqn8w")
 lake_curve = SubResource("Curve_evjig")
-towns = false

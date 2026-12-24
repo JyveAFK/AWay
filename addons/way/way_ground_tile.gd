@@ -20,17 +20,18 @@ func build(shared: WaySettings, indices: PackedInt32Array, solids: WaySolids, fi
 	var s: WaySettings = shared.thread_copy()
 	var radius: float = s.radius()
 	var step: float = size / float(squares)
-	var start: Vector2 = Vector2(key) * size
-	s.keep_towns_near(Rect2(start, Vector2(size, size)).grow(20.0))
+	var start_around: float = float(key.x) * size # (Not a Vector2: too coarse so far round a Ringworld.)
+	var start_along: float = float(key.y) * size
+	s.keep_towns_near(Rect2(start_around, start_along, size, size).grow(20.0))
 	var vw: int = squares + 1
 	_heights.resize(vw * vw)
 	var points: PackedVector3Array = PackedVector3Array()
 	points.resize(vw * vw)
 	for i: int in vw:
-		var wall: Vector2 = s.wall_point(start.x + float(i) * step)
+		var wall: Vector2 = s.wall_point(start_around + float(i) * step)
 		var turned: float = (float(i) * step - size * 0.5) / radius
 		for j: int in vw:
-			var h: float = s.height_at(wall.x, wall.y, start.y + float(j) * step)
+			var h: float = s.height_at(wall.x, wall.y, start_along + float(j) * step)
 			_heights[j * vw + i] = h
 			points[j * vw + i] = WayFrame.point(turned, radius - h, float(j) * step, Vector2(0.0, radius))
 	faces.resize(squares * squares * 6)

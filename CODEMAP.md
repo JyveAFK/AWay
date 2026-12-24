@@ -50,7 +50,12 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   the limit to how high you get (`get_ceiling()`, `ease_move()`) and the haze, and adds the far arch: the big cells once more with few points,
   hidden where the real land is, and painted from one picture of the whole ring (`_paint_arch()`). In the shaders,
   `ring_half` above 0 means a ring. So far round, metres are too coarse for the ground's textures and fields, so each cell counts from
-  near itself (`WaySettings.around_start()`, `around_from` in the shaders).
+  near itself (`WaySettings.around_start()`, `around_from` in the shaders). For the same reason clouds count from the camera's angle
+  (`cloud_from`), and places of trees, buildings and solid ground are kept in 64-bit floats, not in a Vector2.
+- The Ringworld uses the same `WayTrees`, `WayTowns`, `WayPhysics`, `WayClouds`, `WaySound`, walker and glider as the Way. Only
+  the far arch has no towns, and its clouds are painted on (`paint_far` on `WayClouds`).
+- A worker thread must never read a mesh back (`surface_get_arrays()`): that waits for the main thread, which may be waiting for the
+  worker. The cell builder hands over its `arrays` for this.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -113,7 +118,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   (what those two share). `materials/way_building.tres` is a material with it, ready to fill in.
 - `way_water`, `way_building`, `way_city` (the placeholder city, with lit windows).
 - `way_cloud_march` (looks through the clouds, into a small image), `way_clouds` (puts that image in the scene,
-  with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both).
+  with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both),
+  `way_cloud_far.gdshaderinc` (clouds painted on far land and lakes, included by the ground and the water).
   `way_line` also reads the image, to hide the line behind cloud; keep its share of the width in step.
 - `way_ground` (ground colours, edge stitching), `way_rock`, `way_cap_works` and
   `way_chamber_light` (end cap: rock, stonework, and the light at the end of its passage), `way_line` (the line),
@@ -143,7 +149,7 @@ again. It adds the Models dock to the editor.
 - `ring.tscn` (the Ringworld) and `ring_settings.tres` were made by `tools/build_ring.gd`, which replaces both in the same way.
 - `fly_camera.gd`: flying, looking about, keeping the feet to the wall, and changing to walking and gliding.
 - `walker.gd`: walking, jumping and swimming, on the land and in the city. It carries the fly camera, so there is only one camera.
-- `glider.gd`: the hang glider: launching, flying, landing and its chase view. Like the walker it carries the fly camera,
+- `glider.gd`: the hang glider: launching (from the city, your feet, or the air where there is no city), flying, landing and its chase view. Like the walker it carries the fly camera,
   which starts and stops it. Its feel comes from SolarPunkGlider. `glider_model.gd`: the built-in glider and pilot.
 - `way_controls.gd` (`WayControls`, static): what moves you, from the keys, gamepads and the onscreen controls together. Flying, walking,
   gliding and autoplay all ask it. `touch_controls.gd`: the onscreen stick and buttons, and which kind of controls was used last.
@@ -159,6 +165,7 @@ again. It adds the Models dock to the editor.
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
+| `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
 | `seam_test.gd` | Cracks between cells, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
@@ -180,7 +187,7 @@ again. It adds the Models dock to the editor.
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--open` leaves out its roof) |
 
-The nineteen tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
@@ -198,7 +205,7 @@ The nineteen tests fail with an exit code. Untick "Use my models" in the Models 
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
-- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, the ridge and walkway in `way_ring_settings.gd`, how near the walls you get in `_most_along()` and `ease_move()` in `way_ring.gd`, then `ring_test.gd`.
+- **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, the ridge and walkway in `way_ring_settings.gd`, how near the walls you get in `_most_along()` and `ease_move()` in `way_ring.gd`, then `ring_test.gd`. What lives there is added by `tools/build_ring.gd`; then `ring_life_test.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.

@@ -70,7 +70,7 @@ vec2 read_shape(vec3 world) {
 	place.y = clamp(place.y, edge, 1.0 - edge);
 	vec2 raw = textureLod(cloud_shape, place, 0.0).rg;
 	if (raw.g > 0.0) {
-		raw.g = outside > 0.0 ? 0.0 : above(raw.g, cloud_thinning(textureLod(cloud_map, place.xz, 0.0).g));
+		raw.g = outside > 0.0 ? 0.0 : above(raw.g, cloud_thinning(textureLod(cloud_map, place.xz, 0.0).g, cloud_amount_at(world)));
 	}
 	return vec2((raw.r * 2.0 - 1.0) * shape_reach, raw.g);
 }
@@ -123,7 +123,8 @@ vec2 cross_tube(vec3 from, vec3 ray, float radius) {
 	float a = dot(ray.xy, ray.xy);
 	vec2 eye = way_out(from);
 	float b = dot(eye, ray.xy);
-	float c = dot(eye, eye) - radius * radius;
+	float off = length(eye);
+	float c = (off - radius) * (off + radius); // Not the difference of two squares: too coarse in a Ringworld.
 	if (a < 1e-9) {
 		return c < 0.0 ? vec2(-1e9, 1e9) : vec2(1e9, -1e9);
 	}
@@ -152,6 +153,9 @@ vec2 cross_clouds(vec3 from, vec3 ray, bool far_side) {
 	if (ray.z < -1e-5) {
 		most = min(most, (way_begins - from.z) / ray.z);
 	}
+	if (ring_half > 0.0 && abs(ray.z) > 1e-5) { // They stop at a Ringworld's walls.
+		most = min(most, max((sign(ray.z) * ring_half - from.z + ring_middle) / ray.z, 0.0));
+	}
 	return clamp(far_side ? vec2(max(inner.y, outer.x), outer.y) : vec2(outer.x, min(inner.x, outer.y)), 0.0, most);
 }
 
@@ -163,7 +167,10 @@ vec2 last_place(vec3 world) {
 
 // The same for a piece of cloud, which has moved since.
 vec2 last_cloud_place(vec3 world) {
-	return last_place(turned_back(world, moved_turn) + vec3(way_centre, -moved_along));
+	// Only the difference: the whole distance to the centre line would be too coarse in a Ringworld.
+	vec2 p = way_out(world);
+	vec2 moved = p * (moved_turn.x - 1.0) + vec2(p.y, -p.x) * moved_turn.y;
+	return last_place(world + vec3(moved, -moved_along));
 }
 
 // False if any part of a colour is infinite or not a number. It looks at the bits, because a graphics

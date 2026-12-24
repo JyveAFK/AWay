@@ -167,6 +167,10 @@ func _stay_up() -> void:
 		p += up * maxf(to - height, 0.0)
 		velocity -= up * minf(velocity.dot(up), 0.0)
 	p.z = maxf(p.z, way.get_first_along() - way.get_origin())
+	var clear: Vector3 = way.keep_off_start(p, 0.0) # In a Ringworld, off the walls.
+	if clear != p:
+		velocity = velocity.slide((clear - p).normalized())
+		p = clear
 	global_position = p
 
 

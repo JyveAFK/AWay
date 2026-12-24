@@ -145,6 +145,21 @@ func _site_middle(site: Vector2i) -> Vector3:
 	return _way.point(angle, _way.get_radius(), (float(site.y) + 0.5) * size - _way.get_origin())
 
 
+## The numbers round the tube of the sites that can be this near: a Ringworld has far too many to look at them all.
+func _find_columns(p: Vector3, reach: float) -> Array[int]:
+	var columns: Array[int] = []
+	var around: int = _way.settings.town_sites_around()
+	var radius: float = _way.get_radius()
+	var r: float = maxf(_way.radius_of(p), 0.001)
+	var turn: float = acos(clampf((r * r + radius * radius - reach * reach) / (2.0 * r * radius), -1.0, 1.0)) # Angle to a place on the wall that far off.
+	var here: float = _way.angle_of(p) / TAU * float(around) - 0.5
+	var each_way: float = turn / TAU * float(around)
+	var first: int = ceili(here - each_way)
+	for a: int in range(first, mini(floori(here + each_way) + 1, first + around)):
+		columns.append(posmod(a, around))
+	return columns
+
+
 ## Finds the sites near enough to show, and drops those well out of range.
 func _look_around(p: Vector3) -> void:
 	var size: float = _way.settings.town_site_size()
@@ -153,7 +168,7 @@ func _look_around(p: Vector3) -> void:
 	_waiting.clear()
 	var distances: Dictionary = {}
 	for l: int in range(_way.settings.first_along(floori((along - reach) / size)), floori((along + reach) / size) + 1):
-		for a: int in _way.settings.town_sites_around():
+		for a: int in _find_columns(p, reach):
 			var site: Vector2i = Vector2i(a, l)
 			var distance: float = _site_middle(site).distance_to(p)
 			if distance < reach and not _sites.has(site) and not (_task >= 0 and site == _plan_site):
