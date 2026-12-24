@@ -214,8 +214,8 @@ If it runs slowly, press K to see what the clouds cost. Then try these: the clou
 ## The Ringworld
 
 A ring 1,000 km across, with land 50 km wide on the inside that rises ahead of you and meets high overhead. One light hangs in the
-middle, so it is always noon, with stars all round. Walls 4 km high stand along both edges of the land, and a clear roof with ribs arches
-from one to the other, 15 km up in the middle. You can't fly out: near the roof you climb more and more slowly, and near the walls you
+middle, so it is always noon, with stars all round. Walls 4 km high stand along both edges of the land, under an open sky. A clear roof with ribs can
+arch from one to the other, 15 km up in the middle (`roof` on `Way/Walls`). You can't fly out, roof or not: near its height you climb more and more slowly, and near the walls you
 come closer more and more slowly. Lower down you can get right up to them. A rocky ridge runs along the foot of each wall, with a level
 walkway on top against the wall, and the fields give way to rough ground before it. There are clouds, towns and trees, though no city.
 
@@ -236,10 +236,11 @@ It is its own scene, `demo/ring.tscn`, with its own settings, `demo/ring_setting
 | | `view_distance` | How far round the land is drawn in full. Beyond it is the far arch |
 | | `arch_resolution` | How finely the far arch is made. Higher takes longer at the start. At 1,000 km across, 32 is the most that is used |
 | `Way/Clouds` | `paint_far`, `variety` | Clouds painted on the far land and the arch, and how much cloudier some regions are than others |
+| | `wall_gap` | Metres from the walls without clouds, 1,000 by default. They thin out from twice as far. 0 = clouds right up to the walls, whose shadows run down them in streaks |
 | `Glider` | `air_launch_height` | The least height you start from with L while flying |
 | `Way` | `edge_margin` | How near the edges of the land you can get, without walls |
 | `Way/Walls` | `wall_height`, `roof_height` | Metres up to the top of the walls, and to the roof in the middle |
-| | `roof` | Off = open sky above the walls. How high you can fly stays the same |
+| | `roof` | Shows the clear roof with its ribs. Off by default: open sky above the walls. How high you can fly stays the same |
 | | `sheen`, `pane_strength` | How much the glass and the thin frames between its panes show |
 | | `rib_spacing`, `rib_width`, `rib_depth`, `rib_reach` | The ribs, and how far away they are still solid things rather than painted on |
 | | `rib_foot`, `rib_full` | Metres above the walkway where the ribs begin to grow out of the walls, and where they stand out fully. Below the first you can get right up to the wall |

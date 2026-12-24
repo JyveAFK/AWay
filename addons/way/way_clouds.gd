@@ -47,6 +47,10 @@ enum Quality { LOW, MEDIUM, HIGH }
 ## clockwise, looking down the Way. Together with drift they corkscrew.
 @export_range(-100.0, 100.0, 0.5) var spin: float = 0.0
 
+## Metres from a Ringworld's walls without clouds: they thin out from twice as far. Beside a wall, a cloud's shadow is a streak
+## all the way down it. 0 = clouds right up to the walls. Not used in the Way.
+@export_range(0.0, 10000.0, 100.0) var wall_gap: float = 1000.0
+
 @export_group("Look")
 ## How quickly cloud stops light. Lower = mistier.
 @export_range(0.0, 0.2, 0.001) var thickness: float = 0.05
@@ -297,6 +301,7 @@ func _process(delta: float) -> void:
 		"cloud_region": wrapf(angle - _turned, -PI, PI),
 		"cloud_amount": amount,
 		"cloud_variety": variety,
+		"cloud_wall_gap": wall_gap,
 	}
 	for shown: ShaderMaterial in ([m, _sheet_material] as Array[ShaderMaterial]) + _painted:
 		for key: String in place:
@@ -322,7 +327,7 @@ func _process(delta: float) -> void:
 
 	_sheet_material.set_shader_parameter("cloud_image", image)
 	_sheet_material.set_shader_parameter("color_size", color_size)
-	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance() if paint_far else 1.0e9)
+	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance() if paint_far or _way is WayRing else 1.0e9)
 	_sheet_material.set_shader_parameter("shadows", shadows)
 	_show_line(image, float(color_size.x) / float(image_size.x))
 

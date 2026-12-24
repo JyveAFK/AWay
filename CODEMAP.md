@@ -185,7 +185,7 @@ again. It adds the Models dock to the editor.
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
-| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--open` leaves out its roof) |
+| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof) |
 
 The twenty tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.

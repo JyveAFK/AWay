@@ -13,6 +13,7 @@ uniform vec2 cloud_from = vec2(0.0, 1.0); // the sine and cosine of the angle th
 uniform float cloud_turn = 0.0; // and where in a block that is, 0 to 1. It changes as the clouds turn round the centre line.
 uniform float cloud_amount = 0.5;
 uniform float cloud_variety = 0.0; // How much cloudier some regions are than others.
+uniform float cloud_wall_gap = 0.0; // Metres from a Ringworld's walls without clouds. 0 = they go right up to them.
 uniform float cloud_region = 0.0; // The angle of cloud_from in radians, less how far the clouds have turned.
 
 // How far round the tube a place is from the camera, in radians. out_from_line = way_out(world).
@@ -20,16 +21,26 @@ float cloud_round(vec2 out_from_line) {
 	return atan(out_from_line.x * cloud_from.y + out_from_line.y * cloud_from.x, out_from_line.x * cloud_from.x - out_from_line.y * cloud_from.y);
 }
 
-// How cloudy it is at a place: the amount setting, more in some regions and less in others.
+// How much cloud a Ringworld's walls keep away here: 1 near them and outside, 0 from twice cloud_wall_gap inwards.
+float cloud_kept_off(vec3 world) {
+	if (ring_half <= 0.0 || cloud_wall_gap <= 0.0) {
+		return 0.0;
+	}
+	return 1.0 - smoothstep(cloud_wall_gap, cloud_wall_gap * 2.0, ring_half - abs(world.z - ring_middle));
+}
+
+// How cloudy it is at a place: the amount setting, more in some regions and less in others, and little near walls. Below 0
+// for none at all, as 0 leaves a little of the thickest clouds.
 float cloud_amount_at(vec3 world) {
+	float kept_off = 2.0 * cloud_kept_off(world);
 	if (cloud_variety <= 0.0) {
-		return cloud_amount;
+		return cloud_amount - kept_off;
 	}
 	// Whole numbers of waves round the ring, so that they meet.
 	float turn = cloud_region + cloud_round(way_out(world));
 	float along = (world.z - way_start) / 1000.0;
 	float wave = 0.5 * sin(turn * 19.0 + along / 17.0 + 2.0 * sin(turn * 7.0)) + 0.3 * sin(turn * 47.0 - along / 9.0 + 1.0) + 0.2 * sin(turn * 101.0 + along / 5.0 + 4.0);
-	return clamp(cloud_amount * (1.0 + 1.5 * cloud_variety * wave), 0.0, 1.0);
+	return clamp(cloud_amount * (1.0 + 1.5 * cloud_variety * wave), 0.0, 1.0) - kept_off;
 }
 
 // Around the tube, height through the shell, along the Way: all 0 to 1 over one block.

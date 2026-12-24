@@ -344,6 +344,14 @@ func _test_clouds() -> void:
 	_check("they stay where they are as the world moves with you, to %.2f m" % most, most < 0.5)
 	var ground: ShaderMaterial = _way.ground_material
 	_check("far land is painted with cloud from where the real ones end", is_equal_approx(ground.get_shader_parameter("far_clouds"), clouds.get_draw_distance()) and ground.get_shader_parameter("far_cloud_map") != null)
+	var sheet: ShaderMaterial = clouds._sheet_material
+	_check("clouds and their shadows keep off the walls", sheet.get_shader_parameter("cloud_wall_gap") == clouds.wall_gap
+			and clouds._marches[0].get_shader_parameter("cloud_wall_gap") == clouds.wall_gap and ground.get_shader_parameter("cloud_wall_gap") == clouds.wall_gap)
+	clouds.paint_far = false
+	await process_frame
+	await process_frame
+	_check("their shadows end where they do, painted far clouds or not", is_equal_approx(sheet.get_shader_parameter("shadows_until"), clouds.get_draw_distance()))
+	clouds.paint_far = true
 	clouds.enabled = false
 	await process_frame
 	await process_frame

@@ -5,7 +5,7 @@ extends SceneTree
 ## own (repeatable): degrees around the tube, metres above the tube wall, metres along, then
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
 ## "--width=90" renders a tube that many kilometres across, "--open" one without the end cap, and "--clouds=2000"
-## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it; with "--open", without its roof.
+## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it; with "--roof", its roof too.
 
 var shots: Array = [
 	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
@@ -54,11 +54,10 @@ func _run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--width="):
 			way.settings.width = float(a.trim_prefix("--width=")) * 1000.0
-		elif a == "--open":
-			if is_ring:
-				way.get_node("Walls").roof = false
-			else:
-				way.end_cap = false
+		elif a == "--roof" and is_ring:
+			way.get_node("Walls").roof = true
+		elif a == "--open" and not is_ring:
+			way.end_cap = false
 		elif a.begins_with("--clouds="):
 			way.get_node("Clouds").cloud_height = float(a.trim_prefix("--clouds="))
 	root.add_child(scene)

@@ -14,7 +14,7 @@ extends Node3D
 
 @export_group("Roof")
 ## OFF = open sky above the walls. The limit to how high you can fly stays.
-@export var roof: bool = true
+@export var roof: bool = false
 ## Metres from the ground's lowest level to the roof, over the middle of the land.
 @export_range(1000.0, 100000.0, 100.0) var roof_height: float = 15000.0
 ## How much the glass shows where you look at it at a slant. 0 = only the ribs and frames show.

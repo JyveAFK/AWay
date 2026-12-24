@@ -27,7 +27,7 @@ float far_cloud_cover(vec3 world, float far) {
 		vec2 larger = vec2((cloud_region + cloud_round(way_out(world))) / TAU * round_it, (world.z - way_start) / cloud_tile_length / BANK_SIZE + 0.3);
 		covers = mix(covers, textureLod(far_cloud_map, larger, max(lod - log2(BANK_SIZE), 0.0)), banks);
 	}
-	float amount = cloud_amount_at(world);
+	float amount = max(cloud_amount_at(world), 0.0);
 	float cover = covers.x * min(amount / FAR_CLOUD_AMOUNTS.x, 1.0);
 	cover = mix(cover, covers.y, clamp((amount - 0.125) / 0.125, 0.0, 1.0));
 	cover = mix(cover, covers.z, clamp((amount - 0.25) / 0.25, 0.0, 1.0));

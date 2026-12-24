@@ -226,6 +226,10 @@ func _test_foot() -> void:
 
 ## The pieces must meet, stand along the edges of the land, and reach from the ground to the roof.
 func _test_walls(walls: WayRingWalls) -> void:
+	var without_roof: int = walls._pieces[0].get_child_count()
+	_check(not walls.roof and _way.get_ceiling(_camera.global_position) < INF, "the roof is off to begin with, and the limit stays")
+	walls.roof = true
+	walls.rebuild()
 	var pieces: Array[Node3D] = walls._pieces
 	var wide: float = float(WayRingWalls._RIBS) * walls._spacing
 	var gap: float = 0.0
@@ -243,11 +247,8 @@ func _test_walls(walls: WayRingWalls) -> void:
 			high = maxf(high, _height(p))
 			off = maxf(off, absf(_way.get_along(p)))
 	_check(low < 0.0 and absf(high - walls.get_roof_height()) < 1.0 and absf(off - _way.get_half_width()) < 2.0, "they reach from the ground to %.0f m up, along the edges of the land" % high)
-	var with_roof: int = pieces[0].get_child_count()
+	_check(pieces[0].get_child_count() == without_roof + 2, "the roof can be put on")
 	walls.roof = false
-	walls.rebuild()
-	_check(walls._pieces[0].get_child_count() == with_roof - 2 and _way.get_ceiling(_camera.global_position) < INF, "the roof can be left out, and the limit stays")
-	walls.roof = true
 	walls.rebuild()
 
 
