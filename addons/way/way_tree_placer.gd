@@ -53,7 +53,7 @@ static func autumn(warm: float) -> float:
 
 ## One MultiMesh buffer per Kind, in the cell's own space. heights = the cell's grid from
 ## WayCellBuilder.build(), so trees stand on the ground as this cell draws it; empty = on the true ground.
-## within = only trees in this patch, in metres around and along; no size = the whole cell.
+## within = only trees in this patch, in metres around and along from the cell's corner; no size = the whole cell.
 ## reach = over 0 also fills shade: for each tree, metres around and along from the cell's corner and how far
 ## it darkens the ground. That includes trees up to reach metres outside the cell, so neighbours agree.
 func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool, within: Rect2 = Rect2(), reach: float = 0.0, shade: PackedVector3Array = PackedVector3Array()) -> Array[PackedFloat32Array]:
@@ -90,7 +90,7 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 				fz = fz * 2 + (q >> 1)
 			var around: float = (float(fx) + WayHash.unit(fx, fz, 11)) * fine
 			var along: float = (float(fz) + WayHash.unit(fx, fz, 12)) * fine
-			if within.has_area() and not within.has_point(Vector2(around, along)):
+			if within.has_area() and not within.has_point(Vector2(around - start_around, along - start_along)):
 				continue
 			var from_corner: Vector2 = Vector2(around + lap - start_around, along - start_along)
 			if outside and (minf(from_corner.x, from_corner.y) < -reach or maxf(from_corner.x, from_corner.y) > size + reach):

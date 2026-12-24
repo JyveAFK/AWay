@@ -44,6 +44,12 @@ func get_extra_levels() -> int:
 	return maxi(roundi(log(cell_size() / 8000.0) / log(2.0)), 0)
 
 
+## No town whose levelled ground would reach past the edges of the land.
+func _find_town(site: Vector2i) -> WayTown:
+	var town: WayTown = super(site)
+	return town if town != null and absf(town.along) + town.radius * WayTown.LEVEL_END < half_width() else null
+
+
 func around_start(around: float) -> Vector2:
 	var fields: WayFields = WayFields.new(self)
 	var column: float = floorf(around / fields.column_width)

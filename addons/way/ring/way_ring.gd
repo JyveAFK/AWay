@@ -12,7 +12,8 @@ extends WayWorld
 ##  - The haze is air that thins out with height (air_height), so that the arch and the stars show through it. haze_distance
 ##    is for looking along the ground. haze_curve, haze_scaling and end_cap are not used.
 ##
-## Give it WayRingSettings. WayRingLight, WayRingSky, WayRingWater and WayRingWalls go under it in place of WayLight and WayWater.
+## Give it WayRingSettings. WayRingLight, WayRingSky, WayRingWater and WayRingWalls go under it in place of WayLight and WayWater. WayTrees, WayTowns,
+## WayPhysics, WayClouds and WaySound go under it as in the Way.
 
 @export_group("Ring")
 ## Metres up at which the air is 2.7 times thinner. Higher = a bluer sky, with fewer stars.
@@ -69,6 +70,7 @@ func _ready() -> void:
 	_arch_settings = settings.duplicate()
 	_arch_settings.detail_octaves = mini(settings.detail_octaves, 2)
 	_arch_settings.dune_height = 0.0
+	_arch_settings.towns = false # Far smaller than its squares.
 	_arch_settings.prepare()
 	_arch_indices = WayCellBuilder.make_indices(_arch_squares)
 	for a: int in _around: # The far side last, as the nearest are the ones you see first.
@@ -89,13 +91,12 @@ func _exit_tree() -> void:
 	_arch_tasks.clear()
 
 
-## The land as it is without settings of your own: 1,000 km across, 50 km wide, without towns so far.
+## The land as it is without settings of your own: 1,000 km across, 50 km wide.
 static func make_settings() -> WayRingSettings:
 	var made: WayRingSettings = WayRingSettings.new()
 	made.width = 1000000.0
 	made.land_scaling = 0.0
 	made.land_scale = 5.0
-	made.towns = false
 	return made
 
 
@@ -323,7 +324,7 @@ func _build_arch_cell(key: Vector3i) -> void:
 ## On a worker thread: a cell's points as two small pictures, for the big ones.
 func _draw_arch_cell(result: Dictionary) -> void:
 	var n: int = _arch_squares
-	var arrays: Array = result.mesh.surface_get_arrays(0)
+	var arrays: Array = result.arrays # Not from the mesh: asking for those waits for the main thread, which may be waiting for this one to end.
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]

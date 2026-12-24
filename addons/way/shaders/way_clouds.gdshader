@@ -11,6 +11,7 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 uniform sampler2D cloud_image : filter_nearest, repeat_disable;
 uniform ivec2 color_size = ivec2(8, 8);
 uniform float shadows = 0.5;
+uniform float shadows_until = 1.0e9; // Metres away. Beyond, a Ringworld's land is painted with cloud (way_cloud_far.gdshaderinc).
 
 // Metres above the tube wall between which shadows fade out. Higher than any land there is only the end cap,
 // where the shadow of a cloud beside it runs all the way down: in a wide tube that is a streak many kilometres long.
@@ -96,9 +97,10 @@ void fragment() {
 	if (shadows > 0.0) {
 		vec3 place = cloud_place(world);
 		vec2 overhead = textureLod(cloud_map, place.xz, 0.0).rg;
-		float cover = overhead.r * (1.0 - cloud_thinning(overhead.g));
+		float cover = overhead.r * (1.0 - cloud_thinning(overhead.g, cloud_amount_at(world)));
 		shadow = shadows * (1.0 - exp(-cover * 6.0)) * (1.0 - smoothstep(0.0, 0.6, place.y))
-				* (1.0 - smoothstep(SHADOWS_UP_TO.x, SHADOWS_UP_TO.y, way_radius - length(way_out(world)))) * (1.0 - haze_amount(world, CAMERA_POSITION_WORLD));
+				* (1.0 - smoothstep(SHADOWS_UP_TO.x, SHADOWS_UP_TO.y, way_radius - length(way_out(world)))) * (1.0 - haze_amount(world, CAMERA_POSITION_WORLD))
+				* (1.0 - smoothstep(0.6, 0.95, solid / shadows_until));
 	}
 	float alpha = 1.0 - (1.0 - clouds.a) * (1.0 - shadow);
 	ALBEDO = clouds.rgb / max(alpha, 0.0001);

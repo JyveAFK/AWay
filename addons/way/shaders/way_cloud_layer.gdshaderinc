@@ -8,19 +8,40 @@ uniform float cloud_top = 2200.0; // And to their top, which is nearer the line.
 uniform float cloud_tiles = 1.0; // Blocks round the tube.
 uniform float cloud_tile_length = 18000.0; // Metres along the Way in one block.
 uniform float cloud_along = 0.0; // Scene z to block z, within one block.
-uniform float cloud_turn = 0.0; // How far the clouds have turned round the centre line, in radians.
+// Places round the tube are counted from below the camera, so that they stay exact in a Ringworld, far from its middle:
+uniform vec2 cloud_from = vec2(0.0, 1.0); // the sine and cosine of the angle there,
+uniform float cloud_turn = 0.0; // and where in a block that is, 0 to 1. It changes as the clouds turn round the centre line.
 uniform float cloud_amount = 0.5;
+uniform float cloud_variety = 0.0; // How much cloudier some regions are than others.
+uniform float cloud_region = 0.0; // The angle of cloud_from in radians, less how far the clouds have turned.
+
+// How far round the tube a place is from the camera, in radians. out_from_line = way_out(world).
+float cloud_round(vec2 out_from_line) {
+	return atan(out_from_line.x * cloud_from.y + out_from_line.y * cloud_from.x, out_from_line.x * cloud_from.x - out_from_line.y * cloud_from.y);
+}
+
+// How cloudy it is at a place: the amount setting, more in some regions and less in others.
+float cloud_amount_at(vec3 world) {
+	if (cloud_variety <= 0.0) {
+		return cloud_amount;
+	}
+	// Whole numbers of waves round the ring, so that they meet.
+	float turn = cloud_region + cloud_round(way_out(world));
+	float along = (world.z - way_start) / 1000.0;
+	float wave = 0.5 * sin(turn * 19.0 + along / 17.0 + 2.0 * sin(turn * 7.0)) + 0.3 * sin(turn * 47.0 - along / 9.0 + 1.0) + 0.2 * sin(turn * 101.0 + along / 5.0 + 4.0);
+	return clamp(cloud_amount * (1.0 + 1.5 * cloud_variety * wave), 0.0, 1.0);
+}
 
 // Around the tube, height through the shell, along the Way: all 0 to 1 over one block.
 vec3 cloud_place(vec3 world) {
 	vec2 out_from_line = way_out(world);
 	float r = length(out_from_line);
-	return vec3((atan(out_from_line.x, -out_from_line.y) - cloud_turn) / TAU * cloud_tiles, (cloud_base - r) / (cloud_base - cloud_top), (world.z + cloud_along) / cloud_tile_length);
+	return vec3(cloud_round(out_from_line) / TAU * cloud_tiles + cloud_turn, (cloud_base - r) / (cloud_base - cloud_top), (world.z + cloud_along) / cloud_tile_length);
 }
 
-// How much the amount setting takes away here: 0 nothing, 1 all.
-float cloud_thinning(float keep) {
-	return clamp((1.0 - keep - cloud_amount) * 5.0, 0.0, 1.0);
+// How much is taken away here with this amount of cloud: 0 nothing, 1 all.
+float cloud_thinning(float keep, float amount) {
+	return clamp((1.0 - keep - amount) * 5.0, 0.0, 1.0);
 }
 
 // The cloud image is three columns. Each pair is the near clouds, up to where the view passes

@@ -178,7 +178,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	mesh.surface_set_material(0, material)
 	mesh.custom_aabb = mesh.get_aabb().grow(skirt) # Room for the stitching to move points.
-	return {"key": key, "mesh": mesh, "trees": planted}
+	return {"key": key, "mesh": mesh, "arrays": arrays, "trees": planted}
 
 
 ## Darkens the points near each tree (see WayTreePlacer.place() for shade), softly towards the edge. Where

@@ -40,6 +40,30 @@ func _init() -> void:
 	water.name = "Water"
 	ring.add_child(water)
 
+	var trees: WayTrees = WayTrees.new()
+	trees.name = "Trees"
+	ring.add_child(trees)
+
+	var towns: WayTowns = WayTowns.new()
+	towns.name = "Towns"
+	ring.add_child(towns)
+
+	var physics: WayPhysics = WayPhysics.new()
+	physics.name = "Physics"
+	ring.add_child(physics)
+
+	var clouds: WayClouds = WayClouds.new()
+	clouds.name = "Clouds"
+	clouds.paint_far = true
+	clouds.variety = 0.7
+	clouds.drift = 0.0 # Round the ring, not from wall to wall.
+	clouds.spin = 8.0
+	ring.add_child(clouds)
+
+	var sound: WaySound = WaySound.new()
+	sound.name = "Sound"
+	ring.add_child(sound)
+
 	var walls: WayRingWalls = WayRingWalls.new()
 	walls.name = "Walls"
 	ring.add_child(walls)
@@ -73,6 +97,37 @@ func _init() -> void:
 	camera.near_share = 0.02
 	camera.current = true
 
+	var walker: CharacterBody3D = CharacterBody3D.new()
+	walker.name = "Walker"
+	walker.set_script(load("res://demo/walker.gd"))
+	scene_root.add_child(walker)
+	var body: CollisionShape3D = CollisionShape3D.new()
+	body.name = "Body"
+	body.position = Vector3(0.0, 0.9, 0.0) # The walker's origin is at its feet.
+	var capsule: CapsuleShape3D = CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.8
+	body.shape = capsule
+	walker.add_child(body)
+	walker.way = ring
+	walker.camera = camera
+	camera.walker = walker
+
+	var glider: CharacterBody3D = CharacterBody3D.new()
+	glider.name = "Glider"
+	glider.set_script(load("res://demo/glider.gd"))
+	scene_root.add_child(glider)
+	glider.way = ring
+	glider.camera = camera
+	camera.glider = glider
+
+	var balls: Node3D = Node3D.new()
+	balls.name = "Balls"
+	balls.set_script(load("res://demo/ball_thrower.gd"))
+	scene_root.add_child(balls)
+	balls.way = ring
+	balls.camera = camera
+
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "HUD"
 	scene_root.add_child(layer)
@@ -92,6 +147,7 @@ func _init() -> void:
 	scene_root.add_child(menu)
 	menu.way = ring
 	menu.camera = camera
+	menu.glider = glider
 
 	var touch: Control = Control.new()
 	touch.name = "Touch"
@@ -106,7 +162,7 @@ func _init() -> void:
 	scene_root.add_child(loading)
 	loading.way = ring
 
-	for node: Node in [ring, sun, light, sky, water, walls, world, camera, layer, label, menu, touch, loading]:
+	for node: Node in [ring, sun, light, sky, water, trees, towns, physics, clouds, sound, walls, world, camera, walker, body, glider, balls, layer, label, menu, touch, loading]:
 		node.owner = scene_root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(scene_root))

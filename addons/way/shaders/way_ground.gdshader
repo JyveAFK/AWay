@@ -7,6 +7,7 @@ shader_type spatial;
 #include "way_light.gdshaderinc"
 #include "way_fields.gdshaderinc"
 #include "way_tree_fade.gdshaderinc"
+#include "way_cloud_far.gdshaderinc"
 
 uniform sampler2D detail_noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -231,6 +232,10 @@ void fragment() {
 		mirror *= shine * painted;
 		n = normalize(mix(n, up, painted));
 	}
+	float cloud = far_cloud_cover(world_pos, dist);
+	colour = mix(colour, far_cloud_color, cloud);
+	mirror *= 1.0 - cloud;
+	n = normalize(mix(n, up, cloud));
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = colour * blob_shade(world_pos, n) * (1.0 - haze);

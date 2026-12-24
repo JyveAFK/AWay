@@ -63,6 +63,8 @@ enum Phase { AWAY, FLYING, LANDED }
 ## For this many seconds after that the nose stays where it was thrown, so diving at once does not
 ## take you down into the towers.
 @export var launch_grace: float = 2.0
+## Where there is no city, as in the Ringworld, you start where you are, but at least this many metres above the ground.
+@export_range(10.0, 5000.0, 10.0) var air_launch_height: float = 800.0
 ## Metres off the city's tallest tower at which you start.
 @export var tower_clearance: float = 6.0
 ## How quickly it slows down on the ground.
@@ -151,11 +153,11 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- starting and stopping
 
-## Launches off the top of the city, down the Way. With no city, from where the camera is.
+## Launches off the top of the city, down the Way. With no city, from the air where the camera is.
 func launch_from_city() -> void:
 	var city: WayCity = way.city
 	if city == null:
-		launch(camera.global_position, -camera.global_basis.z)
+		launch_from_air()
 		return
 	# The side of the city nearest the camera. Out from the hub is up here.
 	var out: Vector3 = -way.up_at(camera.global_position, Vector3.UP)
@@ -168,13 +170,27 @@ func launch_from_city() -> void:
 		velocity.z += city.get_velocity() # Aboard, WayPhysics adds it on the way out.
 
 
-## Opens the glider where someone stands, facing where they look.
-func launch_from_feet(feet: Vector3) -> void:
-	var up: Vector3 = find_up(feet, camera.global_basis.y)
+## Launches level from where the camera is, the way it looks, or from higher up if that is too near the ground.
+func launch_from_air() -> void:
+	var p: Vector3 = camera.global_position
+	var up: Vector3 = find_up(p, camera.global_basis.y)
+	p += up * maxf(air_launch_height - _altitude(p), 0.0)
+	launch(p, _look_ahead(up), up)
+
+
+## The way the camera looks, level with the ground.
+func _look_ahead(up: Vector3) -> Vector3:
 	var ahead: Vector3 = (-camera.global_basis.z).slide(up)
 	if ahead.length() < 0.01: # Looking straight up or down.
 		ahead = camera.global_basis.y.slide(up)
-	launch(feet + up * 0.5, ahead.normalized().rotated(ahead.normalized().cross(up), deg_to_rad(launch_climb_degrees)), up)
+	return ahead.normalized()
+
+
+## Opens the glider where someone stands, facing where they look.
+func launch_from_feet(feet: Vector3) -> void:
+	var up: Vector3 = find_up(feet, camera.global_basis.y)
+	var ahead: Vector3 = _look_ahead(up)
+	launch(feet + up * 0.5, ahead.rotated(ahead.cross(up), deg_to_rad(launch_climb_degrees)), up)
 
 
 ## Starts flying from a scene position. push = metres per second, 0 = launch_speed.
@@ -391,10 +407,11 @@ func _glance(normal: Vector3, arriving: Vector3) -> void:
 
 
 ## The land and water stop you even where the ground is not solid yet, and nothing gets into the
-## end cap, except through its opening. There is nothing solid in there to land on, so you glance off.
+## end cap, except through its opening, or past a Ringworld's walls and roof. There is nothing solid in there to land on, so you glance off.
 func _stay_inside(arriving: Vector3) -> void:
 	var p: Vector3 = global_position
 	var clear: Vector3 = way.keep_off_start(p, _BODY)
+	clear -= way.up_at(clear) * maxf(way.get_radius() - way.radius_of(clear) - way.get_ceiling(clear), 0.0) # Under a Ringworld's roof.
 	if clear != p:
 		var out: Vector3 = (clear - p).normalized()
 		p = clear

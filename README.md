@@ -6,7 +6,7 @@ Greg Bear's *Eon*. Godot 4.8, Forward+.
 Open the project and press Play. On the title page, set the seed (another seed is another land) and the size (10,
 30, 50 or 90 km across), and turn clouds, trees and the end cap on or off. The Way or the Ringworld and the size are remembered for next time. With the end cap off the Way goes on
 for ever behind the start as well, with land, towns and all, so expect fewer frames per second there. Start brings up a loading screen, until everything around the start is made. What is off is never made,
-so it loads faster. K can still turn the clouds on later.
+so it loads faster. K can still turn the clouds on later. The Ringworld has the choices of clouds and trees too, but not of size or end cap.
 
 Touch nothing for 5 seconds and the camera swoops down and flies along the Way by itself, 150 feet up, over the hills. Moving
 yourself stops it there and you have the controls: a movement key (W A S D Q E), a gamepad's left stick, D-pad or triggers, the onscreen stick,
@@ -31,7 +31,7 @@ To skip the title page, open `demo/demo.tscn` and run that scene (F6), or `demo/
 | Z C | Roll (it levels itself again while feet to the wall is on) |
 | F | Change between flying and walking, on the land or in the city |
 | W A S D, Shift, Space | While walking: walk, run, jump |
-| L | Glide: launch off the city, or from your feet while walking |
+| L | Glide: launch off the city (in the Ringworld: from where you are), or from your feet while walking |
 | W S, A D, Q E | While gliding: nose down and up, bank, turn flat. F lets go and flies freely, L starts again |
 | B | Throw a ball, to see gravity at work |
 | H | Gravity on or off (off is weightless) |
@@ -217,7 +217,10 @@ A ring 1,000 km across, with land 50 km wide on the inside that rises ahead of y
 middle, so it is always noon, with stars all round. Walls 4 km high stand along both edges of the land, and a clear roof with ribs arches
 from one to the other, 15 km up in the middle. You can't fly out: near the roof you climb more and more slowly, and near the walls you
 come closer more and more slowly. Lower down you can get right up to them. A rocky ridge runs along the foot of each wall, with a level
-walkway on top against the wall, and the fields give way to rough ground before it. Clouds, towns, trees, walking and the glider are not there yet. The keys for flying are the same. At 300 m/s, or 2,400 with Shift, the ring is 3,140 km round, so turn the mouse wheel up to see more of it.
+walkway on top against the wall, and the fields give way to rough ground before it. There are clouds, towns and trees, though no city.
+
+The keys are the same as in the Way. F walks, on the land and along the walkway. L launches the glider from where you are, level, at least 800 m above
+the ground, or from your feet while walking. It glances off the walls and can't get above the roof. At 300 m/s, or 2,400 with Shift, the ring is 3,140 km round, so turn the mouse wheel up to see more of it.
 
 It is its own scene, `demo/ring.tscn`, with its own settings, `demo/ring_settings.tres`, and the same recipe for the land as the Way.
 
@@ -232,7 +235,9 @@ It is its own scene, `demo/ring.tscn`, with its own settings, `demo/ring_setting
 | | `haze_color`, `thin_air_color` | The colour of thick haze, and what thin haze is multiplied by |
 | | `view_distance` | How far round the land is drawn in full. Beyond it is the far arch |
 | | `arch_resolution` | How finely the far arch is made. Higher takes longer at the start. At 1,000 km across, 32 is the most that is used |
-| | `edge_margin` | How near the edges of the land you can get, without walls |
+| `Way/Clouds` | `paint_far`, `variety` | Clouds painted on the far land and the arch, and how much cloudier some regions are than others |
+| `Glider` | `air_launch_height` | The least height you start from with L while flying |
+| `Way` | `edge_margin` | How near the edges of the land you can get, without walls |
 | `Way/Walls` | `wall_height`, `roof_height` | Metres up to the top of the walls, and to the roof in the middle |
 | | `roof` | Off = open sky above the walls. How high you can fly stays the same |
 | | `sheen`, `pane_strength` | How much the glass and the thin frames between its panes show |

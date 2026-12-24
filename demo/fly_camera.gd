@@ -113,7 +113,7 @@ func is_walking() -> bool:
 	return _walking
 
 
-## Launches the glider: from your feet when walking, otherwise from the city. Off = flying freely
+## Launches the glider: from your feet when walking, otherwise from the city, or from the air where there is none. Off = flying freely
 ## from where the glider was.
 func set_gliding(on: bool) -> void:
 	if glider == null:
@@ -218,7 +218,12 @@ func move_to(p: Vector3, delta: float) -> void:
 ## Sets how near things are drawn, from near_share.
 func fit_near() -> void:
 	if near_share > 0.0 and way != null:
-		near = maxf(way.get_room(global_position) * near_share, _near)
+		var most: float = INF # Nothing of what you see close up may be cut away: your feet, or the glider.
+		if _walking:
+			most = walker.walk_near
+		elif _gliding:
+			most = maxf(glider.view_distance * 0.25, _near)
+		near = minf(maxf(way.get_room(global_position) * near_share, _near), most)
 
 
 func _process(delta: float) -> void:

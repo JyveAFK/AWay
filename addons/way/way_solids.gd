@@ -53,36 +53,38 @@ func _measure(faces: PackedVector3Array, scale: float) -> void:
 func gather(s: WaySettings, tile: Vector2i, size: float, finest: int, shared: WaySettings) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	var radius: float = s.radius()
-	var start: Vector2 = Vector2(tile) * size
-	var angle: float = (start.x + size * 0.5) / radius
-	var to_tile: Transform3D = Transform3D(WayFrame.basis_at(angle), WayFrame.point(angle, radius, 0.0)).inverse()
+	var start_around: float = float(tile.x) * size # (Not a Vector2: too coarse so far round a Ringworld.)
+	var start_along: float = float(tile.y) * size
+	var angle: float = (start_around + size * 0.5) / radius
 	if placer != null:
 		var cell: float = s.cell_size() / float(1 << finest)
 		var per_cell: int = roundi(cell / size) # Tiles along one side of the finest cell.
 		@warning_ignore("integer_division")
 		var key: Vector3i = Vector3i(finest, tile.x / per_cell, floori(float(tile.y) / float(per_cell)))
-		var planted: Array[PackedFloat32Array] = placer.place(s, key, 1, PackedFloat32Array(), s.farmland, Rect2(start, Vector2(size, size)))
+		var planted: Array[PackedFloat32Array] = placer.place(s, key, 1, PackedFloat32Array(), s.farmland, Rect2(start_around - float(key.y) * cell, start_along - float(key.z) * cell, size, size))
 		var middle: float = (float(key.y) + 0.5) * cell / radius
-		var from_cell: Transform3D = to_tile * Transform3D(WayFrame.basis_at(middle), WayFrame.point(middle, radius, float(key.z) * cell - start.y))
+		var from_cell: Transform3D = _from_tile(middle - angle, radius, float(key.z) * cell - start_along)
 		for kind: int in planted.size():
 			for i: int in range(0, planted[kind].size(), placer.stride):
 				out.append_array(from_cell * _transform(planted[kind], i) * trees[kind])
 	if not buildings.is_empty():
 		var site_size: float = s.town_site_size()
 		var around: int = s.town_sites_around()
-		var first: Vector2i = Vector2i(((start - Vector2.ONE * _BEYOND) / site_size).floor())
-		var last: Vector2i = Vector2i(((start + Vector2.ONE * (size + _BEYOND)) / site_size).floor())
-		for l: int in range(s.first_along(first.y), last.y + 1):
-			for a: int in range(first.x, last.x + 1):
+		for l: int in range(s.first_along(floori((start_along - _BEYOND) / site_size)), floori((start_along + size + _BEYOND) / site_size) + 1):
+			for a: int in range(floori((start_around - _BEYOND) / site_size), floori((start_around + size + _BEYOND) / site_size) + 1):
 				var site: Vector2i = Vector2i(posmod(a, around), l)
 				if not _sites.has(site):
 					_lay_out(shared, site, size)
-				var stands: Transform3D = WayTowns.site_transform(s, site)
-				stands.origin.z = (float(l) + 0.5) * site_size - start.y
+				var stands: Transform3D = _from_tile((float(a) + 0.5) * site_size / radius - angle, radius, (float(l) + 0.5) * site_size - start_along)
 				for placed: Array in (_sites[site] as Dictionary).get(tile, []):
 					var which: Vector2i = placed[0]
-					out.append_array(to_tile * stands * (placed[1] as Transform3D) * (buildings[which.x][which.y] as PackedVector3Array))
+					out.append_array(stands * (placed[1] as Transform3D) * (buildings[which.x][which.y] as PackedVector3Array))
 	return out
+
+
+## Where something on the tube wall stands as seen from the tile: this far round from its middle, and along from its start.
+static func _from_tile(turn: float, radius: float, along: float) -> Transform3D:
+	return Transform3D(WayFrame.basis_at(turn), WayFrame.point(turn, radius, along, Vector2(0.0, radius)))
 
 
 ## Finds a site's buildings and sorts them by the tile their middle is on.
@@ -94,14 +96,15 @@ func _lay_out(shared: WaySettings, site: Vector2i, size: float) -> void:
 	plan.build(shared, site)
 	var radius: float = shared.radius()
 	var tiles_around: int = roundi(TAU * radius / size)
-	var middle: Vector2 = (Vector2(site) + Vector2(0.5, 0.5)) * shared.town_site_size()
+	var middle_around: float = (float(site.x) + 0.5) * shared.town_site_size()
+	var middle_along: float = (float(site.y) + 0.5) * shared.town_site_size()
 	var by_tile: Dictionary = {}
 	for key: Vector2i in plan.buffers:
 		var buffer: PackedFloat32Array = plan.buffers[key]
 		for i: int in range(0, buffer.size(), WayTownPlan.FLOATS):
 			var place: Transform3D = _transform(buffer, i)
-			var around: float = middle.x + WayFrame.angle_of(place.origin - Vector3(0.0, radius, 0.0)) * radius
-			var tile: Vector2i = Vector2i(posmod(floori(around / size), tiles_around), floori((middle.y + place.origin.z) / size))
+			var around: float = middle_around + WayFrame.angle_of(place.origin - Vector3(0.0, radius, 0.0)) * radius
+			var tile: Vector2i = Vector2i(posmod(floori(around / size), tiles_around), floori((middle_along + place.origin.z) / size))
 			if not by_tile.has(tile):
 				by_tile[tile] = []
 			by_tile[tile].append([key, place])

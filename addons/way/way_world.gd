@@ -327,6 +327,11 @@ func ease_move(_from: Vector3, to: Vector3, _clearance: float) -> Vector3:
 	return to
 
 
+## How high above the tube wall you can get at a scene position. INF = no limit, as in the Way. A Ringworld has a roof.
+func get_ceiling(_p: Vector3) -> float:
+	return INF
+
+
 ## Metres of clear air round a scene position, at least: down to the ground, and in a Ringworld to its walls and roof.
 func get_room(p: Vector3) -> float:
 	return get_altitude(p)
@@ -338,6 +343,11 @@ func add_material(material: ShaderMaterial) -> void:
 	if material != null and not _materials.has(material):
 		_materials.append(material)
 		push_look()
+
+
+## Everything given to add_material().
+func get_materials() -> Array[ShaderMaterial]:
+	return _materials
 
 
 ## WayLight hands over the light line's look here, for the glow in the haze.

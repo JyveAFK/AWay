@@ -261,7 +261,9 @@ func _test_title() -> void:
 	_check(world.item_count == 2 and world.selected == 0 and title.get_node("%SizeRow").visible, "the title page offers two worlds, and starts at the Way")
 	world.select(1)
 	world.item_selected.emit(1)
-	_check(not title.get_node("%SizeRow").visible and not title.get_node("%Choices").visible, "the Ringworld hides what only the Way has")
+	_check(not title.get_node("%SizeRow").visible and not title.get_node("%EndCap").visible and title.get_node("%Clouds").is_visible_in_tree(), "the Ringworld hides what only the Way has")
+	title.get_node("%Clouds").button_pressed = false
+	title.get_node("%Trees").button_pressed = false
 	title.get_node("%Seed").get_line_edit().text = "7" # Typed, without pressing Enter.
 	title.start()
 	var began: int = Time.get_ticks_msec()
@@ -270,6 +272,7 @@ func _test_title() -> void:
 	_check(current_scene.name == "Ringworld" and not paused, "Start opens it once it is made")
 	_way = current_scene.get_node("Way")
 	_check(_way.settings.seed == 7 and not _way.is_loading(), "with the seed picked, and everything made")
+	_check(not _way.get_node("Clouds").enabled and _way.trees.get_placer() == null, "without the clouds and trees left out")
 	var menu: CanvasLayer = current_scene.get_node("Menu")
 	menu.open()
 	_check(paused, "the menu pauses it")
