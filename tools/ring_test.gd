@@ -259,7 +259,7 @@ func _test_title() -> void:
 	current_scene = title
 	await process_frame
 	var world: OptionButton = title.get_node("%World")
-	_check(world.item_count == 2 and world.selected == 0 and title.get_node("%SizeRow").visible, "the title page offers two worlds, and starts at the Way")
+	_check(world.item_count == 3 and world.selected == 0 and title.get_node("%SizeRow").visible, "the title page offers three worlds, and starts at the Way")
 	world.select(1)
 	world.item_selected.emit(1)
 	_check(not title.get_node("%SizeRow").visible and not title.get_node("%EndCap").visible and title.get_node("%Clouds").is_visible_in_tree(), "the Ringworld hides what only the Way has")

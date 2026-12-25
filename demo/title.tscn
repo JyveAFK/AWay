@@ -53,11 +53,13 @@ text = "World"
 unique_name_in_owner = true
 layout_mode = 2
 selected = 0
-item_count = 2
+item_count = 3
 popup/item_0/text = "The Way"
 popup/item_0/id = 0
 popup/item_1/text = "Ringworld"
 popup/item_1/id = 1
+popup/item_2/text = "Halcyon"
+popup/item_2/id = 2
 
 [node name="SeedRow" type="HBoxContainer" parent="Middle/Rows"]
 layout_mode = 2
@@ -113,6 +115,12 @@ layout_mode = 2
 tooltip_text = "Off: the Way goes on for ever both ways"
 button_pressed = true
 text = "End cap"
+
+[node name="Roof" type="CheckBox" parent="Middle/Rows/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Off: open to space, and you can fly up to the hub"
+text = "Glass roof"
 
 [node name="Start" type="Button" parent="Middle/Rows"]
 unique_name_in_owner = true

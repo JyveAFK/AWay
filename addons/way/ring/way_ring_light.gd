@@ -16,15 +16,15 @@ extends Node3D
 @export_range(0.0, 4.0) var halo_brightness: float = 0.5
 @export_range(1.0, 40.0) var halo_size: float = 12.0
 
-var _ring: WayRing
+var _ring: WayWorld
 var _ball: MeshInstance3D
 var _material: ShaderMaterial = ShaderMaterial.new()
 
 
 func _ready() -> void:
-	_ring = get_parent() as WayRing
+	_ring = get_parent() as WayWorld
 	if _ring == null:
-		push_warning("WayRingLight: put this node under a WayRing.")
+		push_warning("WayRingLight: put this node under a WayRing or a WayWheel.")
 		set_process(false)
 		return
 	_material.shader = load("res://addons/way/shaders/way_ring_light.gdshader")

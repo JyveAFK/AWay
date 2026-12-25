@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WayWheelSettings" format=3]
+
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_settings.gd" id="1_iauw1"]
+
+[sub_resource type="Curve" id="Curve_wdxq0"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.35, 0.05), 0.0, 0.0, 0, 0, Vector2(0.5, 0.14), 0.0, 0.0, 0, 0, Vector2(0.7, 0.6), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="Curve_q3swt"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.52, 0), 0.0, 0.0, 0, 0, Vector2(0.7, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="Curve" id="Curve_s2ah7"]
+_data = [Vector2(0, 0.05), 0.0, 0.0, 0, 0, Vector2(0.35, 0.12), 0.0, 0.0, 0, 0, Vector2(0.5, 0.4), 0.0, 0.0, 0, 0, Vector2(0.65, 0.9), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[resource]
+script = ExtResource("1_iauw1")
+width = 8000.0
+height_curve = SubResource("Curve_wdxq0")
+roughness_curve = SubResource("Curve_s2ah7")
+water_level = -2.0
+lake_curve = SubResource("Curve_q3swt")

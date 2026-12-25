@@ -6,6 +6,7 @@ extends SceneTree
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
 ## "--width=90" renders a tube that many kilometres across, "--open" one without the end cap, and "--clouds=2000"
 ## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it; with "--roof", its roof too.
+## "--wheel" renders the wheel station, also with "--width=4" to 32 and "--roof". There, heights are above the river banks and along is metres across.
 
 var shots: Array = [
 	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
@@ -37,6 +38,18 @@ var ring_shots: Array = [
 	["ring_roof", 60.0, 14000.0, 6000.0, 12.0, 70.0],
 ]
 
+# For a wheel 8 km across.
+var wheel_shots: Array = [
+	["wheel_start", 0.0, 230.0, 150.0, 10.0, 100.0],
+	["wheel_river", 20.0, 8.0, 30.0, 6.0, 95.0],
+	["wheel_terrace", 75.0, 150.0, 430.0, 4.0, 70.0],
+	["wheel_wall", 140.0, 330.0, 560.0, 2.0, 110.0],
+	["wheel_down", 200.0, 420.0, 0.0, -35.0, 90.0],
+	["wheel_high", 250.0, 1500.0, 0.0, 0.0, 90.0],
+	["wheel_planet", 300.0, 300.0, -350.0, 28.0, 45.0],
+	["wheel_hub", 0.0, 3500.0, 0.0, -10.0, 90.0],
+]
+
 
 func _init() -> void:
 	_run()
@@ -44,11 +57,17 @@ func _init() -> void:
 
 func _run() -> void:
 	var is_ring: bool = OS.get_cmdline_user_args().has("--ring")
+	var is_wheel: bool = OS.get_cmdline_user_args().has("--wheel")
+	var path: String = "res://demo/demo.tscn"
 	if is_ring:
 		shots = ring_shots
-	var scene: Node = load("res://demo/ring.tscn" if is_ring else "res://demo/demo.tscn").instantiate()
+		path = "res://demo/ring.tscn"
+	elif is_wheel:
+		shots = wheel_shots
+		path = "res://demo/wheel.tscn"
+	var scene: Node = load(path).instantiate()
 	scene.get_node("Loading").free()
-	if not is_ring:
+	if scene.has_node("Autoplay"):
 		scene.get_node("Autoplay").free()
 	var way: WayWorld = scene.get_node("Way")
 	for a: String in OS.get_cmdline_user_args():
@@ -56,7 +75,9 @@ func _run() -> void:
 			way.settings.width = float(a.trim_prefix("--width=")) * 1000.0
 		elif a == "--roof" and is_ring:
 			way.get_node("Walls").roof = true
-		elif a == "--open" and not is_ring:
+		elif a == "--roof" and is_wheel:
+			way.get_node("Roof").roof = true
+		elif a == "--open" and not is_ring and not is_wheel:
 			way.end_cap = false
 		elif a.begins_with("--clouds="):
 			way.get_node("Clouds").cloud_height = float(a.trim_prefix("--clouds="))

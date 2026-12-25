@@ -209,6 +209,11 @@ func get_centre() -> Vector2:
 	return _centre
 
 
+## The middle of the scene's stretch of the centre line. In a ring or a wheel, its hub, where the light is.
+func get_hub() -> Vector3:
+	return Vector3(_centre.x, _centre.y, -_origin)
+
+
 ## Up at a scene position: straight towards the centre line. On the line itself it gives the fallback.
 func up_at(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
 	return WayFrame.up_at(p, fallback, _centre)
@@ -1021,10 +1026,15 @@ func _build_waiting() -> void:
 		_mutex.unlock()
 		if not waiting:
 			return
-		var result: Dictionary = WayCellBuilder.build(settings, key, cell_resolution, _indices, ground_material, _placer)
+		var result: Dictionary = _build_cell(key)
 		_mutex.lock()
 		_results.append(result)
 		_mutex.unlock()
+
+
+## Makes one cell, on a worker thread: its key, mesh and trees.
+func _build_cell(key: Vector3i) -> Dictionary:
+	return WayCellBuilder.build(settings, key, cell_resolution, _indices, ground_material, _placer)
 
 
 ## Adds finished cells to the scene. show_now = false leaves what is shown to a _select() that
