@@ -7,9 +7,11 @@ extends WayWorld
 ##  - All of the wheel is always there. It is cut into pieces round the wheel, from wall to wall, and each splits in two as you get close,
 ##    again and again. A piece shows until both of its halves are ready, so there are no holes.
 ##  - The haze is air held between the walls, thinning out towards the hub. It is worked out from where it is, not from where you are, so
-##    it is also right from outside (nothing takes you there yet: see keep_inside()).
+##    it is also right from outside.
+##  - You can go anywhere but through what is solid: see WayWheelShape. Open, the way out is over the walls; with the glass roof, through its hatches.
+##    Outside there is no up: see get_pull_share().
 ##
-## Give it WayWheelSettings. WayRingLight, WayWheelSky and WayWheelRoof go under it. The settings for trees, haze_curve, haze_scaling, view_distance and
+## Give it WayWheelSettings. WayRingLight, WayWheelSky, WayWheelRoof, WayWheelHull and WayWheelHub go under it, in that order. The settings for trees, haze_curve, haze_scaling, view_distance and
 ## end_cap are not used.
 
 @export_group("Wheel")
@@ -25,10 +27,15 @@ extends WayWorld
 @export var wall_material: Material
 ## Replaces the built-in water.
 @export var water_material: Material
+## Replaces the built-in metal of the hull, spokes and hub. See shaders/way_wheel_hull.gdshader.
+@export var hull_material: Material
 
-const _GAP: float = 1.0 # Metres kept from walls and roof, on top of the clearance asked for.
+const FURTHEST: float = 2.0 ## How far from the hub you can get, in widths of the wheel.
+const _OUTDOORS: float = 0.35 # Over this much of the section's size, up fades away as you leave.
+const _MOST_STEPS: int = 64 # In one move.
+const _CLOSE: float = 30.0 # Metres above the top terrace, under which the land's exact height is looked up.
 
-var _roof_rise: float = 0.0 # Metres from the top of the walls to the middle of the roof. 0 = there is none.
+var _shape: WayWheelShape
 
 
 func _enter_tree() -> void:
@@ -41,6 +48,7 @@ func _enter_tree() -> void:
 	end_cap = false
 	stand_in_levels = 0
 	_centre = Vector2(0.0, roundf(settings.radius()))
+	_shape = WayWheelShape.new(settings)
 	super()
 
 
@@ -67,40 +75,116 @@ func get_view_distance() -> float:
 	return settings.width * 1.5
 
 
-## WayWheelRoof says here how far its middle is above the top of the walls. 0 = the wheel is open.
-func set_roof(rise: float) -> void:
-	_roof_rise = rise
+## What is solid. WayWheelRoof, WayWheelHull and WayWheelHub fill it in.
+func get_shape() -> WayWheelShape:
+	return _shape
+
+
+## Puts what is made once and shown all the way round (WayWheelShape.pieces times) in its places.
+func place_pieces(shown: Array) -> void:
+	for i: int in shown.size():
+		var angle: float = _shape.piece_angle(i)
+		shown[i].transform = Transform3D(WayFrame.basis_at(angle), point(angle, _radius, -_origin))
 
 
 ## Height above the river banks of the roof at a scene position. INF = there is none.
 func get_ceiling(p: Vector3) -> float:
-	if _roof_rise <= 0.0:
+	if _shape.roof_rise <= 0.0:
 		return INF
 	var share: float = minf(absf(get_along(p)) / get_half_width(), 1.0)
-	return settings.get_rim() + _roof_rise * sqrt(1.0 - share * share)
+	return settings.get_rim() + _shape.roof_rise * sqrt(1.0 - share * share)
 
 
-## Between the side walls, which curve in towards the land. Over an open wheel's walls it is the same as at their top. That is
-## only because there is nothing to see outside yet; nothing else needs you to be inside.
-func keep_off_start(p: Vector3, clearance: float) -> Vector3:
-	var up: float = maxf(_radius - radius_of(p), settings.get_top_terrace() + clearance)
-	var most: float = maxf(settings.wall_at(up) - clearance - _GAP, 0.0)
-	p.z = clampf(p.z, -most - _origin, most - _origin)
+## True between the walls: over the land, and under the roof if there is one. An open wheel has all of its middle in it.
+func is_inside(p: Vector3) -> bool:
+	var up: float = _radius - radius_of(p)
+	return up > -settings.get_section() * 0.1 and absf(get_along(p)) < settings.wall_at(maxf(up, settings.get_top_terrace())) and up < get_ceiling(p)
+
+
+## 1 inside, fading to 0 a little way over the walls, above the roof or below the hull.
+func get_pull_share(p: Vector3) -> float:
+	var up: float = _radius - radius_of(p)
+	var out: float = maxf(absf(get_along(p)) - get_half_width(), -settings.get_section() * 0.14 - up)
+	if _shape.roof_rise > 0.0:
+		out = maxf(out, up - get_ceiling(p))
+	return 1.0 - smoothstep(0.0, _OUTDOORS * settings.get_section(), out)
+
+
+## Metres to the nearest solid thing (w), and which way is away from it (x, y, z, in the scene).
+func find_nearest(p: Vector3, with_land: bool = true) -> Vector4:
+	var angle: float = angle_of(p)
+	var at: Vector2 = Vector2(get_along(p), _radius - radius_of(p))
+	var ground: float = -INF
+	if with_land:
+		ground = settings.get_top_terrace() # Never higher, and quicker to find.
+		if at.y < ground + _CLOSE and absf(at.x) < settings.get_foot():
+			ground = get_surface_height(p)
+	var found: Vector4 = _shape.find_nearest(angle, at, ground)
+	var away: Vector3 = WayFrame.basis_at(angle) * Vector3(found.x, found.y, found.z)
+	return Vector4(away.x, away.y, away.z, found.w)
+
+
+func _push_out(p: Vector3, clearance: float, with_land: bool = true) -> Vector3:
+	for i: int in 6: # In a corner, moving away from one thing brings you nearer to another.
+		var found: Vector4 = find_nearest(p, with_land)
+		if found.w >= clearance - 0.001:
+			break
+		p += Vector3(found.x, found.y, found.z) * (clearance - found.w)
 	return p
 
 
+## Out of the walls, the hull, the roof, the spokes and the hub, by the shortest way.
+func keep_off_start(p: Vector3, clearance: float) -> Vector3:
+	return _push_out(p, clearance, false)
+
+
+## The same, and out of the land and the river. It cannot know which side of a wall you came from: ease_move() can.
 func keep_inside(p: Vector3, clearance: float) -> Vector3:
-	p = keep_off_start(p, clearance)
-	var over: float = _radius - radius_of(p) - (get_ceiling(p) - clearance - _GAP)
-	if over > 0.0:
-		p -= up_at(p) * over
-	return super(p, clearance)
+	var out: Vector3 = p - get_hub()
+	var most: float = settings.width * FURTHEST
+	if out.length() > most:
+		p = get_hub() + out.normalized() * most
+	return _push_out(p, clearance)
+
+
+## Goes there in steps as long as there is room, so that however fast you go you slide along things and never jump through them.
+func ease_move(from: Vector3, to: Vector3, clearance: float) -> Vector3:
+	var left: float = from.distance_to(to)
+	if left < 0.0001:
+		return to
+	var ahead: Vector3 = (to - from) / left
+	var p: Vector3 = from
+	for i: int in _MOST_STEPS: # Along a wall that may not be enough to get there, if you are very fast. Then you are slowed down.
+		var free: float = find_nearest(p).w - clearance
+		if free >= left:
+			return p + ahead * left
+		var step: float = minf(maxf(free, clearance * 0.5), left) # Never far enough to get to the other side of the glass.
+		p = _push_out(p + ahead * step, clearance)
+		left -= step
+		if left <= 0.0001:
+			break
+	return p
 
 
 func get_room(p: Vector3) -> float:
-	var up: float = _radius - radius_of(p)
-	var room: float = minf(super(p), settings.wall_at(up) - absf(get_along(p)))
-	return maxf(minf(room, get_ceiling(p) - up), 0.0)
+	return maxf(find_nearest(p).w, 0.0)
+
+
+## Sends the hull's settings that depend on the wheel, and on the sky round it, to its material.
+func push_hull_look() -> void:
+	var hull: ShaderMaterial = hull_material as ShaderMaterial
+	if hull == null:
+		return
+	var plate: float = _shape.spacing / maxf(roundf(_shape.spacing / 48.0), 1.0)
+	hull.set_shader_parameter("plate_size", Vector2(plate, plate * 0.55))
+	hull.set_shader_parameter("inner_radius", _radius - settings.get_rim())
+	for child: Node in get_children():
+		if child is WayWheelSky:
+			hull.set_shader_parameter("sun_direction", child.planet_light.normalized())
+			hull.set_shader_parameter("planet_direction", child.planet_direction.normalized())
+			hull.set_shader_parameter("planet_brightness", child.planet_degrees / 68.0)
+			hull.set_shader_parameter("nebula_warm", child.nebula_warm)
+			hull.set_shader_parameter("nebula_cool", child.nebula_cool)
 
 
 func push_look() -> void:
@@ -242,7 +326,11 @@ func _make_materials() -> void:
 		water.set_shader_parameter("wave_normal", waves)
 		water.set_shader_parameter("clear_depth", settings.river_depth * 1.6)
 		water_material = water
-	for m: Material in [ground_material, wall_material, water_material]:
+	if hull_material == null:
+		var hull: ShaderMaterial = ShaderMaterial.new()
+		hull.shader = load(_SHADERS + "way_wheel_hull.gdshader")
+		hull_material = hull
+	for m: Material in [ground_material, wall_material, water_material, hull_material]:
 		add_material(m as ShaderMaterial)
 	_push_origin()
 

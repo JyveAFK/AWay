@@ -42,6 +42,14 @@ func _init() -> void:
 	roof.name = "Roof"
 	wheel.add_child(roof)
 
+	var hull: WayWheelHull = WayWheelHull.new()
+	hull.name = "Hull"
+	wheel.add_child(hull)
+
+	var hub: WayWheelHub = WayWheelHub.new()
+	hub.name = "Hub"
+	wheel.add_child(hub)
+
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -106,7 +114,7 @@ func _init() -> void:
 	scene_root.add_child(loading)
 	loading.way = wheel
 
-	for node: Node in [wheel, sun, light, sky, roof, world, camera, layer, label, menu, touch, loading]:
+	for node: Node in [wheel, sun, light, sky, roof, hull, hub, world, camera, layer, label, menu, touch, loading]:
 		node.owner = scene_root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(scene_root))

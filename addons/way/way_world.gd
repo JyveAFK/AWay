@@ -345,6 +345,12 @@ func ease_move(_from: Vector3, to: Vector3, _clearance: float) -> Vector3:
 	return to
 
 
+## How much of the pull towards the ground there is at a scene position, from 0 to 1. In the Way it is all of it, everywhere;
+## outside a wheel station there is none, so no way is up.
+func get_pull_share(_p: Vector3) -> float:
+	return 1.0
+
+
 ## How high above the tube wall you can get at a scene position. INF = no limit, as in the Way. A Ringworld has a roof.
 func get_ceiling(_p: Vector3) -> float:
 	return INF

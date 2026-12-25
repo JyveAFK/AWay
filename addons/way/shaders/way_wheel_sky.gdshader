@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
-// Stars, a coloured nebula and a planet round a wheel station, and its air in front of them (see WayWheelSky).
+// Stars, a coloured nebula, a sun and a planet round a wheel station, and its air in front of them (see WayWheelSky).
 
 #include "way_light.gdshaderinc"
 #include "way_stars.gdshaderinc"
@@ -10,6 +10,8 @@ uniform vec3 nebula_cool : source_color = vec3(0.28, 0.24, 0.78);
 uniform float nebula_brightness = 0.5;
 uniform vec3 planet_direction = vec3(0.0, 0.0, 1.0); // From the station.
 uniform vec3 planet_light = vec3(1.0, 0.0, 0.0); // From the planet to its sun.
+uniform float sun_size = 0.0; // The same for the sun.
+uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.88);
 uniform float planet_size = 0.0; // Sine of half the angle it fills. 0 = no planet.
 uniform vec3 planet_sea : source_color = vec3(0.05, 0.27, 0.38);
 uniform vec3 planet_land : source_color = vec3(0.58, 0.36, 0.30);
@@ -34,6 +36,12 @@ void fragment() {
 		float veil = smoothstep(0.46, 0.82, layered(bent * 2.6 + 4.0));
 		float hue = smoothstep(0.35, 0.65, cloudy(bent * 1.7 + 21.0));
 		sky += mix(nebula_cool, nebula_warm, hue) * veil * nebula_brightness;
+	}
+	if (sun_size > 0.0) {
+		float off = length(cross(ray, planet_light)) / sun_size;
+		if (dot(ray, planet_light) > 0.0) {
+			sky += sun_color * (6.0 * smoothstep(1.1, 0.9, off) + 0.9 / (1.0 + off * off * 0.12) * smoothstep(40.0, 5.0, off));
+		}
 	}
 	if (planet_size > 0.0) {
 		float middle = dot(ray, planet_direction);

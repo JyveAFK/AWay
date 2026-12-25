@@ -27,7 +27,7 @@ func _ready() -> void:
 		return
 	_material.shader = _find_shader()
 	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = _ring.get_radius() * 2.2 # Beyond the far side of the ring.
+	ball.radius = _find_reach()
 	ball.height = ball.radius * 2.0
 	_ball = MeshInstance3D.new()
 	_ball.mesh = ball
@@ -36,6 +36,11 @@ func _ready() -> void:
 	add_child(_ball)
 	_ring.add_material(_material)
 	push_look()
+
+
+## How far away it is drawn: beyond the far side of the ring.
+func _find_reach() -> float:
+	return _ring.get_radius() * 2.2
 
 
 ## The shader it is drawn with.
