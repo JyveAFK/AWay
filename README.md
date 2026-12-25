@@ -62,7 +62,7 @@ when you touch it. Playing with a gamepad or the keys puts them away, and touchi
 | Start | The menu. In menus the D-pad moves, A presses and B goes back |
 
 Lakes, farmland, forests, desert and small towns change both along the Way and around it. The first
-run is slower while shaders compile, and each start spends a moment baking the distant trees.
+run is slower while shaders compile, and spends a moment baking the distant trees, which are then kept for the next start.
 
 ## Options
 
@@ -148,6 +148,7 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `impostors`, `impostor_views`, `impostor_tile_size` | Distant trees as flat cards baked from the models, from how many sides, and how sharp |
 | | `impostor_layout`, `impostor_slices`, `impostor_triangles` | The shape of the cards: whole, cut to the outline, in bands or in triangles, and how many of those |
 | | `impostor_collapse_empty`, `impostor_blend`, `impostor_normal_map` | Skip empty bands, blend between views, and light the cards leaf by leaf |
+| | `cache_impostors` | Keep the baked cards on disk, in `user://way_cache`, so the next start is quicker. They are baked again by themselves when a tree or its settings change, and the folder is safe to delete. A tree with your own shader is baked at every start |
 | | `conifer_mesh`, `broadleaf_mesh`, `palm_mesh` | Your own trees, 1 unit tall, if they should be in the project |
 | `Way/Towns` | `prop_set` | Your own buildings, if they should be in the project: a `WayPropSet` with a list for each kind |
 | | `model_material`, `model_lods` | The material for your own models that have no texture, and simpler versions of them far away |

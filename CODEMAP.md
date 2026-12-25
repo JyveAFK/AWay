@@ -70,7 +70,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`), how large the regions are (`get_land_scale()`), snow or not, and town sites (`town_on()`). | Read by all |
 | `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
 | `way_water.gd` | The lakes' one curved sheet. | World, `way_water.gdshader` |
-| `way_trees.gd` | Tree settings and mesh slots, baking impostors, fade distances, and giving cells their trees. | World, tree placer, `impostor/` |
+| `way_trees.gd` | Tree settings and mesh slots, baking impostors or loading them from disk, fade distances, and giving cells their trees. | World, tree placer, `impostor/` |
 | `way_tree_placer.gd` | Where trees grow, which kind, and how far each darkens the ground. Runs on worker threads. | Settings, fields |
 | `way_tree_models.gd` | The built-in conifer, broadleaf and palm, and simple solid shapes for any tree. | Used by trees |
 | `way_fields.gd` | The field pattern, for placing hedgerow trees. | Mirrors `way_fields.gdshaderinc`; keep in step |
@@ -109,7 +109,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_ring_water.gd` | The lakes near you: a piece of curved sheet that follows the camera. | Extends `way_water.gd` |
 
 **`impostor/`** (distant trees, from NoisyTerrain): `way_impostor_baker.gd` renders a tree from many views,
-`way_impostor.gd` is the result, `way_impostor.gdshaderinc` draws it, `way_impostor_normals*` are for the bake.
+`way_impostor.gd` is the result, `way_impostor_cache.gd` keeps it in `user://way_cache` for the next start (raise its
+`VERSION` after changing how impostors are baked), `way_impostor.gdshaderinc` draws it, `way_impostor_normals*` are for the bake.
 
 **`shaders/`**
 
@@ -185,6 +186,7 @@ again. It adds the Models dock to the editor.
 | `cloud_test.gd` | Blocks fit tubes of any width at the height asked for, jumps through clear air stay clear, amount, spin, moving the world back |
 | `cloud_image_test.gd` | Flies through cloud looking for broken pixels, which show as black patches with a glow (needs a display) |
 | `sound_test.gd` | The loops, wind only while gliding, wind against speed, hum by the line, water by a lake, moving the world back |
+| `impostor_cache_test.gd` | Baked impostors kept on disk: the same ones come back, changes bake again, damaged files are not used. Needs a display |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |

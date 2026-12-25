@@ -67,6 +67,9 @@ extends Node3D
 ## Bake a normal map with the impostors so distant trees are lit leaf by leaf, like the models,
 ## instead of as one flat card. Doubles the atlas memory and adds up to three texture reads.
 @export var impostor_normal_map: bool = true
+## Keep the baked impostors on disk (user://way_cache) and load them at the next start when neither the
+## trees nor the bake settings have changed. Off = bake at every start.
+@export var cache_impostors: bool = true
 
 ## True once cells can be given trees.
 var is_ready: bool = false
@@ -83,6 +86,7 @@ var _far_materials: Array[Material] = [null, null, null]
 var _materials: Array[ShaderMaterial] = [] # Every tree material.
 var _models_until: float = 0.0 # Metres from the camera.
 var _clock: float = 0.0
+var _cache: WayImpostorCache = WayImpostorCache.new()
 var _baked: Array[float] = [0.0, 0.0, 0.0] # How much of each kind's impostors is done, from 0 to 1.
 
 
@@ -246,7 +250,31 @@ func _prepare_trees() -> void:
 		_way.add_material(m)
 
 
+## Gives a kind of tree its impostor: from the disk if it was baked before, else baked now.
 func _bake(kind: int, source: Mesh) -> void:
+	var cache_key: String = ""
+	if cache_impostors:
+		cache_key = _cache.key(source, {"views": impostor_views, "tile": impostor_tile_size, "layout": impostor_layout,
+			"slices": impostor_slices, "triangles": impostor_triangles, "collapse": impostor_collapse_empty,
+			"blend": impostor_blend, "normals": impostor_normal_map})
+		if cache_key.is_empty():
+			print("[Way] tree cache: tree %d has a material that can't be checked for changes, so it is baked at every start" % kind)
+	var baked: WayImpostor = _cache.load_impostor(cache_key)
+	if baked == null:
+		baked = await _render_impostor(kind, source)
+		if baked == null:
+			push_warning("WayTrees: baking impostors failed, so distant trees are models.")
+			return
+		_cache.save_impostor(cache_key, baked)
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load(_SHADERS + "way_tree_far.gdshader")
+	baked.apply(m, impostor_layout, impostor_blend)
+	_materials.append(m)
+	_far[kind] = baked.make_mesh(impostor_layout)
+	_far_materials[kind] = m
+
+
+func _render_impostor(kind: int, source: Mesh) -> WayImpostor:
 	var baker: WayImpostorBaker = WayImpostorBaker.new()
 	baker.views = impostor_views
 	baker.tile_size = impostor_tile_size
@@ -259,16 +287,7 @@ func _bake(kind: int, source: Mesh) -> void:
 	baker.progress.connect(func(stage: String, done: int, total: int) -> void:
 		var stages: Array[String] = ["rendering views", "rendering normals", "fitting layouts", "done"]
 		_baked[kind] = minf((float(stages.find(stage)) + float(done) / float(total)) / 3.0, 1.0))
-	var baked: WayImpostor = await baker.bake(source, self)
-	if baked == null:
-		push_warning("WayTrees: baking impostors failed, so distant trees are models.")
-		return
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = load(_SHADERS + "way_tree_far.gdshader")
-	baked.apply(m, impostor_layout, impostor_blend)
-	_materials.append(m)
-	_far[kind] = baked.make_mesh(impostor_layout)
-	_far_materials[kind] = m
+	return await baker.bake(source, self)
 
 
 ## A copy of a tree mesh where every surface draws with the fading tree shader, filled in from
