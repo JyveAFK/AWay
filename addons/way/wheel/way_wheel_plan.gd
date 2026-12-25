@@ -30,6 +30,8 @@ var _taken: Dictionary = {} # Vector3i(frame, side, terrace) -> PackedVector4Arr
 var _bridges: Dictionary = {} # Frames that begin with a bridge.
 var _s: WayWheelSettings
 var _fit: float = 1.0
+var _next: int = 0 # The frame to fill next, and the last.
+var _last: int = 0
 
 
 ## Frames in one area. Bigger wheels have longer ones, so that they do not have many more to draw.
@@ -43,14 +45,30 @@ static func count_areas(settings: WayWheelSettings, fit: float) -> int:
 
 ## s = settings that no other thread uses. fit = texture metres in a metre round the wheel.
 static func build(s: WayWheelSettings, area: int, fit: float) -> WayWheelPlan:
+	var plan: WayWheelPlan = begin(s, area, fit)
+	while not plan.fill_next():
+		pass
+	return plan
+
+
+## An empty one, to fill bit by bit with fill_next().
+static func begin(s: WayWheelSettings, area: int, fit: float) -> WayWheelPlan:
 	var plan: WayWheelPlan = WayWheelPlan.new()
 	plan._s = s
 	plan._fit = fit
-	var frames: int = frames_in_area(s)
-	for frame: int in range(area * frames, (area + 1) * frames):
-		plan._fill(frame)
-	plan._s = null
+	plan._next = area * frames_in_area(s)
+	plan._last = plan._next + frames_in_area(s) - 1
 	return plan
+
+
+## Fills one more frame. True once all are done.
+func fill_next() -> bool:
+	_fill(_next)
+	_next += 1
+	if _next <= _last:
+		return false
+	_s = null
+	return true
 
 
 ## Whether something stands within margin metres of a place on a terrace. at = texture metres round the wheel, and metres from the terrace's front.

@@ -103,6 +103,8 @@ var sound: WaySound
 const _SHADERS: String = "res://addons/way/shaders/"
 # Across each edge of a cell: the start, the far end, the two sides.
 const _ACROSS: Array[Vector3i] = [Vector3i(0, 0, -1), Vector3i(0, 0, 1), Vector3i(0, -1, 0), Vector3i(0, 1, 0)]
+const _HERE_MS: float = 4.0 # Milliseconds a frame for building cells where there are no threads,
+const _HERE_MS_LOADING: float = 40.0 # and behind a loading screen.
 const _MOST_CUTS: int = 4 # A piece is at least a sixteenth of its cell wide.
 const _BARE_LATER: float = 2.0 # Cells too big to have trees wait as if they were this many times further away.
 const _FINER_LATER: float = 2.0 # The same for cells that only add detail where there are trees, or soon will be.
@@ -130,7 +132,11 @@ var _queue: Array[Vector3i] = []
 var _view_at: Array = [Vector3.ZERO, Vector3.ZERO] # Camera position and direction at the last sort.
 var _running: Dictionary = {} # Cells handed to the builders and not collected yet.
 var _handoff: Array[Vector3i] = [] # The ones no builder has picked up yet, most urgent first (_mutex).
+## Whether there are threads to build on. A web page has them only if the export has Thread Support on, and the site allows it.
+static var has_threads: bool = OS.has_feature("threads")
+
 var _placer: WayTreePlacer # Where trees go, for the builders. Null = no trees.
+var _job: CellJob # The cell being made, where there are no threads.
 var _tasks: Array[int] = [] # WorkerThreadPool ids of the builders at work.
 var _builders: int = 0 # Builders at work and how many may be: the extra ones stop after their cell (_mutex).
 var _builders_allowed: int = 1
@@ -199,6 +205,7 @@ func _exit_tree() -> void:
 	for task: int in _tasks:
 		WorkerThreadPool.wait_for_task_completion(task)
 	_tasks.clear()
+	_job = null
 	_running.clear()
 
 
@@ -527,6 +534,8 @@ func get_builder_count() -> int:
 
 
 func get_max_builders() -> int:
+	if not has_threads:
+		return 1
 	return max_jobs if max_jobs > 0 else clampi(OS.get_processor_count() - 2, 1, 6)
 
 
@@ -1059,6 +1068,9 @@ func _drop(level: int, across: int) -> int:
 func _start_jobs() -> void:
 	var limit: int = get_builder_count()
 	_placer = trees.get_placer() if trees != null else null
+	if not has_threads:
+		_build_here()
+		return
 	for i: int in range(_tasks.size() - 1, -1, -1):
 		if WorkerThreadPool.is_task_completed(_tasks[i]):
 			WorkerThreadPool.wait_for_task_completion(_tasks[i])
@@ -1078,6 +1090,37 @@ func _start_jobs() -> void:
 	# above is what leaves processor time for the game.
 	while _tasks.size() < wanted:
 		_tasks.append(WorkerThreadPool.add_task(_build_waiting, true, "Way cells"))
+
+
+## Without threads, as on most web pages: builds cells here, a few milliseconds a frame, so that flying stays smooth. The first ones, and
+## all of them behind a loading screen, get more, as there is nothing to look at yet.
+func _build_here() -> void:
+	var until: int = Time.get_ticks_usec() + roundi((_HERE_MS if target_fps > 0 and _outline_built else _HERE_MS_LOADING) * 1000.0)
+	while Time.get_ticks_usec() < until:
+		if _job == null:
+			if _queue.is_empty():
+				return
+			var key: Vector3i = _queue.pop_back()
+			_running[key] = true
+			_job = _begin_cell(key)
+			if _job == null: # Can't be done in steps.
+				_results.append(_build_cell(key))
+		elif _job.step():
+			_results.append(_job.result)
+			_job = null
+
+
+## Something that makes a cell in small steps, for _build_here(). null = _build_cell() makes it in one go.
+func _begin_cell(_key: Vector3i) -> CellJob:
+	return null
+
+
+## A cell being made bit by bit. step() does a little more, and says true once `result` is what _build_cell() gives.
+class CellJob:
+	var result: Dictionary = {}
+
+	func step() -> bool:
+		return true
 
 
 ## One builder, on a worker thread: builds the handed-over cells until there are none left, or

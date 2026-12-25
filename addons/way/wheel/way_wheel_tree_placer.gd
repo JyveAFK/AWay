@@ -22,14 +22,27 @@ func shades(_level: int) -> bool:
 ## One MultiMesh buffer per Kind, in the piece's own space, as place() makes them. plans = the areas it lies in, by number.
 func plant(s: WayWheelSettings, key: Vector3i, fit: float, plans: Dictionary[int, WayWheelPlan]) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var rows: Vector2i = find_rows(s, key, fit)
+	plant_rows(s, key, fit, plans, rows.x, rows.y, out)
+	return out
+
+
+## The first row of squares in a piece, and the first after it. A square belongs to the piece that its start is in.
+func find_rows(s: WayWheelSettings, key: Vector3i, fit: float) -> Vector2i:
+	var size: float = s.cell_size() / float(1 << key.x)
+	var from: float = float(key.y) * size
+	return Vector2i(ceili(from * fit / SPOT - 0.001), ceili((from + size) * fit / SPOT - 0.001))
+
+
+## Adds the trees of some of a piece's rows, up to `last` but without it, to `out`.
+func plant_rows(s: WayWheelSettings, key: Vector3i, fit: float, plans: Dictionary[int, WayWheelPlan], first: int, last: int, out: Array[PackedFloat32Array]) -> void:
 	var size: float = s.cell_size() / float(1 << key.x)
 	var from: float = float(key.y) * size
 	var highest: float = pow(0.25, float(max_lod - tree_level(key.x)))
 	var crowded: float = pow(float(grid) / 20.0, 2.0) # The setting that the other worlds use for this.
 	var frames: int = WayWheelPlan.frames_in_area(s)
 	var in_frame: int = roundi(WayWheelPlan.FRAME / SPOT)
-	# A square belongs to the piece that its start is in.
-	for i: int in range(ceili(from * fit / SPOT - 0.001), ceili((from + size) * fit / SPOT - 0.001)):
+	for i: int in range(first, last):
 		var texture: float = (float(i) + 0.5) * SPOT
 		var profile: WayWheelProfile = WayWheelProfile.new(s, texture / fit)
 		@warning_ignore("integer_division")
@@ -59,7 +72,6 @@ func plant(s: WayWheelSettings, key: Vector3i, fit: float, plans: Dictionary[int
 					var off: float = (profile.starts[side][k] + at.y) * (1.0 if side == 1 else -1.0)
 					_put(out[kind], (at.x / fit - from - size * 0.5) / s.radius(), s.radius(), profile.heights[side][k] - 0.3, off,
 							height * tree.w * (1.35 if kind == Kind.CONIFER else 1.0), rank, s.random(i, which, 972), s.random(i, which, 973))
-	return out
 
 
 ## A tree for one square: how far from its middle (x round, y from the front), how likely, and how large. front = metres from the terrace's front.
