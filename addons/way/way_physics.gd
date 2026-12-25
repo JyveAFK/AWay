@@ -96,7 +96,7 @@ func _ready() -> void:
 		return
 	_tile_size = _way.settings.cell_size() / float(1 << _way.get_levels())
 	_tiles_around = _way.settings.cells_around() << _way.get_levels()
-	_squares = _way.cell_resolution
+	_squares = _way.get_ground_squares()
 	while _squares % 2 == 0 and _squares > _MOST_SQUARES:
 		_squares /= 2
 		_tile_size *= 0.5
@@ -158,7 +158,7 @@ func is_waiting_at(p: Vector3) -> bool:
 		return false
 	if is_aboard(p):
 		return _way.city != _city or _way.city.fitted != _city_fitted or _city_task >= 0 or not _city_pieces.is_empty()
-	return not is_solid_at(p) and _way.get_radius() - _way.radius_of(p) - _way.get_height(p) < _reach
+	return _way.has_ground(p) and not is_solid_at(p) and _way.get_radius() - _way.radius_of(p) - _way.get_height(p) < _reach
 
 
 ## True once the ground under a scene position is solid, with what stands on it.
@@ -211,8 +211,8 @@ func _physics_process(delta: float) -> void:
 			var pull: Vector3 = gravity_at(p) * rigid.gravity_scale
 			if pull != Vector3.ZERO:
 				rigid.apply_central_force(pull * rigid.mass)
-		var clear: Vector3 = _way.keep_off_start(p, 0.0)
-		if clear != p: # Nothing gets into the end cap.
+		var clear: Vector3 = _way.stop_move(p - rigid.linear_velocity * delta, p, 0.0)
+		if clear != p: # Nothing gets into the end cap, or through a wheel station's glass.
 			var out: Vector3 = (clear - p).normalized()
 			rigid.global_position = clear
 			rigid.linear_velocity -= out * minf(rigid.linear_velocity.dot(out), 0.0) * 1.3
@@ -336,11 +336,11 @@ func _add_shape(body: StaticBody3D, faces: PackedVector3Array) -> void:
 
 ## Finds out what trees and buildings there are, once they are ready.
 func _prepare_solids() -> void:
-	_solids = WaySolids.new()
+	_solids = _way.make_solids()
 	if _way.trees != null and solid_trees != Trees.OFF and _way.trees.get_placer() != null:
 		_solids.use_trees(_way.trees, solid_trees == Trees.TRUNKS_AND_CROWNS)
-	if _way.towns != null and solid_buildings != Buildings.OFF:
-		_solids.use_buildings(_way.towns, solid_buildings == Buildings.BOXES)
+	if solid_buildings != Buildings.OFF:
+		_solids.use_world(_way, solid_buildings == Buildings.BOXES)
 	_reach = maxf(ground_reach, _solids.widest + 5.0)
 
 
@@ -366,6 +366,8 @@ func _look_around() -> void:
 		if not body.can_process():
 			continue
 		var p: Vector3 = body.global_position
+		if not _way.has_ground(p):
+			continue
 		var rigid: RigidBody3D = body as RigidBody3D
 		var velocity: Vector3 = _velocity_of(body)
 		var height: float = get_ground_height(p)
@@ -404,7 +406,7 @@ func _start_job() -> void:
 		return
 	if _solids == null:
 		_prepare_solids()
-	_building = WayGroundTile.new()
+	_building = _way.make_ground_tile()
 	_building.key = _waiting.pop_front()
 	_building.size = _tile_size
 	_building.squares = _squares
@@ -419,7 +421,8 @@ func _collect() -> void:
 	var tile: WayGroundTile = _building
 	_building = null
 	tile.body = _make_body()
-	_add_shape(tile.body, tile.faces)
+	if not tile.faces.is_empty(): # Beyond a wheel station's walls there is nothing.
+		_add_shape(tile.body, tile.faces)
 	tile.faces = PackedVector3Array()
 	var angle: float = (float(tile.key.x) + 0.5) * _tile_size / _way.get_radius()
 	tile.body.transform = Transform3D(WayFrame.basis_at(angle), _tile_place(tile.key))

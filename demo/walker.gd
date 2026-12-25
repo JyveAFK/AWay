@@ -15,6 +15,8 @@ extends CharacterBody3D
 @export var drop_height: float = 30.0
 ## How much of you is under water when swimming, in metres. Keep it below eye_height.
 @export var swim_depth: float = 1.3
+## Kerbs and doorsteps up to this high don't stop you, in metres.
+@export var step_height: float = 0.35
 ## The camera's near plane while walking, so the ground at your feet is not cut away.
 @export var walk_near: float = 0.2
 
@@ -148,26 +150,51 @@ func step(wish: Vector2, jump: bool, delta: float) -> void:
 		rise = maxf(rise + _pull(global_position).dot(up) * delta, -_FASTEST_FALL)
 	velocity = level + up * rise
 	floor_snap_length = 0.0 if _swimming else 0.3 + level.length() * delta # Stay on the ground when running downhill.
+	var from: Vector3 = global_position
 	move_and_slide()
+	if standing and is_on_wall() and wish != Vector2.ZERO:
+		_step_up(wanted, up, delta)
 	if not _in_city(global_position):
-		_stay_up()
+		_stay_up(from)
 	_now = global_position
 
 
+## Gets up a kerb that stopped the last move: up, a little further the way you want to go, and down on what is there, if you can stand on it.
+func _step_up(wanted: Vector3, up: Vector3, delta: float) -> void:
+	var ahead: Vector3 = wanted * delta
+	ahead += wanted.normalized() * 0.1 # Far enough for the rounded end of the body to be over the edge.
+	var at: Transform3D = global_transform
+	if test_move(at, up * step_height):
+		return
+	at.origin += up * step_height
+	if test_move(at, ahead):
+		return
+	at.origin += ahead
+	var hit: KinematicCollision3D = KinematicCollision3D.new()
+	if not test_move(at, -up * step_height, hit) or hit.get_normal().angle_to(up) > floor_max_angle:
+		return
+	at.origin += hit.get_travel()
+	var rise: float = (at.origin - global_position).dot(up)
+	if rise > 0.02:
+		_slack -= up * rise # The eyes follow gently.
+		global_position = at.origin
+		velocity = wanted
+
+
 ## Floats at the surface of deep water, and stays out of the ground and the end cap whatever happens.
-func _stay_up() -> void:
+func _stay_up(from: Vector3) -> void:
 	var p: Vector3 = global_position
 	var height: float = way.get_radius() - way.radius_of(p)
 	var lowest: float = (way.physics.get_ground_height(p) if way.physics != null else way.get_height(p)) - 1.0
 	var float_at: float = way.settings.water_level - swim_depth if way.settings.lakes else -INF
 	_swimming = height < float_at or (height < float_at + 0.05 and not is_on_floor())
 	var up: Vector3 = way.up_at(p)
-	if _swimming or height < lowest:
+	if (_swimming or height < lowest) and way.has_ground(p):
 		var to: float = float_at if _swimming else lowest + 1.0
 		p += up * maxf(to - height, 0.0)
 		velocity -= up * minf(velocity.dot(up), 0.0)
 	p.z = maxf(p.z, way.get_first_along() - way.get_origin())
-	var clear: Vector3 = way.keep_off_start(p, 0.0) # In a Ringworld, off the walls.
+	var clear: Vector3 = way.stop_walk(from, p, _TALL) # In a Ringworld or a wheel station, off the walls.
 	if clear != p:
 		velocity = velocity.slide((clear - p).normalized())
 		p = clear

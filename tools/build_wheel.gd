@@ -62,6 +62,10 @@ func _init() -> void:
 	homes.name = "Homes"
 	wheel.add_child(homes)
 
+	var physics: WayPhysics = WayPhysics.new()
+	physics.name = "Physics"
+	wheel.add_child(physics)
+
 	# Small ones, that fit between the walls. All of these grow with the wheel.
 	var clouds: WayClouds = WayClouds.new()
 	clouds.name = "Clouds"
@@ -73,6 +77,12 @@ func _init() -> void:
 	clouds.drift = 0.0
 	clouds.spin = 3.0
 	wheel.add_child(clouds)
+
+	var sound: WaySound = WaySound.new()
+	sound.name = "Sound"
+	sound.hum_reach = 2800.0
+	sound.water_reach = 250.0
+	wheel.add_child(sound)
 
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
@@ -105,6 +115,38 @@ func _init() -> void:
 	camera.calm_radius = 480.0
 	camera.current = true
 
+	var walker: CharacterBody3D = CharacterBody3D.new()
+	walker.name = "Walker"
+	walker.set_script(load("res://demo/walker.gd"))
+	scene_root.add_child(walker)
+	var body: CollisionShape3D = CollisionShape3D.new()
+	body.name = "Body"
+	body.position = Vector3(0.0, 0.9, 0.0) # The walker's origin is at its feet.
+	var capsule: CapsuleShape3D = CapsuleShape3D.new()
+	capsule.radius = 0.4
+	capsule.height = 1.8
+	body.shape = capsule
+	walker.add_child(body)
+	walker.way = wheel
+	walker.camera = camera
+	camera.walker = walker
+
+	var glider: CharacterBody3D = CharacterBody3D.new()
+	glider.name = "Glider"
+	glider.set_script(load("res://demo/glider.gd"))
+	scene_root.add_child(glider)
+	glider.way = wheel
+	glider.camera = camera
+	camera.glider = glider
+	glider.air_launch_height = 300.0 # Under the roof, if there is one.
+
+	var balls: Node3D = Node3D.new()
+	balls.name = "Balls"
+	balls.set_script(load("res://demo/ball_thrower.gd"))
+	scene_root.add_child(balls)
+	balls.way = wheel
+	balls.camera = camera
+
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "HUD"
 	scene_root.add_child(layer)
@@ -124,6 +166,7 @@ func _init() -> void:
 	scene_root.add_child(menu)
 	menu.way = wheel
 	menu.camera = camera
+	menu.glider = glider
 
 	var touch: Control = Control.new()
 	touch.name = "Touch"
@@ -138,7 +181,7 @@ func _init() -> void:
 	scene_root.add_child(loading)
 	loading.way = wheel
 
-	for node: Node in [wheel, sun, light, sky, roof, hull, hub, trees, homes, clouds, world, camera, layer, label, menu, touch, loading]:
+	for node: Node in [wheel, sun, light, sky, roof, hull, hub, trees, homes, physics, clouds, sound, world, camera, walker, body, glider, balls, layer, label, menu, touch, loading]:
 		node.owner = scene_root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(scene_root))

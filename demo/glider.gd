@@ -63,7 +63,7 @@ enum Phase { AWAY, FLYING, LANDED }
 ## For this many seconds after that the nose stays where it was thrown, so diving at once does not
 ## take you down into the towers.
 @export var launch_grace: float = 2.0
-## Where there is no city, as in the Ringworld, you start where you are, but at least this many metres above the ground.
+## Where there is no city, as in the Ringworld and the wheel station, you start where you are, but at least this many metres above the ground.
 @export_range(10.0, 5000.0, 10.0) var air_launch_height: float = 800.0
 ## Metres off the city's tallest tower at which you start.
 @export var tower_clearance: float = 6.0
@@ -342,11 +342,12 @@ func _fly(steer: float, nose: float, turn: float, delta: float) -> void:
 
 ## How hard the air holds it back: the wing's own drag, growing with speed, and what lift costs,
 ## which shrinks with it. Together they give glide_ratio at trim_speed, and max_speed in a dive.
+## Outside a wheel station there is no air, and it goes on for ever.
 func _drag(speed: float, lift: float) -> float:
 	var own: float = pow(trim_speed / max_speed, 2.0)
 	var lifting: float = maxf(1.0 / glide_ratio - own, 0.0)
 	var share: float = lift / _G
-	return _G * (own * pow(speed / trim_speed, 2.0) + lifting * share * share * minf(pow(trim_speed / speed, 2.0), 10.0))
+	return _G * way.get_pull_share(global_position) * (own * pow(speed / trim_speed, 2.0) + lifting * share * share * minf(pow(trim_speed / speed, 2.0), 10.0))
 
 
 ## Turns the frame, with the least twist, until its nose is along the path.
@@ -374,8 +375,10 @@ func _pose() -> void:
 	global_basis = (_frame * Basis(Vector3.RIGHT, _lean) * Basis(Vector3.BACK, -bank)).orthonormalized()
 
 
-## Metres above the land or the water.
+## Metres above the land or the water. INF = there is none below.
 func _altitude(p: Vector3) -> float:
+	if not way.has_ground(p):
+		return INF
 	return way.get_radius() - way.radius_of(p) - way.get_surface_height(p)
 
 
@@ -407,17 +410,20 @@ func _glance(normal: Vector3, arriving: Vector3) -> void:
 
 
 ## The land and water stop you even where the ground is not solid yet, and nothing gets into the
-## end cap, except through its opening, or past a Ringworld's walls and roof. There is nothing solid in there to land on, so you glance off.
+## end cap, except through its opening, or past a Ringworld's or a wheel station's walls and roof. There is nothing solid in there to land on, so you glance off.
 func _stay_inside(arriving: Vector3) -> void:
 	var p: Vector3 = global_position
-	var clear: Vector3 = way.keep_off_start(p, _BODY)
-	clear -= way.up_at(clear) * maxf(way.get_radius() - way.radius_of(clear) - way.get_ceiling(clear), 0.0) # Under a Ringworld's roof.
+	var clear: Vector3 = way.stop_move(_before, p, _BODY)
+	if way.has_ground(clear): # Under a Ringworld's roof. A wheel station's has hatches, and stop_move() knows them.
+		clear -= way.up_at(clear) * maxf(way.get_radius() - way.radius_of(clear) - way.get_ceiling(clear), 0.0)
 	if clear != p:
 		var out: Vector3 = (clear - p).normalized()
 		p = clear
 		global_position = p
 		if phase == Phase.FLYING and velocity.dot(out) < 0.0:
 			_glance(out, velocity)
+	if not way.has_ground(p):
+		return
 	var wet: bool = is_on_water()
 	var sunk: float = way.get_surface_height(p) if wet else _ground_height(p)
 	sunk -= way.get_radius() - way.radius_of(p)
@@ -495,7 +501,7 @@ func _process(delta: float) -> void:
 	var turned: Basis = _view * Basis.from_euler(Vector3(_look.y - _look_down, _look.x, 0.0))
 	var pilot: Vector3 = p + _frame.y * 1.0
 	var eye: Vector3 = pilot + turned.z * view_distance + turned.y * view_height
-	camera.global_position = way.keep_inside(_clear_view(pilot, eye), 1.5)
+	camera.global_position = way.keep_inside(way.stop_move(p, _clear_view(pilot, eye), 0.8), 1.5) # On this side of any glass.
 	var target: Vector3 = pilot - turned.z * 8.0 + turned.y * 0.5
 	var up: Vector3 = turned.y.rotated(-turned.z, bank * bank_follow)
 	camera.look_at(target, up)

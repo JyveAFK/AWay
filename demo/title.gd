@@ -177,11 +177,17 @@ func _apply_wheel(wheel: WayWheel, camera: Camera3D) -> void:
 	if camera != null: # At the start the river banks are at 0.
 		camera.position *= larger
 		camera.calm_radius *= wheel.settings.width / was.width
+		if camera.glider != null:
+			camera.glider.air_launch_height *= larger
 	for child: Node in wheel.get_children():
 		if child is WayRingLight:
 			child.ball_size *= wheel.settings.width / was.width
 		elif child is WayWheelRoof:
 			child.roof = _roof.button_pressed
+		elif child is WayPhysics:
+			child.fade_radius *= wheel.settings.width / was.width
+		elif child is WaySound:
+			child.hum_reach *= wheel.settings.width / was.width
 
 
 func _unhandled_input(event: InputEvent) -> void:

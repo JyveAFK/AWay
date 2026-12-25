@@ -7,8 +7,12 @@ extends Label
 ## Whether the read-out shows at the start. Hidden, there is only a line saying which keys bring up the menu and this.
 @export var shown: bool = false
 
+const _SAID_FOR: int = 3000 # Milliseconds.
+
 var _done: int = 0
 var _total: int = 0
+var _said: String = ""
+var _said_until: int = 0 # Milliseconds.
 
 
 func _ready() -> void:
@@ -16,6 +20,10 @@ func _ready() -> void:
 		way.progress.connect(func(done: int, total: int) -> void:
 			_done = done
 			_total = total)
+	if camera != null:
+		camera.said.connect(func(what: String) -> void:
+			_said = what
+			_said_until = Time.get_ticks_msec() + _SAID_FOR)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -36,6 +44,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	_write()
+	if Time.get_ticks_msec() < _said_until:
+		text = (text + "\n" + _said).strip_edges()
+
+
+func _write() -> void:
 	if not shown:
 		match WayControls.device:
 			WayControls.Device.TOUCH: text = "" # There is a button for it.

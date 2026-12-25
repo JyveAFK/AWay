@@ -181,6 +181,7 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `solid_trees` | Off, trunks, or trunks and crowns. Trunks alone let things through the leaves; crowns cost more |
 | | `solid_buildings` | Off, boxes or exact. Boxes are cheaper if your own meshes are very detailed |
 | `Walker` | `walk_speed`, `run_boost`, `jump_speed`, `eye_height` | How you walk |
+| | `step_height` | Kerbs and doorsteps up to this high don't stop you |
 | | `drop_height` | Start walking from higher up than this and you drop from here instead |
 | `HUD/Touch` | `show_controls` | The onscreen controls: auto, always or never |
 | | `stick_size`, `button_size`, `opacity` | How big they are, as a share of the screen's shorter side, and how clearly they show |
@@ -268,7 +269,12 @@ side walls, a light at the hub, and a nebula and a planet outside. The title pag
 With **Glass roof** off it is open to space: fly up to the hub, or out over the walls. With it on, the way out is through one of its six hatches,
 over the middle of the river: look for the white frames lined with light. Outside is a metal hull with rows of windows, and no air and no up, so nothing levels you
 until you are back inside. It is the same round the hub. Hull, walls, glass, spokes and hub are all solid. You can get as far away as twice the wheel's width. For far
-and fast, turn the mouse wheel up. So far there is only flying: walking, gliding and sound come later, and until then you fly through houses and trees.
+and fast, turn the mouse wheel up.
+
+The keys are the same as in the Way. F walks: on the terraces, up the ramps between them, over the bridges and into the river to swim. Steps between terraces are too steep, so look for
+a ramp. Kerbs and doorsteps you take by yourself. L launches the glider from where you are, level, at least 150 to 600 m up depending on the size, or from your feet while walking. Land,
+houses, bridges and tree trunks are solid. The glider glances off walls, glass, spokes and hub, and can go out over the walls or through a hatch. Outside there is no
+gravity and no air: it keeps its speed, still steers, and there is nothing to walk on. You hear the river when you are near it, wind while gliding, a hum near the hub, and nothing at all outside.
 
 You start at a town, and going round you come by gardens, farms, orchards, wide pools and more towns. The towns have white houses stepped back floor by floor, with
 earth-brown roofs and planted terraces, in rows facing the river. There are villas and pavilions in the gardens, farms and greenhouses among the
@@ -286,6 +292,9 @@ Settings worth trying, in `demo/wheel.tscn`:
 - `Way/Light`: the light at the hub.
 - `Way/Homes`: `detail_distance` (up to where houses have their windows and plants, before they turn into plain boxes) and `draw_distance`. The land is cut into areas, 256 or 512 m round
   and from wall to wall. Near you an area takes one draw for each kind of building in it, and further away one for all of them.
+- `Way/Physics`: as in the Way. `strength` is the pull on the land, `fade_radius` how far from the hub it begins to fade (for the medium wheel; it grows with it), `solid_trees` and `solid_buildings` what is solid.
+- `Way/Sound`: as in the Way. `hum_reach` is how far from the hub you hear it, for the medium wheel, and `water_reach` how far from the river.
+- `Glider`: `air_launch_height`, for the medium wheel. `Walker`: `step_height`, the highest kerb you take without jumping.
 - `Way/Trees`: as in the Way. `tree_grid` is how many there are, `tree_detail_boost` how far they go on before thinning out.
 - `Way/Clouds`: as in the Way, but `cloud_height`, `cloud_scale` and `wall_gap` are for the medium wheel, and grow with it. The height stays between the top of the walls and the roof.
 

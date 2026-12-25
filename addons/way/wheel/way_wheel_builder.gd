@@ -42,7 +42,7 @@ static func build(s: WayWheelSettings, key: Vector3i, rings: int, fit: float) ->
 		var colour: Color = Color(profile.regions[1], profile.regions[2], profile.regions[3], profile.regions[4])
 		var land_lines: Array[Line] = []
 		var wall_lines: Array[Line] = []
-		_draw_cut(s, profile, land_lines, wall_lines)
+		draw_cut(s, profile, land_lines, wall_lines)
 		land.add_cut(land_lines, s.radius(), turn, around * fit, colour)
 		walls.add_cut(wall_lines, s.radius(), turn, around * fit, colour)
 		var sheet: Line = Line.new()
@@ -55,7 +55,8 @@ static func build(s: WayWheelSettings, key: Vector3i, rings: int, fit: float) ->
 	return mesh
 
 
-static func _draw_cut(s: WayWheelSettings, p: WayWheelProfile, land: Array[Line], walls: Array[Line]) -> void:
+## The strips of land in one cut, from left to right, and those of the walls, which stand on both sides of it.
+static func draw_cut(s: WayWheelSettings, p: WayWheelProfile, land: Array[Line], walls: Array[Line]) -> void:
 	var left: Array[Line] = []
 	var right: Array[Line] = []
 	for side: int in 2:

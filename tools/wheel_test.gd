@@ -257,7 +257,7 @@ func _try_life(s: WayWheelSettings) -> void:
 ## Where the trees of a piece stand, in its own space.
 func _find_trees(key: Vector3i) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
-	for buffer: PackedFloat32Array in _wheel._plant(_wheel.settings, key): # Without a display, a MultiMesh keeps nothing to look at.
+	for buffer: PackedFloat32Array in _wheel.plant(_wheel.settings, key): # Without a display, a MultiMesh keeps nothing to look at.
 		for i: int in range(0, buffer.size(), _wheel.trees.get_placer().stride):
 			out.append(Vector3(buffer[i + 3], buffer[i + 7], buffer[i + 11]))
 	return out
@@ -399,15 +399,17 @@ func _try_title() -> void:
 		_check(wheel.get_altitude(camera.global_position) > 50.0 and wheel.get_room(camera.global_position) > 20.0, "the camera starts in the air, %.0f m up" % wheel.get_altitude(camera.global_position))
 		_check(not paused and not wheel.is_loading(), "the loading screen went when it was ready")
 		_check(wheel.trees.get_placer() == null and wheel.get_node("Clouds").enabled and wheel.get_node("Homes").get_building_count() > 100, "without trees, as picked, but with clouds and houses")
-		# The keys for what is not there yet must do no harm.
-		for key: Key in [KEY_F, KEY_L, KEY_K, KEY_M, KEY_F3]:
+		var modes: Array[String] = []
+		for key: Key in [KEY_F, KEY_F, KEY_L, KEY_F, KEY_K, KEY_M, KEY_F3]:
 			var event: InputEventKey = InputEventKey.new()
 			event.keycode = key
 			event.pressed = true
 			root.push_input(event)
 			await process_frame
 			await process_frame
-		_check(not camera.is_walking() and not camera.is_gliding(), "walking and gliding wait for later")
+			modes.append("walk" if camera.is_walking() else "glide" if camera.is_gliding() else "fly")
+		_check(modes == ["walk", "fly", "glide", "fly", "fly", "fly", "fly"], "the keys for walking and gliding work: %s" % ", ".join(modes))
+		_check(is_equal_approx(camera.glider.air_launch_height, 450.0) and is_equal_approx(wheel.physics.fade_radius, 3000.0), "the glider's launch and the pull of the land fit the size")
 		var menu: Node = current_scene.get_node("Menu")
 		menu.open()
 		menu.back_to_title()

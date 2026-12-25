@@ -25,6 +25,12 @@ func use_trees(from: WayTrees, crowns: bool) -> void:
 		_measure(trees[kind], from.tree_height * 1.3) # The tallest trees there are.
 
 
+## Takes whatever buildings a world has. boxes = a plain box round each.
+func use_world(way: WayWorld, boxes: bool) -> void:
+	if way.towns != null:
+		use_buildings(way.towns, boxes)
+
+
 ## Takes the buildings from a WayTowns. boxes = a plain box round each.
 func use_buildings(from: WayTowns, boxes: bool) -> void:
 	farms = from.farmsteads
