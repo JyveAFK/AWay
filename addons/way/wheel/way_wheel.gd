@@ -279,9 +279,9 @@ func push_hull_look() -> void:
 	hull.set_shader_parameter("inner_radius", _radius - settings.get_rim())
 	for child: Node in get_children():
 		if child is WayWheelSky:
-			hull.set_shader_parameter("sun_direction", child.planet_light.normalized())
-			hull.set_shader_parameter("planet_direction", child.planet_direction.normalized())
-			hull.set_shader_parameter("planet_brightness", child.planet_degrees / 68.0)
+			hull.set_shader_parameter("sun_direction", child.get_sun_way())
+			hull.set_shader_parameter("planet_direction", child.get_planet_way())
+			hull.set_shader_parameter("planet_brightness", child.get_planet_glow())
 			hull.set_shader_parameter("nebula_warm", child.nebula_warm)
 			hull.set_shader_parameter("nebula_cool", child.nebula_cool)
 

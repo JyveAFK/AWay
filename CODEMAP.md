@@ -130,7 +130,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_wheel_tree_placer.gd` | Where trees go in a piece. | Extends `way_tree_placer.gd`; used by `way_trees.gd` and the wheel; plan |
 | `way_wheel_ground_tile.gd` | One square of solid ground: the strips that the builder draws, with the feet of the walls. | Extends `way_ground_tile.gd`; builder, profile |
 | `way_wheel_solids.gd` | The trees, houses and bridges on such a square, as solid triangles. Runs on a worker thread. | Extends `way_solids.gd`; plan, homes, tree placer |
-| `way_wheel_sky.gd` | Stars, nebula, sun and planet. | Extends `way_ring_sky.gd`, `way_wheel_sky.gdshader` |
+| `way_wheel_sky.gd` | Stars, nebula, sun and planet; or `low_orbit`: the planet right below, turning. `rebuild()` after changing it. | Extends `way_ring_sky.gd`, `way_wheel_sky.gdshader`, `way_planet_maps.gd` |
+| `way_planet_maps.gd` | Draws the maps of land, clouds and detail of the planet in low orbit, once, then sends `finished`. | `way_planet_bake.gdshader` |
 
 Its light at the hub is `ring/way_ring_light.gd`.
 
@@ -156,6 +157,7 @@ Its light at the hub is `ring/way_ring_light.gd`.
   `way_far_end` (plain haze closing the view).
 - `way_ring_sky` (stars and air) and `way_ring_light` (the light) of the Ringworld. Its air is `ring_air()` in `way_light.gdshaderinc`.
 - `way_stars.gdshaderinc` (the stars), shared by the skies of the Ringworld and the wheel station.
+- `way_planet.gdshaderinc` (the planet from a low orbit: horizon, land, sea, clouds, air), used by `way_wheel_sky`; `way_planet_bake` draws its maps.
 - `way_wheel_ground` (the wheel station's river bed, terraces and steps), `way_wheel_shell` (its walls and ribs), `way_wheel_hull` (metal hull, spokes, hub), `way_wheel_building` (houses and bridges), `way_wheel_sky` (nebula, sun, planet), and
   `way_wheel_light.gdshaderinc` (light from the hub, and even lines). Its water is `way_water`, its glass the Ringworld's.
 - `way_ring_wall` (the Ringworld's walls and ribs), `way_ring_roof` and `way_ring_roof_outside` (its roof from below, and from outside on the far side)
@@ -225,7 +227,7 @@ again. It adds the Models dock to the editor.
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
-| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32 and `--roof`) |
+| `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
 The twenty-two tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.

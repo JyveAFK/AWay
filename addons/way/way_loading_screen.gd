@@ -38,6 +38,7 @@ var _trees: WayTrees
 var _towns: Node3D # WayTowns or WayWheelHomes.
 var _cap: WayEndCap
 var _clouds: WayClouds
+var _sky: WayWheelSky
 var _progress: float = 0.0
 var _shown: float = 0.0 # What the bar shows, on its way to _progress.
 var _parts: Array = [] # What is left to show for the first time: [how to show it, ...] for each kind of thing.
@@ -76,6 +77,8 @@ func begin(world: WayWorld) -> void:
 			_cap = child
 		elif child is WayClouds:
 			_clouds = child
+		elif child is WayWheelSky:
+			_sky = child
 	_hold()
 
 
@@ -201,9 +204,10 @@ func _measure(delta: float) -> float:
 	var land: float = way.get_load_progress()
 	var towns: float = _towns.get_load_progress() if _towns != null else 1.0
 	var cap: bool = _cap == null or not _cap.is_loading()
+	var sky: bool = _sky == null or not _sky.is_loading()
 	var painted: float = 0.0
 	var settled: float = 0.0
-	if trees >= 1.0 and land >= 1.0 and towns >= 1.0 and cap:
+	if trees >= 1.0 and land >= 1.0 and towns >= 1.0 and cap and sky:
 		if _part_count < 0:
 			_sort_parts()
 			get_viewport().disable_3d = _was_3d_off
@@ -223,6 +227,8 @@ func _measure(delta: float) -> float:
 		doing = "Building the towns"
 	elif not cap:
 		doing = "Carving the end cap"
+	elif not sky:
+		doing = "Painting the planet"
 	elif painted < 1.0:
 		doing = "Painting the scene"
 	elif _clouds != null and _clouds.enabled:

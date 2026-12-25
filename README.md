@@ -281,6 +281,9 @@ earth-brown roofs and planted terraces, in rows facing the river. There are vill
 strips of crops, orchards in rows, palms by the pools, avenues along the paths, and bridges over the river. Small clouds drift round between the walls, and
 grow with the wheel. **Clouds** and **Trees** can be left out on the title page.
 
+With **Low orbit** on, the station goes round close to the planet, 420 km up: its horizon stands over one of the side walls, with land and sea, mountains, deserts, ice, clouds
+and a thin bright line of air, and the land moves by under you. The maps of land and clouds are drawn once, while loading. It works in Compatibility too, so also on the web.
+
 Settings worth trying, in `demo/wheel.tscn`:
 
 - `Way`, its `settings`: `section_size` (how wide the land is, and everything across it with it), `terrace_count`, `terrace_rise`, `terrace_variation`,
@@ -288,6 +291,9 @@ Settings worth trying, in `demo/wheel.tscn`:
 - `Way`: `piece_cuts` and `lod_distance` for detail against speed, `haze_distance` and `air_share` for the air. Slots for your own ground, wall, water and hull materials.
 - `Way/Roof`: `roof`, `hatches`, `roof_rise`, `sheen` and `sheen_color` (the gold in the glass), and the ribs.
 - `Way/Sky`: the nebula and the planet: brightness, colours, size (`planet_degrees`) and direction. Also the sun that lights the planet and the hull (`planet_light`, `sun_degrees`).
+- `Way/Sky`, Low orbit: `low_orbit` turns it on. `orbit_height` in kilometres (100 to 40,000: lower fills more of the sky) and `planet_radius`. `orbit_direction` says over which wall the planet is,
+  `orbit_light` where its sun is, `orbit_start` which part of the planet you start over, and `orbit_minutes` how long a round takes (0 = it stands still). `orbit_seed` gives another planet, `orbit_sea`
+  how much of it is sea, `orbit_clouds` how cloudy it is. `map_size` is the detail of its maps. `planet_picture` and `cloud_picture` are for pictures of your own: the whole planet, twice as wide as it is high, north at the top.
 - `Way/Hull`: `depth` below the river, and its frames. `Way/Hub`: `spoke_pairs`, `cross_bars`, and the sizes of the spokes, rings and drums.
 - `Way/Light`: the light at the hub.
 - `Way/Homes`: `detail_distance` (up to where houses have their windows and plants, before they turn into plain boxes) and `draw_distance`. The land is cut into areas, 256 or 512 m round
