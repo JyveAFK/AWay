@@ -39,6 +39,7 @@ func _run() -> void:
 	_test_join()
 	_test_materials()
 	await _test_world()
+	await _test_wheel()
 
 	if OS.get_cmdline_user_args().has("--keep"):
 		print("The stand-ins stay in use, from ", ProjectSettings.globalize_path(_FOLDER))
@@ -56,7 +57,7 @@ func _test_ids() -> void:
 	var listed: Dictionary = ModelOverride.get_registered_placeholders()
 	listed.merge(ModelSlotScanner.scan())
 	var missing: Array[String] = []
-	for id: String in WayModels.TOWN_IDS + WayModels.TREE_IDS + (["glider", "city", "end_cap"] as Array[String]):
+	for id: String in WayModels.TOWN_IDS + WayModels.TREE_IDS + WayWheelShapes.IDS + (["glider", "city", "end_cap"] as Array[String]):
 		if not listed.has(id):
 			missing.append(id)
 	_check("the Models dock lists every id %s" % [missing], missing.is_empty())
@@ -160,6 +161,31 @@ func _test_world() -> void:
 	scene.free()
 
 
+func _test_wheel() -> void:
+	var scene: Node = load("res://demo/wheel.tscn").instantiate()
+	scene.get_node("Loading").free()
+	var homes: WayWheelHomes = scene.get_node("Way/Homes")
+	for part: String in ["Trees", "Clouds"]:
+		scene.get_node("Way").get_node(part).free()
+	root.add_child(scene)
+	var end: int = Time.get_ticks_msec() + 60000
+	while homes.is_loading() and Time.get_ticks_msec() < end:
+		await process_frame
+	var villas: Array = homes.get_library()[WayWheelShapes.Kind.VILLA]
+	var bridge: Mesh = homes.get_library()[WayWheelShapes.Kind.BRIDGE][0].mesh
+	var yours: int = 0
+	var wrong: int = 0
+	for thing: MultiMeshInstance3D in homes.find_children("*", "MultiMeshInstance3D", true, false):
+		var is_yours: bool = thing.multimesh.mesh == villas[0].mesh or thing.multimesh.mesh == bridge
+		yours += int(is_yours)
+		wrong += int(is_yours == (thing.material_override != null))
+	_check("%d groups of your villas and bridges in the wheel station, with their own materials" % yours, villas.size() == 1 and yours > 10 and wrong == 0)
+	var lit: ShaderMaterial = bridge.surface_get_material(0)
+	_check("a bridge of yours is stretched to reach both banks, and gets the light there", homes._find_bridge(200.0) == 0 and is_equal_approx(homes._bridges[0], 30.0)
+			and lit.get_shader_parameter("way_radius") == homes._wheel.get_radius())
+	scene.free()
+
+
 # ---------------------------------------------------------------- stand-ins
 
 func _make_models() -> void:
@@ -186,6 +212,13 @@ func _make_models() -> void:
 			prism.size = Vector3(7.0, 2.0, 4.5)
 			_part(cottage, prism, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.0, side)), Vector3(side * 2.25, tall + 1.0, 0.0)), roof)
 		_save_glb(cottage, "town/cottage" if number == 1 else "town/cottage_%d" % number)
+
+	var villa: Node3D = Node3D.new()
+	_box(villa, Vector3(14.0, 6.0, 10.0), Vector3(0.0, 3.0, 0.0), walls)
+	_save_glb(villa, "wheel/villa")
+	var bridge: Node3D = Node3D.new()
+	_box(bridge, Vector3(5.0, 1.0, 30.0), Vector3(0.0, 0.5, 0.0), roof)
+	_save_glb(bridge, "wheel/bridge")
 
 	var tree: Node3D = Node3D.new()
 	var leaves: StandardMaterial3D = StandardMaterial3D.new()

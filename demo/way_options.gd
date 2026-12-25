@@ -201,4 +201,4 @@ static func apply_detail(way: WayWorld) -> void:
 	for child: Node in way.get_children():
 		if child is WayTrees:
 			child.tree_grid = maxi(roundi(child.tree_grid * _TREES[detail]), 4)
-			child.tree_detail_boost = clampi(child.tree_detail_boost + _TREE_BOOST[detail], 0, 2)
+			child.tree_detail_boost = clampi(child.tree_detail_boost + _TREE_BOOST[detail], 0, maxi(child.tree_detail_boost, 2))

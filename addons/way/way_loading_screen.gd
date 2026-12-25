@@ -35,7 +35,7 @@ var _bar: ColorRect
 var _track: ColorRect
 var _label: Label
 var _trees: WayTrees
-var _towns: WayTowns
+var _towns: Node3D # WayTowns or WayWheelHomes.
 var _cap: WayEndCap
 var _clouds: WayClouds
 var _progress: float = 0.0
@@ -70,7 +70,7 @@ func begin(world: WayWorld) -> void:
 	for child: Node in way.get_children():
 		if child is WayTrees:
 			_trees = child
-		elif child is WayTowns:
+		elif child is WayTowns or child is WayWheelHomes:
 			_towns = child
 		elif child is WayEndCap:
 			_cap = child

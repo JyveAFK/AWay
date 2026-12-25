@@ -106,6 +106,6 @@ func _sound_state() -> String:
 
 func _count_buildings() -> int:
 	for child: Node in way.get_children():
-		if child is WayTowns:
+		if child is WayTowns or child is WayWheelHomes:
 			return child.get_building_count()
 	return 0

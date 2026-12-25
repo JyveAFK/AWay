@@ -11,7 +11,7 @@ extends WayWorld
 ##  - You can go anywhere but through what is solid: see WayWheelShape. Open, the way out is over the walls; with the glass roof, through its hatches.
 ##    Outside there is no up: see get_pull_share().
 ##
-## Give it WayWheelSettings. WayRingLight, WayWheelSky, WayWheelRoof, WayWheelHull and WayWheelHub go under it, in that order. The settings for trees, haze_curve, haze_scaling, view_distance and
+## Give it WayWheelSettings. WayRingLight, WayWheelSky, WayWheelRoof, WayWheelHull and WayWheelHub go under it, in that order, then WayTrees, WayWheelHomes and WayClouds. The settings for haze_curve, haze_scaling, view_distance and
 ## end_cap are not used.
 
 @export_group("Wheel")
@@ -36,6 +36,9 @@ const _MOST_STEPS: int = 64 # In one move.
 const _CLOSE: float = 30.0 # Metres above the top terrace, under which the land's exact height is looked up.
 
 var _shape: WayWheelShape
+var _fit: float = 1.0
+var _plans: Dictionary[int, WayWheelPlan] = {} # By area. What is in them never changes.
+var _plan_lock: Mutex = Mutex.new()
 
 
 func _enter_tree() -> void:
@@ -48,6 +51,7 @@ func _enter_tree() -> void:
 	end_cap = false
 	stand_in_levels = 0
 	_centre = Vector2(0.0, roundf(settings.radius()))
+	_fit = _find_fit()
 	_shape = WayWheelShape.new(settings)
 	super()
 
@@ -78,6 +82,37 @@ func get_view_distance() -> float:
 ## What is solid. WayWheelRoof, WayWheelHull and WayWheelHub fill it in.
 func get_shape() -> WayWheelShape:
 	return _shape
+
+
+## How many areas the land is cut into for what stands on it: see WayWheelPlan.
+func count_areas() -> int:
+	return WayWheelPlan.count_areas(settings, _fit)
+
+
+## What stands in an area. Can be called on any thread.
+func find_plan(area: int) -> WayWheelPlan:
+	_plan_lock.lock()
+	var plan: WayWheelPlan = _plans.get(area)
+	_plan_lock.unlock()
+	if plan == null: # Two threads may both make it, and get the same.
+		plan = WayWheelPlan.build(settings.thread_copy(), area, _fit)
+		_plan_lock.lock()
+		_plans[area] = plan
+		_plan_lock.unlock()
+	return plan
+
+
+func make_tree_placer() -> WayTreePlacer:
+	return WayWheelTreePlacer.new()
+
+
+## Clouds grow with the land, and stay clear of the top of the walls and of the roof.
+func get_cloud_size() -> float:
+	return settings.get_section() / 440.0
+
+
+func fit_cloud_height(height: float) -> float:
+	return clampf(height * get_cloud_size(), settings.get_section() * 0.85, settings.get_section() * (0.95 if _shape.roof_rise > 0.0 else 1.3))
 
 
 ## Puts what is made once and shown all the way round (WayWheelShape.pieces times) in its places.
@@ -253,7 +288,12 @@ func _resolve() -> void:
 	for root: Vector3i in _find_roots():
 		_show_piece(root, shown)
 	for key: Vector3i in _nodes:
-		_nodes[key].visible = shown.has(key)
+		var cell: MeshInstance3D = _nodes[key]
+		cell.visible = shown.has(key)
+		if cell.visible and trees != null:
+			trees.update_models(cell, _cell_distance(key))
+			if cell.has_meta("fresh_rank"):
+				trees.first_shown(cell)
 
 
 func _show_piece(key: Vector3i, shown: Dictionary) -> void:
@@ -266,16 +306,40 @@ func _show_piece(key: Vector3i, shown: Dictionary) -> void:
 		shown[key] = true
 
 
+## Which of a new piece's trees are not on screen yet: those that the piece around it lacks, if that is what shows.
+func _fresh_rank(key: Vector3i) -> float:
+	for level: int in range(key.x - 1, -1, -1):
+		var around: Vector3i = Vector3i(level, key.y >> (key.x - level), 0)
+		if _nodes.has(around) and _nodes[around].visible:
+			return trees.rank_missing_from(level)
+	for other: Vector3i in _nodes:
+		if other.x > key.x and _nodes[other].visible and other.y >> (other.x - key.x) == key.y:
+			return 2.0
+	return 0.0
+
+
 # ---------------------------------------------------------------- building pieces
 
 func _build_cell(key: Vector3i) -> Dictionary:
 	var own: WayWheelSettings = settings.thread_copy()
-	return {"key": key, "mesh": WayWheelBuilder.build(own, key, piece_cuts, _find_fit()), "trees": [] as Array[PackedFloat32Array]}
+	return {"key": key, "mesh": WayWheelBuilder.build(own, key, piece_cuts, _fit), "trees": _plant(own, key)}
+
+
+## The trees of a piece, one list for each WayTreePlacer.Kind.
+func _plant(own: WayWheelSettings, key: Vector3i) -> Array[PackedFloat32Array]:
+	var placer: WayWheelTreePlacer = _placer as WayWheelTreePlacer
+	if placer == null or not placer.plants(key.x):
+		return []
+	var plans: Dictionary[int, WayWheelPlan] = {}
+	var share: float = float(count_areas()) / float(_around << key.x)
+	for area: int in range(floori(float(key.y) * share), ceili(float(key.y + 1) * share) + 1):
+		plans[posmod(area, count_areas())] = find_plan(posmod(area, count_areas()))
+	return placer.plant(own, key, _fit, plans)
 
 
 ## Stretches textures a touch so that a whole number of them fits round the wheel.
 func _find_fit() -> float:
-	return maxf(roundf(TAU * _radius / TEXTURE_WRAP), 1.0) * TEXTURE_WRAP / (TAU * _radius)
+	return maxf(roundf(settings.get_length() / TEXTURE_WRAP), 1.0) * TEXTURE_WRAP / settings.get_length()
 
 
 func _add_cell(key: Vector3i, mesh: Mesh, planted: Array[PackedFloat32Array]) -> void:
@@ -291,10 +355,6 @@ func _make_pieces() -> void:
 
 
 func _make_far_ends() -> void:
-	pass
-
-
-func _push_eye(_p: Vector3) -> void:
 	pass
 
 

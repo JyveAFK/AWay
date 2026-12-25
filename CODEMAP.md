@@ -124,6 +124,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_wheel_hull.gd` | The metal hull and its frames, shown many times round the wheel. | Wheel, shape, `way_wheel_hull` |
 | `way_wheel_hub.gd` | The hub (rings, drums, struts) and the pairs of spokes. | Wheel, shape, `way_wheel_hull` |
 | `way_wheel_roof.gd` | The ribs, the glass roof and its hatches, shown many times round the wheel. | Wheel, shape, `way_wheel_shell`, `way_ring_roof`, `way_ring_roof_outside` |
+| `way_wheel_plan.gd` | What stands in one area of the land: houses, farms, bridges, and what is taken, for trees to stay off. Runs on worker threads; `find_plan()` in `way_wheel.gd` keeps them. | Profile, wheel settings; streets and rows shared with `way_wheel_ground` |
+| `way_wheel_shapes.gd` | The built-in buildings and bridges, made from boxes, their ids for your own models, and the boxes that stand in for them far away. | Extends `way_placeholders.gd` |
+| `way_wheel_homes.gd` | Draws the plans near the camera: for each area one MultiMesh for each shape, or one of boxes further away. | Wheel, plan, shapes, `way_models.gd`, `way_wheel_building` |
+| `way_wheel_tree_placer.gd` | Where trees go in a piece. | Extends `way_tree_placer.gd`; used by `way_trees.gd` and the wheel; plan |
 | `way_wheel_sky.gd` | Stars, nebula, sun and planet. | Extends `way_ring_sky.gd`, `way_wheel_sky.gdshader` |
 
 Its light at the hub is `ring/way_ring_light.gd`.
@@ -150,7 +154,7 @@ Its light at the hub is `ring/way_ring_light.gd`.
   `way_far_end` (plain haze closing the view).
 - `way_ring_sky` (stars and air) and `way_ring_light` (the light) of the Ringworld. Its air is `ring_air()` in `way_light.gdshaderinc`.
 - `way_stars.gdshaderinc` (the stars), shared by the skies of the Ringworld and the wheel station.
-- `way_wheel_ground` (the wheel station's river bed, terraces and steps), `way_wheel_shell` (its walls and ribs), `way_wheel_hull` (metal hull, spokes, hub), `way_wheel_sky` (nebula, sun, planet), and
+- `way_wheel_ground` (the wheel station's river bed, terraces and steps), `way_wheel_shell` (its walls and ribs), `way_wheel_hull` (metal hull, spokes, hub), `way_wheel_building` (houses and bridges), `way_wheel_sky` (nebula, sun, planet), and
   `way_wheel_light.gdshaderinc` (light from the hub, and even lines). Its water is `way_water`, its glass the Ringworld's.
 - `way_ring_wall` (the Ringworld's walls and ribs), `way_ring_roof` and `way_ring_roof_outside` (its roof from below, and from outside on the far side)
   with `way_ring_roof.gdshaderinc` (what those two share), `way_ring_shell.gdshaderinc` (what all of them share).
@@ -192,7 +196,7 @@ again. It adds the Models dock to the editor.
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `build_wheel.gd` | Remakes Halcyon's scene and settings |
-| `wheel_test.gd` | Halcyon in all four sizes: land once all the way round, the end meeting the start, heights, up towards the hub, flying level round it, hull, walls, roof, spokes and hub being solid, the ways out, no up outside, and the title page. `--width=16` for one size |
+| `wheel_test.gd` | Halcyon in all four sizes: land once all the way round, the end meeting the start, heights, up towards the hub, flying level round it, hull, walls, roof, spokes and hub being solid, the ways out, no up outside, houses on their terraces and clear of each other, bridges from bank to bank, one MultiMesh for each shape in an area, trees off the paths, clouds under the glass, and the title page. `--width=16` for one size |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
@@ -240,7 +244,7 @@ The twenty-two tests fail with an exit code. Untick "Use my models" in the Model
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
 - **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, the ridge and walkway in `way_ring_settings.gd`, how near the walls you get in `_most_along()` and `ease_move()` in `way_ring.gd`, then `ring_test.gd`. What lives there is added by `tools/build_ring.gd`; then `ring_life_test.gd`.
-- **Halcyon, the wheel station:** its sizes and terraces in `way_wheel_settings.gd` and `way_wheel_profile.gd`, its colours in `way_wheel_ground.gdshader` and `way_wheel_hull.gdshader`, the hull's outline in `set_hull()` and what is solid in `find_nearest()` in `way_wheel_shape.gd`, moving about in `ease_move()` in `way_wheel.gd`, then `wheel_test.gd`.
+- **Halcyon, the wheel station:** its sizes and terraces in `way_wheel_settings.gd` and `way_wheel_profile.gd`, its colours in `way_wheel_ground.gdshader` and `way_wheel_hull.gdshader`, the hull's outline in `set_hull()` and what is solid in `find_nearest()` in `way_wheel_shape.gd`, moving about in `ease_move()` in `way_wheel.gd`, what stands where in `way_wheel_plan.gd`, what the houses look like in `way_wheel_shapes.gd`, where trees go in `way_wheel_tree_placer.gd`, then `wheel_test.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.

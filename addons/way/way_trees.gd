@@ -31,7 +31,7 @@ extends Node3D
 @export_range(20.0, 2000.0) var model_distance: float = 140.0
 ## Pushes the thinning of the trees out: 1 = twice as far, for about 4 times the trees in the
 ## middle distance.
-@export_range(0, 2) var tree_detail_boost: int = 1
+@export_range(0, 4) var tree_detail_boost: int = 1
 ## How much distant trees grow to make up for being fewer (0 = all the same size).
 @export_range(0.0, 1.0) var tree_grow_rate: float = 0.25
 ## Shadows from the tree models near the camera (the light has to have shadows on as well).
@@ -194,7 +194,7 @@ func rank_missing_from(level: int) -> float:
 
 func _make_placer() -> void:
 	var s: WaySettings = _way.settings
-	_placer = WayTreePlacer.new()
+	_placer = _way.make_tree_placer()
 	_placer.grid = tree_grid
 	_placer.max_lod = _way.get_levels()
 	_placer.boost = tree_detail_boost

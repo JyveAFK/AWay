@@ -8,6 +8,7 @@ render_mode cull_back;
 
 uniform sampler2D detail_noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float path_width = 5.0;
+uniform vec2 roofs_from = vec2(1.0e9, 2.0e9); // Metres away: the roofs of the towns are painted from here on, where WayWheelHomes draws no houses any more.
 
 uniform vec3 lawn_color : source_color = vec3(0.25, 0.40, 0.17);
 uniform vec3 meadow_color : source_color = vec3(0.45, 0.48, 0.24);
@@ -15,6 +16,7 @@ uniform vec3 hedge_color : source_color = vec3(0.10, 0.24, 0.09);
 uniform vec3 blossom_color : source_color = vec3(0.72, 0.50, 0.70);
 uniform vec3 stone_color : source_color = vec3(0.86, 0.83, 0.78);
 uniform vec3 paving_color : source_color = vec3(0.74, 0.67, 0.58);
+uniform vec3 roof_color : source_color = vec3(0.50, 0.36, 0.26);
 uniform vec3 path_color : source_color = vec3(0.66, 0.44, 0.31);
 uniform vec3 soil_color : source_color = vec3(0.42, 0.29, 0.18);
 uniform vec3 wheat_color : source_color = vec3(0.80, 0.63, 0.24);
@@ -43,14 +45,20 @@ vec3 paint_gardens(vec2 at, float fine, float mid, float big) {
 	return mix(colour, path_color * (0.85 + 0.3 * fine), below(winding, 1.5) * 0.9);
 }
 
-vec3 paint_town(vec2 at, vec2 shelf, float fine, float mid) {
+vec3 paint_town(vec2 at, vec2 shelf, float fine, float mid, float dist) {
 	vec3 colour = paving_color * (0.88 + 0.2 * mid);
 	colour *= 1.0 - 0.16 * max(stripes(at.x, 4.0, 0.12), stripes(at.y, 4.0, 0.12));
 	// Lawns in frames of hedge, with a street between every two.
 	float along = abs(fract(at.x / 64.0) - 0.5) * 64.0;
 	float inside = min(26.0 - along, min(shelf.x - path_width - 5.0, shelf.y - 6.0));
 	colour = mix(colour, hedge_color * (0.8 + 0.5 * fine), 1.0 - below(inside, 0.0));
-	return mix(colour, lawn_color * (0.85 + 0.35 * mid), 1.0 - below(inside, 1.4));
+	colour = mix(colour, lawn_color * (0.85 + 0.35 * mid), 1.0 - below(inside, 1.4));
+	// Rows as in WayWheelPlan, a little different in every frame.
+	float row = floor((shelf.x - 12.0) / 30.0);
+	float deep = shelf.x - 12.0 - row * 30.0;
+	float half_long = 21.0 - 9.0 * random(vec2(floor(at.x / 64.0), row));
+	float roof = (1.0 - below(half_long - along, 0.0)) * below(deep, 14.0) * step(0.0, row) * (1.0 - below(shelf.y, 5.0 + 14.0 - deep));
+	return mix(colour, mix(roof_color, stone_color, below(deep, 4.0) * 0.6), roof * smoothstep(roofs_from.x, roofs_from.y, dist));
 }
 
 vec3 paint_farms(vec2 at, float fine, float mid) {
@@ -67,8 +75,8 @@ vec3 paint_farms(vec2 at, float fine, float mid) {
 
 vec3 paint_orchards(vec2 at, float fine, float mid) {
 	vec3 colour = mix(lawn_color, meadow_color, 0.4) * (0.8 + 0.35 * mid);
-	// Rows of young trees, seen from above. From afar, their share of the ground.
-	vec2 spot = (fract(at / 8.0) - 0.5) * 8.0 + (vec2(random(floor(at / 8.0)), random(floor(at / 8.0) + 50.0)) - 0.5) * 2.0;
+	// Rows of trees, seen from above. From afar, their share of the ground.
+	vec2 spot = (fract(at / 8.0) - 0.5) * 8.0; // Where WayWheelTreePlacer plants them.
 	float pixel = max(fwidth(at.x), fwidth(at.y));
 	float crown = mix(1.0 - smoothstep(1.5, 2.6 + pixel, length(spot) + fine), 0.20, smoothstep(2.0, 5.0, pixel));
 	vec3 tree = mix(hedge_color, blossom_color, 0.5 * step(0.7, random(floor(at / 128.0))));
@@ -107,7 +115,7 @@ void fragment() {
 		float most = max(max(lean.r, lean.g), max(lean.b, max(lean.a, gardens)));
 		vec3 pools = mix(sand_color, meadow_color, smoothstep(6.0, 30.0, abs(cut.w) * 0.2 + mid * 20.0)) * (0.8 + 0.35 * fine);
 		if (most == lean.r) {
-			colour = paint_town(at, shelf, fine, mid);
+			colour = paint_town(at, shelf, fine, mid, dist);
 		} else if (most == lean.g) {
 			colour = paint_farms(at, fine, mid);
 		} else if (most == lean.b) {

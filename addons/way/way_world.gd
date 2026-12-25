@@ -361,6 +361,21 @@ func get_room(p: Vector3) -> float:
 	return get_altitude(p)
 
 
+## What decides where trees go. For WayTrees, which fills it in.
+func make_tree_placer() -> WayTreePlacer:
+	return WayTreePlacer.new()
+
+
+## How large clouds and their distances are here, next to those in the Way.
+func get_cloud_size() -> float:
+	return 1.0
+
+
+## Metres from the land to the bottom of the clouds, for the height that was asked for.
+func fit_cloud_height(height: float) -> float:
+	return minf(height, _radius * WayClouds.HIGHEST)
+
+
 ## Gives a material the light and haze values now and whenever they change. Its shader should
 ## include way_light.gdshaderinc.
 func add_material(material: ShaderMaterial) -> void:
