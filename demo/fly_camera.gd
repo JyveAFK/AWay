@@ -147,11 +147,14 @@ func is_looking_about() -> bool:
 	return _looking or WayControls.touch_looking or WayControls.look() != Vector2.ZERO
 
 
-## How strongly the feet are held towards the wall here: 0 near the centre line, 1 well away.
+## How strongly the feet are held towards the wall here: 0 near the centre line and out in space, 1 well away.
 func hold() -> float:
 	if _walking:
 		return 1.0
-	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position, _centre())) if feet_to_wall else 0.0
+	if not feet_to_wall:
+		return 0.0
+	var share: float = way.get_pull_share(global_position) if way != null else 1.0
+	return smoothstep(calm_radius, calm_radius * 3.0, WayFrame.radius_of(global_position, _centre())) * share
 
 
 ## Where the centre line is in the scene: its x and y.

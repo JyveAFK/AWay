@@ -13,10 +13,17 @@ extends WayRingSky
 @export_range(0.0, 120.0, 0.5) var planet_degrees: float = 34.0
 ## Where it is, seen from the station: X and Y across the wheel, Z out of its side.
 @export var planet_direction: Vector3 = Vector3(0.62, 0.50, 0.60)
-## Where its sun is, seen from the planet.
+## Where the sun is that lights the planet and the station's hull.
 @export var planet_light: Vector3 = Vector3(-0.75, 0.55, -0.45)
+## How many degrees across that sun looks. 0 = you can't see it. The land has its own light, from the hub.
+@export_range(0.0, 10.0, 0.1) var sun_degrees: float = 0.7
 @export var planet_sea: Color = Color(0.05, 0.27, 0.38)
 @export var planet_land: Color = Color(0.58, 0.36, 0.30)
+
+
+## Beyond all of the wheel, also from as far out as you can get.
+func _find_reach() -> float:
+	return _ring.settings.width * (WayWheel.FURTHEST + 0.7)
 
 
 func _find_shader() -> Shader:
@@ -33,3 +40,4 @@ func push_look() -> void:
 	_material.set_shader_parameter("planet_light", planet_light.normalized())
 	_material.set_shader_parameter("planet_sea", planet_sea)
 	_material.set_shader_parameter("planet_land", planet_land)
+	_material.set_shader_parameter("sun_size", sin(deg_to_rad(sun_degrees * 0.5)))

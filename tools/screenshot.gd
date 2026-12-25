@@ -47,7 +47,14 @@ var wheel_shots: Array = [
 	["wheel_down", 200.0, 420.0, 0.0, -35.0, 90.0],
 	["wheel_high", 250.0, 1500.0, 0.0, 0.0, 90.0],
 	["wheel_planet", 300.0, 300.0, -350.0, 28.0, 45.0],
-	["wheel_hub", 0.0, 3500.0, 0.0, -10.0, 90.0],
+	["wheel_hub", 0.0, 3100.0, 0.0, 40.0, 90.0],
+	["wheel_spoke", 48.0, 500.0, 0.0, 25.0, 90.0],
+	["wheel_far", 40.0, -4000.0, -6500.0, 42.0, 45.0],
+	["wheel_side", 300.0, 1000.0, 8500.0, 18.0, 180.0],
+	["wheel_hull", 20.0, -350.0, 1000.0, 12.0, 125.0],
+	["wheel_under", 100.0, -520.0, 200.0, 8.0, 95.0],
+	["wheel_over", 0.0, 600.0, 900.0, -10.0, 115.0],
+	["wheel_dock", 0.0, 3950.0, 1300.0, 0.0, 180.0],
 ]
 
 
@@ -72,7 +79,10 @@ func _run() -> void:
 	var way: WayWorld = scene.get_node("Way")
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--width="):
-			way.settings.width = float(a.trim_prefix("--width=")) * 1000.0
+			var larger: float = float(a.trim_prefix("--width=")) * 1000.0 / way.settings.width
+			way.settings.width *= larger
+			if is_wheel: # As the title page does.
+				way.get_node("Light").ball_size *= larger
 		elif a == "--roof" and is_ring:
 			way.get_node("Walls").roof = true
 		elif a == "--roof" and is_wheel:

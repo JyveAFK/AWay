@@ -263,16 +263,19 @@ side walls, a light at the hub, and a nebula and a planet outside. The title pag
 | Large | 16 km | 1.8 km | 120 m | 280 m |
 | Extra large | 32 km | 2.4 km | 160 m | 370 m |
 
-With **Glass roof** off it is open to space and you can fly up to the hub. With it on, the roof stops you. So far there is only flying: the hull, spokes, hub, buildings,
-trees, clouds, walking, gliding and sound come later, and you can't get out over the walls yet.
+With **Glass roof** off it is open to space: fly up to the hub, or out over the walls. With it on, the way out is through one of its six hatches,
+over the middle of the river: look for the white frames lined with light. Outside is a metal hull with rows of windows, and no air and no up, so nothing levels you
+until you are back inside. It is the same round the hub. Hull, walls, glass, spokes and hub are all solid. You can get as far away as twice the wheel's width. For far
+and fast, turn the mouse wheel up. So far there is only flying: buildings, trees, clouds, walking, gliding and sound come later.
 
 Settings worth trying, in `demo/wheel.tscn`:
 
 - `Way`, its `settings`: `section_size` (how wide the land is, and everything across it with it), `terrace_count`, `terrace_rise`, `terrace_variation`,
   `ramp_share`, `river_half_width`, `region_length`.
-- `Way`: `piece_cuts` and `lod_distance` for detail against speed, `haze_distance` and `air_share` for the air. Slots for your own ground, wall and water materials.
-- `Way/Roof`: `roof`, `roof_rise`, `sheen` and `sheen_color` (the gold in the glass), and the ribs.
-- `Way/Sky`: the nebula and the planet: brightness, colours, size (`planet_degrees`) and direction.
+- `Way`: `piece_cuts` and `lod_distance` for detail against speed, `haze_distance` and `air_share` for the air. Slots for your own ground, wall, water and hull materials.
+- `Way/Roof`: `roof`, `hatches`, `roof_rise`, `sheen` and `sheen_color` (the gold in the glass), and the ribs.
+- `Way/Sky`: the nebula and the planet: brightness, colours, size (`planet_degrees`) and direction. Also the sun that lights the planet and the hull (`planet_light`, `sun_degrees`).
+- `Way/Hull`: `depth` below the river, and its frames. `Way/Hub`: `spoke_pairs`, `cross_bars`, and the sizes of the spokes, rings and drums.
 - `Way/Light`: the light at the hub.
 
 `tools/build_wheel.gd` remakes the scene and its settings, losing changes made in the editor.

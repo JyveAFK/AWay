@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks Halcyon, the wheel station, in all four sizes: land once and without gaps all the way round, also while it is being made, the end meeting the start, what is
-## drawn where it says it is, up towards the hub, level flight round it, walls, roof and river keeping you inside, and
+## drawn where it says it is, up towards the hub, level flight round it, hull, walls, roof, spokes and hub being solid, getting out over the walls or through a hatch, no up outside, and
 ## the title page opening it. Run: godot --headless --path . -s tools/wheel_test.gd   Options, after --: --width=16 for only that many kilometres across.
 
 const _LONGEST: int = 60000 # Milliseconds.
@@ -93,6 +93,8 @@ func _try_size(kilometres: float) -> void:
 	_wheel.settings.width = kilometres * 1000.0
 	_wheel.target_fps = 0
 	_camera = scene.get_node("FlyCamera")
+	_camera.calm_radius *= kilometres / 8.0 # As the title page does.
+	_wheel.get_node("Light").ball_size *= kilometres / 8.0
 	root.add_child(scene)
 	_camera.set_process(false)
 	var s: WayWheelSettings = _wheel.settings
@@ -131,24 +133,119 @@ func _try_size(kilometres: float) -> void:
 	_check(leaning > 0.995, "up is towards the hub everywhere, for the camera too (%.4f)" % leaning)
 	_check(bare == 0, "no gaps while the land is being made")
 
-	# Trying to get out, everywhere across the land and at every height.
+	await _try_solids(s)
+	scene.free()
+
+
+## How far drawn points of the hull, spokes, hub, ribs and hatches are outside what is solid, at most.
+func _find_worst_solid() -> float:
+	var worst: float = 0.0
+	for shown: MeshInstance3D in _wheel.find_children("*", "MeshInstance3D", true, false):
+		if not (_wheel.get_node("Hull").is_ancestor_of(shown) or _wheel.get_node("Hub").is_ancestor_of(shown) or _wheel.get_node("Roof").is_ancestor_of(shown)):
+			continue
+		if shown.global_position.distance_to(_wheel.get_hub()) > 1.0 and _wheel.angle_of(shown.global_position) > 0.7: # They are alike.
+			continue
+		var points: PackedVector3Array = shown.mesh.get_faces()
+		for i: int in range(0, points.size(), maxi(roundi(points.size() / 800.0), 1)):
+			worst = maxf(worst, _wheel.find_nearest(shown.global_transform * points[i]).w)
+	return worst
+
+
+## Flies from p towards somewhere, 250 m at a time. Returns where it got to, and counts in _found: moves that ended in something solid, and that went in or out
+## through anything but the way out.
+func _go(p: Vector3, ahead: Vector3, moves: int) -> Vector3:
+	for i: int in moves:
+		var before: bool = _wheel.is_inside(p)
+		var next: Vector3 = _wheel.keep_inside(_wheel.ease_move(p, p + ahead * 250.0, 3.0), 3.0)
+		_found[0] += int(_wheel.find_nearest(next).w < 2.9)
+		if before != _wheel.is_inside(next):
+			var low: float = minf(_wheel.get_radius() - _wheel.radius_of(p), _wheel.get_radius() - _wheel.radius_of(next))
+			var most: float = _wheel.settings.get_rim() - 250.0
+			_found[1] += int(not _is_at_hatch(next) if _wheel.get_node("Roof").roof else low < most)
+		p = next
+	return p
+
+
+var _found: PackedInt32Array = [0, 0]
+
+
+## Whether a hatch is nearby, however slanting the way through it.
+func _is_at_hatch(p: Vector3) -> bool:
+	var shape: WayWheelShape = _wheel.get_shape()
+	for piece: int in shape.hatches:
+		var beside: float = absf(angle_difference(shape.piece_angle(piece), _wheel.angle_of(p))) * _wheel.get_radius()
+		if beside < shape.get_hatch_half().x + 250.0 and absf(_wheel.get_along(p)) < shape.get_hatch_half().y + 250.0:
+			return true
+	return false
+
+
+func _try_solids(s: WayWheelSettings) -> void:
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.seed = 7
+	var node: WayWheelRoof = _wheel.get_node("Roof")
+	var shape: WayWheelShape = _wheel.get_shape()
 	for roof: bool in [false, true]:
-		var node: WayWheelRoof = _wheel.get_node("Roof")
 		node.roof = roof
 		node.rebuild()
-		var out: int = 0
-		var highest: float = 0.0
-		for a: int in 12:
-			for i: int in 21:
-				for j: int in 30:
-					var up: float = lerpf(-60.0, s.radius() - 1.0, float(j) / 29.0) if not roof else lerpf(-60.0, s.get_rim() * 3.0, float(j) / 29.0)
-					var p: Vector3 = _wheel.keep_inside(_wheel.point(TAU * float(a) / 12.0, _wheel.get_radius() - up, lerpf(-1.5, 1.5, float(i) / 20.0) * s.get_half_width()), 3.0)
-					var h: float = _wheel.get_radius() - _wheel.radius_of(p)
-					highest = maxf(highest, h)
-					out += int(absf(p.z) > s.wall_at(maxf(h, s.get_top_terrace())) or h < _wheel.get_surface_height(p) + 2.9 or h > _wheel.get_ceiling(p))
-		_check(out == 0, "%s: always inside the walls, above land and river, highest %.0f m" % ["with the roof" if roof else "open", highest])
-		_check(highest < s.get_rim() + node.get_rise() if roof else highest > s.radius() - 10.0, "the roof stops you" if roof else "you can get to the hub")
-	scene.free()
+		var called: String = "with the roof" if roof else "open"
+		var worst: float = _find_worst_solid()
+		_check(worst < s.get_section() * 0.004, "%s: hull, spokes, hub and ribs are solid where they are drawn, to within %.2f m" % [called, worst])
+		# Starting under the top of the walls, and outside at the hull, in all directions.
+		_found = [0, 0]
+		var got_out: int = 0
+		for i: int in 60:
+			var angle: float = dice.randf() * TAU
+			var p: Vector3 = _wheel.point(angle, _wheel.get_radius() - s.get_rim() * 0.9, dice.randf_range(-0.8, 0.8) * s.get_foot() - _wheel.get_origin())
+			p = _wheel.keep_inside(p, 3.0)
+			p = _go(p, Vector3(dice.randfn(), dice.randfn(), dice.randfn()).normalized(), 24)
+			got_out += int(not _wheel.is_inside(p))
+			p = _wheel.point(angle, _wheel.get_radius() + s.get_section(), dice.randf_range(-3.0, 3.0) * s.get_foot() - _wheel.get_origin())
+			_go(p, (_wheel.point(angle + dice.randfn() * 0.2, _wheel.get_radius() - s.get_rim() * 0.5, 0.0) - p).normalized(), 24)
+		_check(_found[0] == 0, "%s: nothing solid gets hold of you" % called)
+		_check(_found[1] == 0, "%s: no way through land, walls or hull%s" % [called, " or glass" if roof else ""])
+		_check(got_out < 5 if roof else got_out > 10, "%s: %d of 60 flights got out" % [called, got_out])
+	# Out through a hatch and back in.
+	var hatch: float = shape.piece_angle(shape.hatches[1])
+	var up: Vector3 = _wheel.up_at(_wheel.point(hatch, 100.0, 0.0))
+	var start: Vector3 = _wheel.point(hatch, _wheel.get_radius() - s.get_rim(), -_wheel.get_origin())
+	_check(shape.hatches.size() == node.hatches and _wheel.is_inside(start), "there are %d hatches, %.0f by %.0f m" % [shape.hatches.size(), shape.get_hatch_half().x * 2.0, shape.get_hatch_half().y * 2.0])
+	var out: Vector3 = _go(start, up, 5)
+	_check(not _wheel.is_inside(out), "a hatch lets you out")
+	_check(_wheel.is_inside(_go(out, -up, 5)), "and in again")
+	node.roof = false
+	node.rebuild()
+
+	# The spokes and the hub stop you.
+	for beam: WayWheelShape.Beam in [shape.beams[0], shape.beams[2]]:
+		var middle: Vector3 = _wheel.get_hub() + (beam.from + beam.to) * 0.5
+		var from: Vector3 = middle + beam.side * 1000.0
+		var got: Vector3 = _wheel.ease_move(from, middle, 3.0)
+		_check(got.distance_to(middle) > 5.0 and got.distance_to(from) > 500.0, "a spoke stops you %.0f m from its middle" % got.distance_to(middle))
+	var ball: float = _wheel.ease_move(_wheel.get_hub() + Vector3(0.0, -s.width * 0.3, 0.0), _wheel.get_hub(), 3.0).distance_to(_wheel.get_hub())
+	_check(ball > shape.ball and ball < shape.ball + 40.0, "between the rings you can fly up to the light, %.0f m from its middle" % ball)
+
+	# Up, inside and outside.
+	_camera.feet_to_wall = true
+	var outside: Array[Vector3] = [_wheel.point(1.0, _wheel.get_radius() + s.get_section() * 1.5, 0.0), _wheel.point(1.0, _wheel.get_radius(), s.width - _wheel.get_origin())]
+	for p: Vector3 in outside:
+		_camera.global_position = p
+		_camera.global_basis = Basis.from_euler(Vector3(0.4, 1.0, 0.8))
+		var before: Basis = _camera.global_basis
+		_camera.fly(Vector3(3.0, 5.0, 1.0), 1.0)
+		_check(_wheel.get_pull_share(p) == 0.0 and _camera.global_basis.is_equal_approx(before), "outside, nothing turns you upright")
+	_camera.global_position = _wheel.get_hub() + Vector3(0.0, -s.width * 0.055, 0.0)
+	_check(_camera.hold() == 0.0, "nor at the hub")
+	_camera.global_position = _wheel.point(0.5, _wheel.get_radius() - 100.0, 0.0)
+	_check(_camera.hold() == 1.0, "over the land it does")
+
+	# As far away as you can get, everything is still in view.
+	var far: Vector3 = _go(_wheel.point(0.3, _wheel.get_radius(), s.width - _wheel.get_origin()), Vector3(0.2, -0.3, 1.0).normalized(), ceili(s.width * 3.0 / 250.0))
+	var gone: float = far.distance_to(_wheel.get_hub())
+	_check(gone > s.width * 1.9 and gone < s.width * 2.01 and gone + s.width * 0.6 < _camera.far, "you can get %.0f km from the hub" % (gone / 1000.0))
+	_camera.global_position = far
+	for i: int in 5:
+		await process_frame
+	_check(_wheel.get_hub().distance_to(_wheel.get_node("Hub").get_child(0).global_position) < 0.01 and _count_faults() == 0, "and all of it is still there and in place")
 
 
 func _try_title() -> void:

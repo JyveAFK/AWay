@@ -139,7 +139,7 @@ func up_at(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
 ## The pull away from the centre line, gravity on or off. Below 0 = the city pulls inwards.
 func _pull_out(p: Vector3) -> float:
 	var r: float = _way.radius_of(p)
-	var out: float = strength * (smoothstep(0.0, fade_radius, r) if fade_radius > 0.0 else 1.0)
+	var out: float = strength * (smoothstep(0.0, fade_radius, r) if fade_radius > 0.0 else 1.0) * _way.get_pull_share(p)
 	var city: WayCity = _way.city
 	if city == null or not city.visible or city.gravity_strength <= 0.0:
 		return out
