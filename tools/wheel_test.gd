@@ -110,6 +110,7 @@ func _try_size(kilometres: float) -> void:
 	print("   land %.2f km wide, river %.0f m, top terrace %.0f m up, %d and %d terraces" % [s.get_foot() / 500.0, s.river_half_width * s.get_section_scale() * 2.0,
 		s.get_top_terrace(), WayWheelProfile.count_terraces(s, 0), WayWheelProfile.count_terraces(s, 1)])
 
+	await _try_orbit()
 	_camera.global_position = _wheel.point(0.2, _wheel.get_radius() - 40.0, -_wheel.get_origin()) # Low, for the smallest pieces.
 	await _wait()
 	_try_life(s)
@@ -374,6 +375,28 @@ func _try_solids(s: WayWheelSettings) -> void:
 	_check(_wheel.get_hub().distance_to(_wheel.get_node("Hub").get_child(0).global_position) < 0.01 and _count_faults() == 0, "and all of it is still there and in place")
 
 
+## The planet in a low orbit: how much of the sky it fills, and that it turns under you once in orbit_minutes.
+func _try_orbit() -> void:
+	var sky: WayWheelSky = _wheel.get_node("Sky")
+	var look: ShaderMaterial = sky.get("_material")
+	_check(look.get_shader_parameter("orbit_distance") == 0.0 and look.get_shader_parameter("planet_size") > 0.0, "the planet is some way off unless a low orbit is picked")
+	sky.low_orbit = true
+	sky.orbit_height = 400.0
+	sky.rebuild()
+	await process_frame
+	var dip: float = 90.0 - rad_to_deg(asin(1.0 / float(look.get_shader_parameter("orbit_distance"))))
+	_check(absf(dip - 19.8) < 0.2 and look.get_shader_parameter("planet_size") == 0.0, "in a low orbit 400 km up its horizon is %.1f degrees down" % dip)
+	var over: Basis = look.get_shader_parameter("planet_turned")
+	var below: Vector3 = over * -sky.get_planet_way()
+	_check(absf(rad_to_deg(asin(below.y)) - sky.orbit_start.y) < 1.0 and is_equal_approx(over.determinant(), 1.0), "the station starts over the right part of it")
+	sky.call("_process", sky.orbit_minutes * 15.0) # A quarter of a round.
+	var turned: Vector3 = (look.get_shader_parameter("planet_turned") as Basis) * -sky.get_planet_way()
+	var by: float = rad_to_deg(absf(Vector2(below.x, below.z).angle_to(Vector2(turned.x, turned.z))))
+	_check(absf(by - 90.0) < 1.0, "a quarter of the time round, the land has gone by %.0f degrees" % by)
+	sky.low_orbit = false
+	sky.rebuild()
+
+
 func _try_title() -> void:
 	WayOptions.last_start.clear()
 	var title: Control = load("res://demo/title.tscn").instantiate()
@@ -383,6 +406,7 @@ func _try_title() -> void:
 	title.get_node("%Size").select(2)
 	title.get_node("%Size").item_selected.emit(2)
 	title.get_node("%Roof").button_pressed = true
+	title.get_node("%LowOrbit").button_pressed = true
 	title.get_node("%Trees").button_pressed = false
 	_check(title.get_node("%Trees").visible and title.get_node("%Clouds").visible, "clouds and trees can be chosen")
 	title.get_node("%Seed").get_line_edit().text = "5" # Typed, without pressing Enter.
@@ -397,6 +421,7 @@ func _try_title() -> void:
 	if wheel != null:
 		var camera: Camera3D = current_scene.get_node("FlyCamera")
 		_check(wheel.get_altitude(camera.global_position) > 50.0 and wheel.get_room(camera.global_position) > 20.0, "the camera starts in the air, %.0f m up" % wheel.get_altitude(camera.global_position))
+		_check(wheel.get_node("Sky").low_orbit, "it is in a low orbit, as picked")
 		_check(not paused and not wheel.is_loading(), "the loading screen went when it was ready")
 		_check(wheel.trees.get_placer() == null and wheel.get_node("Clouds").enabled and wheel.get_node("Homes").get_building_count() > 100, "without trees, as picked, but with clouds and houses")
 		var modes: Array[String] = []
@@ -415,7 +440,7 @@ func _try_title() -> void:
 		menu.back_to_title()
 		for i: int in 5:
 			await process_frame
-		_check(current_scene != null and current_scene.get_node("%World").selected == 2 and current_scene.get_node("%Size").selected == 2 and current_scene.get_node("%Roof").button_pressed, "back on the title page, it is as you left it")
+		_check(current_scene != null and current_scene.get_node("%World").selected == 2 and current_scene.get_node("%Size").selected == 2 and current_scene.get_node("%Roof").button_pressed and current_scene.get_node("%LowOrbit").button_pressed, "back on the title page, it is as you left it")
 
 
 func _run() -> void:

@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 
 #include "way_light.gdshaderinc"
 #include "way_stars.gdshaderinc"
+#include "way_planet.gdshaderinc"
 
 uniform vec3 nebula_warm : source_color = vec3(0.95, 0.38, 0.20);
 uniform vec3 nebula_cool : source_color = vec3(0.28, 0.24, 0.78);
@@ -60,6 +61,9 @@ void fragment() {
 			sky = mix(sky, colour, disc);
 			sky += planet_air * (1.0 - disc) * smoothstep(1.12, 1.0, off) * 0.35 * smoothstep(-0.4, 0.5, dot(side / max(length(side), 1e-4), planet_light));
 		}
+	}
+	if (orbit_distance > 0.0) {
+		sky = paint_planet(sky, ray, planet_direction, planet_light);
 	}
 	float hidden = ring_sky(CAMERA_POSITION_WORLD, ray);
 	ALBEDO = sky * (1.0 - hidden) + ring_haze(hidden);

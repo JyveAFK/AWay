@@ -6,7 +6,8 @@ extends SceneTree
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
 ## "--width=90" renders a tube that many kilometres across, "--open" one without the end cap, and "--clouds=2000"
 ## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it; with "--roof", its roof too.
-## "--wheel" renders the wheel station, also with "--width=4" to 32 and "--roof". There, heights are above the river banks and along is metres across.
+## "--wheel" renders the wheel station, also with "--width=4" to 32, "--roof", and "--orbit" or "--orbit=400" for a low orbit, that
+## many kilometres up ("--over=120,18" for where over the planet, in degrees). There, heights are above the river banks and along is metres across.
 
 var shots: Array = [
 	["start", 0.0, 1300.0, 2500.0, 6.0, 0.0],
@@ -87,6 +88,13 @@ func _run() -> void:
 			way.get_node("Walls").roof = true
 		elif a == "--roof" and is_wheel:
 			way.get_node("Roof").roof = true
+		elif (a == "--orbit" or a.begins_with("--orbit=")) and is_wheel: # Kilometres up.
+			way.get_node("Sky").low_orbit = true
+			if a.contains("="):
+				way.get_node("Sky").orbit_height = float(a.trim_prefix("--orbit="))
+		elif a.begins_with("--over=") and is_wheel: # Where over the planet: degrees round it, and north.
+			var at: PackedStringArray = a.trim_prefix("--over=").split(",")
+			way.get_node("Sky").orbit_start = Vector2(float(at[0]), float(at[1]))
 		elif a == "--open" and not is_ring and not is_wheel:
 			way.end_cap = false
 		elif a.begins_with("--clouds="):
@@ -127,6 +135,8 @@ func _run() -> void:
 		while way.is_loading() or (towns != null and towns.is_loading()):
 			await process_frame
 		RenderingServer.render_loop_enabled = true
+		while is_wheel and way.get_node("Sky").is_loading():
+			await process_frame
 		for i: int in 24: # Enough for the clouds to smooth out.
 			await process_frame
 		var image: Image = root.get_texture().get_image()

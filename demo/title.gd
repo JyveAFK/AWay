@@ -8,7 +8,7 @@ extends Control
 @export_file("*.tscn") var main_scene: String = "res://demo/demo.tscn"
 ## The scene to open for the Ringworld. Its WayRing is called Way too. It takes the seed, clouds and trees; the other choices are the Way's.
 @export_file("*.tscn") var ring_scene: String = "res://demo/ring.tscn"
-## The scene to open for Halcyon, the wheel station. Its WayWheel is called Way too. It takes the seed, its own sizes and the roof.
+## The scene to open for Halcyon, the wheel station. Its WayWheel is called Way too. It takes the seed, its own sizes, the roof and the low orbit.
 @export_file("*.tscn") var wheel_scene: String = "res://demo/wheel.tscn"
 @export var loading_scene: PackedScene
 ## Where the seed and size shown at first come from.
@@ -26,6 +26,7 @@ extends Control
 @onready var _trees: CheckBox = %Trees
 @onready var _end_cap: CheckBox = %EndCap
 @onready var _roof: CheckBox = %Roof
+@onready var _low_orbit: CheckBox = %LowOrbit
 @onready var _start: Button = %Start
 @onready var _middle: Control = $Middle
 
@@ -60,6 +61,7 @@ func _ready() -> void:
 		_trees.button_pressed = last[&"trees"]
 		_end_cap.button_pressed = last[&"end_cap"]
 		_roof.button_pressed = last[&"roof"]
+		_low_orbit.button_pressed = last[&"low_orbit"]
 	_size.item_selected.connect(_pick_size)
 	_world.item_selected.connect(func(which: int) -> void:
 		WayOptions.save_world(which as WayOptions.World)
@@ -73,12 +75,13 @@ func _ready() -> void:
 	_start.grab_focus()
 
 
-## Each world has its own choices: the Ringworld has one size so far, the wheel station has a roof to choose.
+## Each world has its own choices: the Ringworld has one size so far, the wheel station has a roof and a low orbit to choose.
 func _show_choices() -> void:
 	var wheel: bool = _is(WayOptions.World.WHEEL)
 	%SizeRow.visible = not _is(WayOptions.World.RING)
 	_end_cap.visible = _is(WayOptions.World.WAY)
 	_roof.visible = wheel
+	_low_orbit.visible = wheel
 	_size.clear()
 	var offered: Dictionary[String, float] = _find_sizes()
 	for called: String in offered:
@@ -112,7 +115,7 @@ func start() -> void:
 	_seed.apply() # A number still being typed counts.
 	WayOptions.last_start = {&"seed": int(_seed.value), &"width": _find_sizes().values()[_size.selected],
 		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed,
-		&"end_cap": _end_cap.button_pressed, &"roof": _roof.button_pressed, &"world": _world.selected}
+		&"end_cap": _end_cap.button_pressed, &"roof": _roof.button_pressed, &"low_orbit": _low_orbit.button_pressed, &"world": _world.selected}
 	var path: String = [main_scene, ring_scene, wheel_scene][_world.selected]
 	var loading: WayLoadingScreen = loading_scene.instantiate()
 	loading.standby = true
@@ -184,6 +187,8 @@ func _apply_wheel(wheel: WayWheel, camera: Camera3D) -> void:
 			child.ball_size *= wheel.settings.width / was.width
 		elif child is WayWheelRoof:
 			child.roof = _roof.button_pressed
+		elif child is WayWheelSky:
+			child.low_orbit = _low_orbit.button_pressed
 		elif child is WayPhysics:
 			child.fade_radius *= wheel.settings.width / was.width
 		elif child is WaySound:

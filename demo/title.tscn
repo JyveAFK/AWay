@@ -122,6 +122,12 @@ layout_mode = 2
 tooltip_text = "Off: open to space, and you can fly up to the hub"
 text = "Glass roof"
 
+[node name="LowOrbit" type="CheckBox" parent="Middle/Rows/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "On: close to the planet, with its horizon over the side wall"
+text = "Low orbit"
+
 [node name="Start" type="Button" parent="Middle/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
