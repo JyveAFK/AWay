@@ -1,12 +1,14 @@
 class_name WayOptions
 extends RefCounted
-## What you pick on the options page, the Way or the Ringworld, and the size of the tube, kept in a file for next time, and the title page's
+## What you pick on the options page, which world, and the size of the tube and of the wheel, kept in a file for next time, and the title page's
 ## other choices, kept until the game closes. All static, so the title page and the Way itself share it.
 ##
 ## Until you touch an option, what is set in the scene stays as it is. The loudness and the glider's camera
 ## distance are multiples of what the scene has. Tools (run with -s) never read or write the file.
 
 enum Detail { LOW, MEDIUM, HIGH }
+## The worlds on the title page, in its order.
+enum World { WAY, RING, WHEEL }
 
 const FILE: String = "user://options.cfg"
 ## Every option, and what the page shows until you touch it.
@@ -39,14 +41,15 @@ const _LOD: Array[float] = [0.8, 1.0, 1.25] # How far away the ground is still f
 const _TREES: Array[float] = [0.7, 1.0, 1.2] # Trees along one side of a cell.
 const _TREE_BOOST: Array[int] = [-1, 0, 0]
 
-## What Start was last pressed with: ring (the Ringworld or the Way), seed, width, clouds, trees and end_cap. Empty = not yet.
+## What Start was last pressed with: world, seed, width, clouds, trees, end_cap and roof. Empty = not yet.
 static var last_start: Dictionary[StringName, Variant] = {}
 
 ## What the scene has for an option, shown until you touch it, where that can differ from DEFAULTS.
 static var in_scene: Dictionary[StringName, Variant] = {}
 
 static var _width: float = 0.0
-static var _ring: bool = false
+static var _wheel_width: float = 0.0
+static var _world: World = World.WAY
 static var _chosen: Dictionary[StringName, Variant] = {} # Only the options you have touched.
 static var _loaded: bool = false
 
@@ -80,16 +83,28 @@ static func save_width(width: float) -> void:
 	save()
 
 
-## Whether the Ringworld was last picked on the title page, also the time before. If not, the Way.
-static func read_ring() -> bool:
+## The same for the wheel station.
+static func read_wheel_width() -> float:
 	_load()
-	return _ring
+	return _wheel_width
 
 
-## Keeps the Way or the Ringworld for next time.
-static func save_ring(ring: bool) -> void:
+static func save_wheel_width(width: float) -> void:
 	_load()
-	_ring = ring
+	_wheel_width = width
+	save()
+
+
+## The world last picked on the title page, also the time before.
+static func read_world() -> World:
+	_load()
+	return _world
+
+
+## Keeps the world for next time.
+static func save_world(world: World) -> void:
+	_load()
+	_world = world
 	save()
 
 
@@ -102,7 +117,9 @@ static func save(path: String = FILE) -> void:
 		file.set_value(_SECTION, key, _chosen[key])
 	if _width > 0.0:
 		file.set_value(_TITLE, "width", _width)
-	file.set_value(_TITLE, "ring", _ring)
+	if _wheel_width > 0.0:
+		file.set_value(_TITLE, "wheel_width", _wheel_width)
+	file.set_value(_TITLE, "world", _world)
 	var error: Error = file.save(path)
 	if error != OK:
 		push_warning("WayOptions: could not save %s (%s)." % [path, error_string(error)])
@@ -113,15 +130,19 @@ static func load_from(path: String) -> void:
 	_loaded = true
 	_chosen.clear()
 	_width = 0.0
-	_ring = false
+	_wheel_width = 0.0
+	_world = World.WAY
 	var file: ConfigFile = ConfigFile.new()
 	if file.load(path) != OK:
 		return # Nothing saved yet.
-	var width: Variant = file.get_value(_TITLE, "width", 0.0)
-	if width is float and is_finite(width):
-		_width = maxf(width, 0.0)
-	var ring: Variant = file.get_value(_TITLE, "ring", false)
-	_ring = ring is bool and ring
+	_width = _read_width(file, "width")
+	_wheel_width = _read_width(file, "wheel_width")
+	var world: Variant = file.get_value(_TITLE, "world", World.WAY)
+	if world is int and world in World.values():
+		_world = world as World
+	var ring: Variant = file.get_value(_TITLE, "ring", false) # From when there were only two worlds.
+	if not file.has_section_key(_TITLE, "world") and ring is bool and ring:
+		_world = World.RING
 	for key: StringName in DEFAULTS:
 		var value: Variant = file.get_value(_SECTION, key, DEFAULTS[key])
 		if not file.has_section_key(_SECTION, key) or typeof(value) != typeof(DEFAULTS[key]):
@@ -132,6 +153,11 @@ static func load_from(path: String) -> void:
 			var most: Vector2 = RANGES.get(key, Vector2(0.0, 4.0))
 			value = clampf(value, most.x, most.y)
 		_chosen[key] = value
+
+
+static func _read_width(file: ConfigFile, key: String) -> float:
+	var width: Variant = file.get_value(_TITLE, key, 0.0)
+	return maxf(width, 0.0) if width is float and is_finite(width) else 0.0
 
 
 static func _load() -> void:

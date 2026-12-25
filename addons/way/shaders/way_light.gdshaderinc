@@ -55,6 +55,31 @@ float dawson(float x) {
 // How much of a ring's air a view goes through, up to this many metres or the edge of the land. 1 = hides 63% of what is
 // behind it. Height along the view is a parabola, so the sum of exp(-height / air_height) has an exact answer.
 float ring_air(vec3 from, vec3 ray, float reach) {
+	// From outside, the air only begins where the view comes in: between the walls and inside the ring.
+	float enter = 0.0;
+	float off = from.z - ring_middle;
+	if (abs(off) > ring_half) {
+		if (off * ray.z >= 0.0) {
+			return 0.0;
+		}
+		enter = (abs(off) - ring_half) / abs(ray.z);
+	}
+	vec2 out_there = way_out(from + ray * enter);
+	float beyond = dot(out_there, out_there) - way_radius * way_radius * 1.0001;
+	if (beyond > 0.0) {
+		float along = dot(out_there, ray.xy);
+		float flat_part = max(dot(ray.xy, ray.xy), 1e-6);
+		float hit = along * along - flat_part * beyond;
+		if (along >= 0.0 || hit < 0.0) {
+			return 0.0;
+		}
+		enter += (-along - sqrt(hit)) / flat_part;
+	}
+	from += ray * enter;
+	reach -= enter;
+	if (reach <= 0.0) {
+		return 0.0;
+	}
 	if (abs(ray.z) > 1e-6) {
 		reach = min(reach, max((sign(ray.z) * ring_half - from.z + ring_middle) / ray.z, 0.0));
 	}

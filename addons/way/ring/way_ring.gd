@@ -107,11 +107,6 @@ func get_half_width() -> float:
 	return settings.half_width()
 
 
-## The middle of the ring in the scene, where the light is.
-func get_hub() -> Vector3:
-	return Vector3(_centre.x, _centre.y, -_origin)
-
-
 ## Nothing here grows with the width: the ring's distances are its own.
 func get_look_scale() -> float:
 	return 1.0

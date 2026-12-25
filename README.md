@@ -4,7 +4,7 @@ An endless straight tube with land all round the inside, lit from its centre lin
 Greg Bear's *Eon*. Godot 4.8, Forward+.
 
 Open the project and press Play. On the title page, set the seed (another seed is another land) and the size (10,
-30, 50 or 90 km across), and turn clouds, trees and the end cap on or off. The Way or the Ringworld and the size are remembered for next time. With the end cap off the Way goes on
+30, 50 or 90 km across), and turn clouds, trees and the end cap on or off. The world and the size are remembered for next time. With the end cap off the Way goes on
 for ever behind the start as well, with land, towns and all, so expect fewer frames per second there. Start brings up a loading screen, until everything around the start is made. What is off is never made,
 so it loads faster. K can still turn the clouds on later. The Ringworld has the choices of clouds and trees too, but not of size or end cap.
 
@@ -12,12 +12,13 @@ Touch nothing for 5 seconds and the camera swoops down and flies along the Way b
 yourself stops it there and you have the controls: a movement key (W A S D Q E), a gamepad's left stick, D-pad or triggers, the onscreen stick,
 or starting to walk or glide. Looking about does not stop it, and the menu only pauses it. To see it again, start again.
 
-Pick **Ringworld** under World on the title page for a ring about 1,000 km across instead: see [The Ringworld](#the-ringworld).
+Pick **Ringworld** under World on the title page for a ring about 1,000 km across instead: see [The Ringworld](#the-ringworld). Pick **Halcyon** for a
+wheel-shaped space station 4 to 32 km across: see [Halcyon](#halcyon-the-wheel-station).
 
 Escape pauses, with a menu to go on, change the options, or go back to the title page for another seed or size. It
 still has the ones you used last, until you close the game.
 
-To skip the title page, open `demo/demo.tscn` and run that scene (F6), or `demo/ring.tscn` for the Ringworld.
+To skip the title page, open `demo/demo.tscn` and run that scene (F6), `demo/ring.tscn` for the Ringworld, or `demo/wheel.tscn` for Halcyon.
 
 | Key | Does |
 | --- | --- |
@@ -249,6 +250,32 @@ It is its own scene, `demo/ring.tscn`, with its own settings, `demo/ring_setting
 | | `wall_color`, `rib_color`, `sheen_color` | Colours |
 | `Way/Light` | `ball_size`, `ball_brightness`, `halo_brightness` | The light in the middle. The colour and strength of the light on the land are on `Sun` |
 | `Way/Sky` | `star_brightness`, `star_amount`, `band_brightness` | The stars, and the faint band across them |
+
+## Halcyon, the wheel station
+
+A station of our own design, in the spirit of the great wheels of science fiction: a wheel with a river and terraces all the way round the inside, white
+side walls, a light at the hub, and a nebula and a planet outside. The title page offers four sizes:
+
+| Size | Across | Land | River | Top terrace |
+| --- | --- | --- | --- | --- |
+| Small | 4 km | 0.6 km wide | 40 m wide | 90 m up |
+| Medium | 8 km | 1.2 km | 80 m | 185 m |
+| Large | 16 km | 1.8 km | 120 m | 280 m |
+| Extra large | 32 km | 2.4 km | 160 m | 370 m |
+
+With **Glass roof** off it is open to space and you can fly up to the hub. With it on, the roof stops you. So far there is only flying: the hull, spokes, hub, buildings,
+trees, clouds, walking, gliding and sound come later, and you can't get out over the walls yet.
+
+Settings worth trying, in `demo/wheel.tscn`:
+
+- `Way`, its `settings`: `section_size` (how wide the land is, and everything across it with it), `terrace_count`, `terrace_rise`, `terrace_variation`,
+  `ramp_share`, `river_half_width`, `region_length`.
+- `Way`: `piece_cuts` and `lod_distance` for detail against speed, `haze_distance` and `air_share` for the air. Slots for your own ground, wall and water materials.
+- `Way/Roof`: `roof`, `roof_rise`, `sheen` and `sheen_color` (the gold in the glass), and the ribs.
+- `Way/Sky`: the nebula and the planet: brightness, colours, size (`planet_degrees`) and direction.
+- `Way/Light`: the light at the hub.
+
+`tools/build_wheel.gd` remakes the scene and its settings, losing changes made in the editor.
 
 ## The end cap
 

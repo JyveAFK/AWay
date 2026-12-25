@@ -1,5 +1,5 @@
 extends Control
-## The title page: the project's name, the Way or the Ringworld, the seed, the size, clouds, trees and the end cap on or off,
+## The title page: the project's name, which world, the seed, the size, what is on or off,
 ## Start and the options. It is small, so it shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
 ## leaves the rest to the loading screen.
 
@@ -8,11 +8,15 @@ extends Control
 @export_file("*.tscn") var main_scene: String = "res://demo/demo.tscn"
 ## The scene to open for the Ringworld. Its WayRing is called Way too. It takes the seed, clouds and trees; the other choices are the Way's.
 @export_file("*.tscn") var ring_scene: String = "res://demo/ring.tscn"
+## The scene to open for Halcyon, the wheel station. Its WayWheel is called Way too. It takes the seed, its own sizes and the roof.
+@export_file("*.tscn") var wheel_scene: String = "res://demo/wheel.tscn"
 @export var loading_scene: PackedScene
 ## Where the seed and size shown at first come from.
 @export var settings: WaySettings
 ## The sizes to choose from: metres across the tube, from ground to ground.
 @export var sizes: Dictionary[String, float] = {"Small": 10000.0, "Medium": 30000.0, "Large": 50000.0, "Extra large": 90000.0}
+## And metres across the wheel station.
+@export var wheel_sizes: Dictionary[String, float] = {"Small": 4000.0, "Medium": 8000.0, "Large": 16000.0, "Extra large": 32000.0}
 
 @onready var _name: Label = %Name
 @onready var _world: OptionButton = %World
@@ -21,12 +25,13 @@ extends Control
 @onready var _clouds: CheckBox = %Clouds
 @onready var _trees: CheckBox = %Trees
 @onready var _end_cap: CheckBox = %EndCap
+@onready var _roof: CheckBox = %Roof
 @onready var _start: Button = %Start
 @onready var _middle: Control = $Middle
 
-enum _Worlds { WAY, RING }
-
 var _options: WayOptionsPage
+var _width: float = 0.0 # The size picked for the Way,
+var _wheel_width: float = 8000.0 # and for the wheel station.
 
 
 func _ready() -> void:
@@ -37,25 +42,27 @@ func _ready() -> void:
 		if not sizes.values().has(settings.width): # One you set yourself.
 			sizes = sizes.duplicate()
 			sizes["As set"] = settings.width
-	var width: float = settings.width if settings != null else 0.0
+	_width = settings.width if settings != null else 0.0
 	if WayOptions.read_width() in sizes.values(): # Picked the last time, perhaps before the game was closed.
-		width = WayOptions.read_width()
-	_world.select(_Worlds.RING if WayOptions.read_ring() else _Worlds.WAY)
+		_width = WayOptions.read_width()
+	if WayOptions.read_wheel_width() in wheel_sizes.values():
+		_wheel_width = WayOptions.read_wheel_width()
+	_world.select(WayOptions.read_world())
 	var last: Dictionary[StringName, Variant] = WayOptions.last_start
 	if not last.is_empty(): # Back from the Way: as you left it.
 		_seed.value = last[&"seed"]
-		_world.select(_Worlds.RING if last[&"ring"] else _Worlds.WAY)
-		width = last[&"width"]
+		_world.select(last[&"world"])
+		if _is(WayOptions.World.WHEEL):
+			_wheel_width = last[&"width"]
+		else:
+			_width = last[&"width"]
 		_clouds.button_pressed = last[&"clouds"]
 		_trees.button_pressed = last[&"trees"]
 		_end_cap.button_pressed = last[&"end_cap"]
-	for called: String in sizes:
-		_size.add_item("%s (%s km)" % [called, String.num(sizes[called] / 1000.0, 1).trim_suffix(".0")])
-		if width == sizes[called]:
-			_size.select(_size.item_count - 1)
-	_size.item_selected.connect(func(which: int) -> void: WayOptions.save_width(sizes.values()[which]))
+		_roof.button_pressed = last[&"roof"]
+	_size.item_selected.connect(_pick_size)
 	_world.item_selected.connect(func(which: int) -> void:
-		WayOptions.save_ring(which == _Worlds.RING)
+		WayOptions.save_world(which as WayOptions.World)
 		_show_choices())
 	_show_choices()
 	_start.pressed.connect(start)
@@ -66,26 +73,49 @@ func _ready() -> void:
 	_start.grab_focus()
 
 
-## The Ringworld has one size so far, and no end cap.
+## Each world has its own choices: the Ringworld has one size so far, and the wheel station no clouds or trees yet.
 func _show_choices() -> void:
-	%SizeRow.visible = not _is_ring()
-	_end_cap.visible = not _is_ring()
+	var wheel: bool = _is(WayOptions.World.WHEEL)
+	%SizeRow.visible = not _is(WayOptions.World.RING)
+	_clouds.visible = not wheel
+	_trees.visible = not wheel
+	_end_cap.visible = _is(WayOptions.World.WAY)
+	_roof.visible = wheel
+	_size.clear()
+	var offered: Dictionary[String, float] = _find_sizes()
+	for called: String in offered:
+		_size.add_item("%s (%s km)" % [called, String.num(offered[called] / 1000.0, 1).trim_suffix(".0")])
+		if offered[called] == (_wheel_width if wheel else _width):
+			_size.select(_size.item_count - 1)
 
 
-func _is_ring() -> bool:
-	return _world.selected == _Worlds.RING
+func _find_sizes() -> Dictionary[String, float]:
+	return wheel_sizes if _is(WayOptions.World.WHEEL) else sizes
 
 
-## Opens the main scene, or the Ringworld's. Done once the loading screen has taken over.
+func _pick_size(which: int) -> void:
+	if _is(WayOptions.World.WHEEL):
+		_wheel_width = wheel_sizes.values()[which]
+		WayOptions.save_wheel_width(_wheel_width)
+	else:
+		_width = sizes.values()[which]
+		WayOptions.save_width(_width)
+
+
+func _is(world: WayOptions.World) -> bool:
+	return _world.selected == world
+
+
+## Opens the scene of the world that is picked. Done once the loading screen has taken over.
 func start() -> void:
 	if _start.disabled:
 		return
 	_start.disabled = true
 	_seed.apply() # A number still being typed counts.
-	WayOptions.last_start = {&"seed": int(_seed.value), &"width": sizes.values()[_size.selected],
+	WayOptions.last_start = {&"seed": int(_seed.value), &"width": _find_sizes().values()[_size.selected],
 		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed,
-		&"end_cap": _end_cap.button_pressed, &"ring": _is_ring()}
-	var path: String = ring_scene if _is_ring() else main_scene
+		&"end_cap": _end_cap.button_pressed, &"roof": _roof.button_pressed, &"world": _world.selected}
+	var path: String = [main_scene, ring_scene, wheel_scene][_world.selected]
 	var loading: WayLoadingScreen = loading_scene.instantiate()
 	loading.standby = true
 	get_tree().root.add_child(loading)
@@ -121,7 +151,9 @@ func start() -> void:
 func _apply(way: WayWorld, camera: Camera3D) -> void:
 	way.settings = way.settings.duplicate() if way.settings != null else WaySettings.new()
 	way.settings.seed = int(_seed.value)
-	if not _is_ring():
+	if _is(WayOptions.World.WHEEL):
+		_apply_wheel(way as WayWheel, camera)
+	elif _is(WayOptions.World.WAY):
 		way.end_cap = _end_cap.button_pressed
 		var radius_before: float = way.settings.radius()
 		way.settings.width = sizes.values()[_size.selected]
@@ -137,6 +169,21 @@ func _apply(way: WayWorld, camera: Camera3D) -> void:
 			child.forests = false
 			child.hedgerows = false
 	WayOptions.apply_detail(way)
+
+
+## The camera keeps its place in the cut across the land, and the light looks as large, whatever the size.
+func _apply_wheel(wheel: WayWheel, camera: Camera3D) -> void:
+	var was: WayWheelSettings = wheel.settings.duplicate()
+	wheel.settings.width = wheel_sizes.values()[_size.selected]
+	var larger: float = wheel.settings.get_section() / was.get_section()
+	if camera != null: # At the start the river banks are at 0.
+		camera.position *= larger
+		camera.calm_radius *= wheel.settings.width / was.width
+	for child: Node in wheel.get_children():
+		if child is WayRingLight:
+			child.ball_size *= wheel.settings.width / was.width
+		elif child is WayWheelRoof:
+			child.roof = _roof.button_pressed
 
 
 func _unhandled_input(event: InputEvent) -> void:

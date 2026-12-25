@@ -14,18 +14,18 @@ extends Node3D
 ## Another number, other stars.
 @export var star_seed: int = 1
 
-var _ring: WayRing
+var _ring: WayWorld
 var _ball: MeshInstance3D
 var _material: ShaderMaterial = ShaderMaterial.new()
 
 
 func _ready() -> void:
-	_ring = get_parent() as WayRing
+	_ring = get_parent() as WayWorld
 	if _ring == null:
-		push_warning("WayRingSky: put this node under a WayRing.")
+		push_warning("WayRingSky: put this node under a WayRing or a WayWheel.")
 		set_process(false)
 		return
-	_material.shader = load("res://addons/way/shaders/way_ring_sky.gdshader")
+	_material.shader = _find_shader()
 	var ball: SphereMesh = SphereMesh.new()
 	ball.radius = _ring.get_radius() * 2.2 # Beyond the far side of the ring.
 	ball.height = ball.radius * 2.0
@@ -36,6 +36,11 @@ func _ready() -> void:
 	add_child(_ball)
 	_ring.add_material(_material)
 	push_look()
+
+
+## The shader it is drawn with.
+func _find_shader() -> Shader:
+	return load("res://addons/way/shaders/way_ring_sky.gdshader")
 
 
 ## Sends the settings to the shader. Call it after changing them while running.
