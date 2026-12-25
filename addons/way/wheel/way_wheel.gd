@@ -32,6 +32,7 @@ extends WayWorld
 
 const FURTHEST: float = 2.0 ## How far from the hub you can get, in widths of the wheel.
 const _OUTDOORS: float = 0.35 # Over this much of the section's size, up fades away as you leave.
+const _BALL: float = 0.5 # Metres that WayPhysics keeps the middle of things off walls and glass, at least.
 const _MOST_STEPS: int = 64 # In one move.
 const _CLOSE: float = 30.0 # Metres above the top terrace, under which the land's exact height is looked up.
 
@@ -102,6 +103,18 @@ func find_plan(area: int) -> WayWheelPlan:
 	return plan
 
 
+func make_ground_tile() -> WayGroundTile:
+	return WayWheelGroundTile.new()
+
+
+func make_solids() -> WaySolids:
+	return WayWheelSolids.new(self)
+
+
+func get_ground_squares() -> int:
+	return piece_cuts
+
+
 func make_tree_placer() -> WayTreePlacer:
 	return WayWheelTreePlacer.new()
 
@@ -145,6 +158,28 @@ func get_pull_share(p: Vector3) -> float:
 	return 1.0 - smoothstep(0.0, _OUTDOORS * settings.get_section(), out)
 
 
+## Over the land and its walls' feet, and under the roof if there is one, also a little under the ground, for what slipped through.
+func has_ground(p: Vector3) -> bool:
+	var up: float = _radius - radius_of(p)
+	return up > -settings.get_section() * 0.1 and absf(get_along(p)) < get_half_width() and up < get_ceiling(p)
+
+
+## The light in the hub.
+func get_light_distance(p: Vector3) -> float:
+	return p.distance_to(get_hub())
+
+
+## The river. Its surface is level with where you are along it.
+func find_water(p: Vector3) -> Vector4:
+	var angle: float = angle_of(p)
+	var wide: float = WayWheelProfile.new(settings, settings.round_at(sin(angle), -cos(angle))).river
+	var to: Vector3 = point(angle, _radius - settings.water_level, clampf(get_along(p), -wide, wide) - _origin) - p
+	var gone: float = to.length()
+	if gone < 1.0 or absf(get_along(p)) < wide: # All round you.
+		return Vector4(0.0, 0.0, 0.0, gone)
+	return Vector4(to.x / gone, to.y / gone, to.z / gone, gone)
+
+
 ## Metres to the nearest solid thing (w), and which way is away from it (x, y, z, in the scene).
 func find_nearest(p: Vector3, with_land: bool = true) -> Vector4:
 	var angle: float = angle_of(p)
@@ -182,19 +217,48 @@ func keep_inside(p: Vector3, clearance: float) -> Vector3:
 	return _push_out(p, clearance)
 
 
+## As ease_move(), for what flies and falls by itself: the land does not count, as WayPhysics makes it solid.
+func stop_move(from: Vector3, to: Vector3, clearance: float) -> Vector3:
+	clearance = maxf(clearance, _BALL)
+	if _is_low(from, clearance) and _is_low(to, clearance):
+		return to
+	var out: Vector3 = to - get_hub()
+	if out.length() > settings.width * FURTHEST:
+		to = get_hub() + out.limit_length(settings.width * FURTHEST)
+	return _go(from, to, clearance, false)
+
+
+## By the middle of the body, as the walls are curved at their feet.
+func stop_walk(from: Vector3, to: Vector3, tall: float) -> Vector3:
+	var middle: Vector3 = up_at(to) * tall * 0.5
+	var clear: Vector3 = stop_move(from + middle, to + middle, _BALL)
+	return clear - middle if clear != to + middle else to
+
+
+## Between the top of the land and its lowest places, away from the walls: there is nothing but land there. Quicker than looking.
+func _is_low(p: Vector3, clearance: float) -> bool:
+	var up: float = _radius - radius_of(p)
+	return up > -settings.get_section() * 0.05 and up < settings.get_top_terrace() - clearance \
+			and absf(get_along(p)) < settings.get_foot() - _shape.rib_depth - clearance
+
+
 ## Goes there in steps as long as there is room, so that however fast you go you slide along things and never jump through them.
 func ease_move(from: Vector3, to: Vector3, clearance: float) -> Vector3:
+	return _go(from, to, clearance, true)
+
+
+func _go(from: Vector3, to: Vector3, clearance: float, with_land: bool) -> Vector3:
 	var left: float = from.distance_to(to)
 	if left < 0.0001:
 		return to
 	var ahead: Vector3 = (to - from) / left
 	var p: Vector3 = from
 	for i: int in _MOST_STEPS: # Along a wall that may not be enough to get there, if you are very fast. Then you are slowed down.
-		var free: float = find_nearest(p).w - clearance
+		var free: float = find_nearest(p, with_land).w - clearance
 		if free >= left:
-			return p + ahead * left
+			return p + ahead * left if i > 0 else to # Exactly, so that whoever asks sees that nothing was in the way.
 		var step: float = minf(maxf(free, clearance * 0.5), left) # Never far enough to get to the other side of the glass.
-		p = _push_out(p + ahead * step, clearance)
+		p = _push_out(p + ahead * step, clearance, with_land)
 		left -= step
 		if left <= 0.0001:
 			break
@@ -322,11 +386,11 @@ func _fresh_rank(key: Vector3i) -> float:
 
 func _build_cell(key: Vector3i) -> Dictionary:
 	var own: WayWheelSettings = settings.thread_copy()
-	return {"key": key, "mesh": WayWheelBuilder.build(own, key, piece_cuts, _fit), "trees": _plant(own, key)}
+	return {"key": key, "mesh": WayWheelBuilder.build(own, key, piece_cuts, _fit), "trees": plant(own, key)}
 
 
-## The trees of a piece, one list for each WayTreePlacer.Kind.
-func _plant(own: WayWheelSettings, key: Vector3i) -> Array[PackedFloat32Array]:
+## The trees of a piece, one list for each WayTreePlacer.Kind. Can be called on any thread, with settings of its own.
+func plant(own: WayWheelSettings, key: Vector3i) -> Array[PackedFloat32Array]:
 	var placer: WayWheelTreePlacer = _placer as WayWheelTreePlacer
 	if placer == null or not placer.plants(key.x):
 		return []

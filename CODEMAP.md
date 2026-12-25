@@ -86,12 +86,12 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_city.gd` | The floating city's size, place, movement, gravity, gap in the line, and which triangles are solid. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
 | `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
 | `way_physics.gd` | Gravity, solid ground near moving things, the solid city and what it carries, and moving those back with the world. | World, city, ground tile, solids |
-| `way_solids.gd` | The trees and buildings on a tile, as solid triangles. Runs on a worker thread. | Tree placer, town plan, `WayTreeModels.solid()`; used by the ground tile |
+| `way_solids.gd` | The trees and buildings on a tile, as solid triangles. Runs on a worker thread. | Tree placer, town plan, `WayTreeModels.solid()`; used by the ground tile. A world of another shape has its own: `make_solids()` and `make_ground_tile()` |
 | `way_ground_tile.gd` | One square of solid ground and what stands on it, matching the drawn cells. Built on a worker thread. | Settings; same points and triangles as `way_cell_builder.gd`, keep in step |
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
-| `way_sound.gd` | Wind, centre line hum and lake water: how loud, and from which side. | World (the gap in the line), settings (where the lakes are) |
+| `way_sound.gd` | Wind, centre line hum and lake water: how loud, and from which side. | World (how near the light is, a wheel's river), settings (where the lakes are) |
 | `way_sound_maker.gd` | Makes the three built-in loops at the start. Runs on worker threads. | Used by the sound |
 | `way_loading_screen.gd` | The picture, progress bar and what is being made, until the start is finished. Then it fades and removes itself. | World, trees, towns, end cap, clouds |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
@@ -115,7 +115,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 | File | What it does | Connects to |
 | --- | --- | --- |
-| `way_wheel.gd` | The main node, in place of `way_world.gd`, which it extends: choosing and showing pieces, sliding along what is solid (`ease_move()`), where there is an up (`get_pull_share()`), materials. | World, wheel settings, wheel builder, wheel shape |
+| `way_wheel.gd` | The main node, in place of `way_world.gd`, which it extends: choosing and showing pieces, sliding along what is solid (`ease_move()`), what stops the glider, the walker and thrown things (`stop_move()`, `stop_walk()`), where there is an up and air (`get_pull_share()`) and land (`has_ground()`), materials. | World, wheel settings, wheel builder, wheel shape |
 | `way_wheel_settings.gd` | `WaySettings` for a wheel: how its size sets the land's width, the river, terraces, regions round the wheel, side walls, and noise that meets where the wheel closes. | Extends `way_settings.gd` |
 | `way_wheel_profile.gd` | One cut across the land: river, terraces, steps, ramps. From TerrainTunnel's `tunnel_profile.gd`. | Wheel settings; used by the builder and for heights |
 | `way_wheel_builder.gd` | Joins cuts into a piece's mesh: land, walls and water. Runs on worker threads. | Profile; point data read by `way_wheel_ground`, `way_wheel_shell` |
@@ -128,6 +128,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_wheel_shapes.gd` | The built-in buildings and bridges, made from boxes, their ids for your own models, and the boxes that stand in for them far away. | Extends `way_placeholders.gd` |
 | `way_wheel_homes.gd` | Draws the plans near the camera: for each area one MultiMesh for each shape, or one of boxes further away. | Wheel, plan, shapes, `way_models.gd`, `way_wheel_building` |
 | `way_wheel_tree_placer.gd` | Where trees go in a piece. | Extends `way_tree_placer.gd`; used by `way_trees.gd` and the wheel; plan |
+| `way_wheel_ground_tile.gd` | One square of solid ground: the strips that the builder draws, with the feet of the walls. | Extends `way_ground_tile.gd`; builder, profile |
+| `way_wheel_solids.gd` | The trees, houses and bridges on such a square, as solid triangles. Runs on a worker thread. | Extends `way_solids.gd`; plan, homes, tree placer |
 | `way_wheel_sky.gd` | Stars, nebula, sun and planet. | Extends `way_ring_sky.gd`, `way_wheel_sky.gdshader` |
 
 Its light at the hub is `ring/way_ring_light.gd`.
@@ -197,6 +199,7 @@ again. It adds the Models dock to the editor.
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `build_wheel.gd` | Remakes Halcyon's scene and settings |
 | `wheel_test.gd` | Halcyon in all four sizes: land once all the way round, the end meeting the start, heights, up towards the hub, flying level round it, hull, walls, roof, spokes and hub being solid, the ways out, no up outside, houses on their terraces and clear of each other, bridges from bank to bank, one MultiMesh for each shape in an area, trees off the paths, clouds under the glass, and the title page. `--width=16` for one size |
+| `wheel_life_test.gd` | On Halcyon: land, houses, bridges and trees solid where they are drawn, walking on terraces, up ramps, over bridges, in the river and against the walls, the glider's launch, flight, landing, glass, hatches and spokes, going outside, thrown balls, the touch buttons, sound. `--width=16` for another size, `--only=walk` for one part |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
@@ -244,7 +247,7 @@ The twenty-two tests fail with an exit code. Untick "Use my models" in the Model
 - **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
 - **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, the ridge and walkway in `way_ring_settings.gd`, how near the walls you get in `_most_along()` and `ease_move()` in `way_ring.gd`, then `ring_test.gd`. What lives there is added by `tools/build_ring.gd`; then `ring_life_test.gd`.
-- **Halcyon, the wheel station:** its sizes and terraces in `way_wheel_settings.gd` and `way_wheel_profile.gd`, its colours in `way_wheel_ground.gdshader` and `way_wheel_hull.gdshader`, the hull's outline in `set_hull()` and what is solid in `find_nearest()` in `way_wheel_shape.gd`, moving about in `ease_move()` in `way_wheel.gd`, what stands where in `way_wheel_plan.gd`, what the houses look like in `way_wheel_shapes.gd`, where trees go in `way_wheel_tree_placer.gd`, then `wheel_test.gd`.
+- **Halcyon, the wheel station:** its sizes and terraces in `way_wheel_settings.gd` and `way_wheel_profile.gd`, its colours in `way_wheel_ground.gdshader` and `way_wheel_hull.gdshader`, the hull's outline in `set_hull()` and what is solid in `find_nearest()` in `way_wheel_shape.gd`, moving about in `ease_move()` in `way_wheel.gd`, what stands where in `way_wheel_plan.gd`, what the houses look like in `way_wheel_shapes.gd`, where trees go in `way_wheel_tree_placer.gd`, then `wheel_test.gd`. What is solid underfoot in `way_wheel_ground_tile.gd` and `way_wheel_solids.gd`, what stops you in `stop_move()` in `way_wheel.gd`, then `wheel_life_test.gd`.
 - **The end cap:** its shape in `way_cap_builder.gd`; where it stops you in `keep_off_start()` in `way_world.gd`. Then
   `cap_test.gd`.
 - **Walking through or bumping into the wrong things:** `way_solids.gd`, then `solid_test.gd`.

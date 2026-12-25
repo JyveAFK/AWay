@@ -30,6 +30,9 @@ const _LOOK: float = 0.0025
 const _STICK_LOOK: float = 800.0 # A gamepad's stick, pushed all the way, turns the view like this many pixels a second.
 const _STEEPEST: float = 0.05 # Closest the view may get to straight up or down, in radians.
 
+## Something the person flying should know, to show for a moment.
+signal said(text: String)
+
 ## Flies the camera in place of the controls while it is set, and is told where you look: see autoplay.gd.
 var autopilot: Node
 
@@ -96,8 +99,11 @@ func change_walking() -> void:
 		set_walking(not _walking)
 
 
-## Changes between walking and flying.
+## Changes between walking and flying. Outside a wheel station there is nothing to walk on.
 func set_walking(on: bool) -> void:
+	if on and not way.has_ground(glider.global_position if _gliding else global_position):
+		said.emit("There is nothing to walk on out here")
+		return
 	if on and _gliding:
 		var up: Vector3 = glider.global_basis.y
 		set_gliding(false)

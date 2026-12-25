@@ -340,6 +340,22 @@ func keep_inside(p: Vector3, clearance: float) -> Vector3:
 	return p
 
 
+## Where something ends up that moved from one place to another in one go: like keep_off_start(), but it cannot get to the other side of something
+## thin, which matters where there is glass. The ground does not count.
+func stop_move(_from: Vector3, to: Vector3, clearance: float) -> Vector3:
+	return keep_off_start(to, clearance)
+
+
+## The same for someone on foot, by the place of their feet. tall = metres.
+func stop_walk(_from: Vector3, to: Vector3, _tall: float) -> Vector3:
+	return keep_off_start(to, 0.0)
+
+
+## Whether there is land under a scene position. Outside a wheel station there is none.
+func has_ground(_p: Vector3) -> bool:
+	return true
+
+
 ## Slows a move that comes near a limit of the world, before keep_inside() stops it there. The Way has none.
 func ease_move(_from: Vector3, to: Vector3, _clearance: float) -> Vector3:
 	return to
@@ -359,6 +375,35 @@ func get_ceiling(_p: Vector3) -> float:
 ## Metres of clear air round a scene position, at least: down to the ground, and in a Ringworld to its walls and roof.
 func get_room(p: Vector3) -> float:
 	return get_altitude(p)
+
+
+## A square of solid ground for WayPhysics, not built yet.
+func make_ground_tile() -> WayGroundTile:
+	return WayGroundTile.new()
+
+
+## What stands on such squares, for WayPhysics to fill in.
+func make_solids() -> WaySolids:
+	return WaySolids.new()
+
+
+## Squares that such a square is cut into, for the smallest cell of land.
+func get_ground_squares() -> int:
+	return cell_resolution
+
+
+## Metres to the light that hums, and in the Way to the nearest stretch of it that is lit.
+func get_light_distance(p: Vector3) -> float:
+	var gap: Vector4 = get_line_gap()
+	var dark: float = maxf(gap.y + gap.z * 0.5 - absf(p.z - gap.x), 0.0) * gap.w
+	if end_cap:
+		dark = maxf(dark, -get_along(p)) # The line begins at the start.
+	return Vector2(radius_of(p), dark).length()
+
+
+## The nearest water, for a world that knows where it is: which way (x, y, z) and how many metres (w). Below 0 metres = WaySound has to look for it.
+func find_water(_p: Vector3) -> Vector4:
+	return Vector4(0.0, 0.0, 0.0, -1.0)
 
 
 ## What decides where trees go. For WayTrees, which fills it in.

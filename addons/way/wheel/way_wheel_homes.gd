@@ -195,25 +195,34 @@ func _build(area: int) -> void:
 	var middle: float = (float(area) + 0.5) * TAU / float(_wheel.count_areas())
 	var made: Dictionary[Vector2i, PackedFloat32Array] = {_FAR_KEY: PackedFloat32Array()}
 	for item: WayWheelPlan.Item in plan.items:
-		var shapes: Array = _library[item.kind]
-		var number: int = mini(int(item.pick * float(shapes.size())), shapes.size() - 1)
-		var stretch: float = 1.0
-		if item.kind == WayWheelShapes.Kind.BRIDGE:
-			number = _find_bridge(item.span)
-			stretch = item.span / _bridges[number]
-		var angle: float = item.around / radius - middle
-		var over: float = 2.0 * sin(angle * 0.5) * sin(angle * 0.5)
-		var place: Transform3D = Transform3D(WayFrame.basis_at(angle) * Basis(Vector3.UP, item.turn) * Basis.from_scale(Vector3(1.0, 1.0, stretch)),
-				Vector3(sin(angle) * (radius - item.up), over * radius + item.up * cos(angle), item.across))
+		var number: int = find_shape(item)
+		var place: Transform3D = find_place(item, number, middle, radius)
 		var tint: float = 0.9 + 0.12 * fposmod(item.pick * 37.0, 1.0)
 		var key: Vector2i = Vector2i(item.kind, number)
 		var buffer: PackedFloat32Array = made.get(key, PackedFloat32Array())
 		_put(buffer, place, tint)
 		made[key] = buffer
-		for block: AABB in shapes[number].blocks: # A touch smaller, so that it stays inside the house while both are there.
+		for block: AABB in _library[item.kind][number].blocks: # A touch smaller, so that it stays inside the house while both are there.
 			var bottom: Vector3 = block.position + block.size * Vector3(0.5, 0.0, 0.5)
 			_put(made[_FAR_KEY], place * Transform3D(Basis.from_scale(block.size - Vector3(0.3, 0.1, 0.3)), bottom), tint)
 	_made = made
+
+
+## Which of its kind's shapes something is.
+func find_shape(item: WayWheelPlan.Item) -> int:
+	if item.kind == WayWheelShapes.Kind.BRIDGE:
+		return _find_bridge(item.span)
+	var count: int = _library[item.kind].size()
+	return mini(int(item.pick * float(count)), count - 1)
+
+
+## Where it stands, as seen from the river banks at this angle round the wheel.
+func find_place(item: WayWheelPlan.Item, number: int, from_angle: float, radius: float) -> Transform3D:
+	var stretch: float = item.span / _bridges[number] if item.kind == WayWheelShapes.Kind.BRIDGE else 1.0
+	var angle: float = item.around / radius - from_angle
+	var over: float = 2.0 * sin(angle * 0.5) * sin(angle * 0.5) # 1 - cos, without losing digits.
+	return Transform3D(WayFrame.basis_at(angle) * Basis(Vector3.UP, item.turn) * Basis.from_scale(Vector3(1.0, 1.0, stretch)),
+			Vector3(sin(angle) * (radius - item.up), over * radius + item.up * cos(angle), item.across))
 
 
 static func _put(buffer: PackedFloat32Array, place: Transform3D, tint: float) -> void:
