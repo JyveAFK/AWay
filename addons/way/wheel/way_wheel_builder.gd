@@ -12,7 +12,7 @@ extends RefCounted
 
 enum Strip { RIVER, TERRACE, STEP, WALL }
 
-const _RIVER_POINTS: int = 11 # Across.
+const RIVER_POINTS: int = 11 ## Across, an odd number.
 const _WALL_POINTS: int = 10
 const _RIM: float = 0.03 # Width of the top of the walls, as a share of the section's size.
 
@@ -102,8 +102,8 @@ static func _draw_cut(s: WayWheelSettings, p: WayWheelProfile, land: Array[Line]
 			walls.append(line)
 	var bed: Line = Line.new()
 	bed.kind = Strip.RIVER
-	for i: int in _RIVER_POINTS:
-		var across: float = p.river * (2.0 * float(i) / float(_RIVER_POINTS - 1) - 1.0)
+	for i: int in RIVER_POINTS:
+		var across: float = p.river * (2.0 * float(i) / float(RIVER_POINTS - 1) - 1.0)
 		_add(bed, 1.0, across, p.bed_at(absf(across)), Vector2.ZERO)
 	left.reverse()
 	for line: Line in left:

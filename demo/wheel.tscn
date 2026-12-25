@@ -1,19 +1,22 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/way/wheel/way_wheel.gd" id="1_jh1v5"]
-[ext_resource type="Resource" path="res://demo/wheel_settings.tres" id="2_hyu4y"]
-[ext_resource type="Script" path="res://addons/way/ring/way_ring_light.gd" id="3_5tu7m"]
-[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_sky.gd" id="4_4cf2h"]
-[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_roof.gd" id="5_rwwa4"]
-[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_hull.gd" id="6_0p5xy"]
-[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_hub.gd" id="7_10kqp"]
-[ext_resource type="Script" path="res://demo/fly_camera.gd" id="8_2v837"]
-[ext_resource type="Script" path="res://demo/hud.gd" id="9_qsp1w"]
-[ext_resource type="Script" path="res://demo/touch_controls.gd" id="10_x86qs"]
-[ext_resource type="Script" path="res://demo/game_menu.gd" id="11_eptyu"]
-[ext_resource type="PackedScene" path="res://demo/loading.tscn" id="12_le8ge"]
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel.gd" id="1_4cf2h"]
+[ext_resource type="Resource" path="res://demo/wheel_settings.tres" id="2_rwwa4"]
+[ext_resource type="Script" path="res://addons/way/ring/way_ring_light.gd" id="3_0p5xy"]
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_sky.gd" id="4_10kqp"]
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_roof.gd" id="5_2v837"]
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_hull.gd" id="6_qsp1w"]
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_hub.gd" id="7_x86qs"]
+[ext_resource type="Script" path="res://addons/way/way_trees.gd" id="8_eptyu"]
+[ext_resource type="Script" path="res://addons/way/wheel/way_wheel_homes.gd" id="9_le8ge"]
+[ext_resource type="Script" path="res://addons/way/way_clouds.gd" id="10_6vl44"]
+[ext_resource type="Script" path="res://demo/fly_camera.gd" id="11_oodrl"]
+[ext_resource type="Script" path="res://demo/hud.gd" id="12_t0vp0"]
+[ext_resource type="Script" path="res://demo/touch_controls.gd" id="13_loiw4"]
+[ext_resource type="Script" path="res://demo/game_menu.gd" id="14_uae30"]
+[ext_resource type="PackedScene" path="res://demo/loading.tscn" id="15_8ll7q"]
 
-[sub_resource type="Environment" id="Environment_6vl44"]
+[sub_resource type="Environment" id="Environment_y6nih"]
 background_mode = 1
 ambient_light_source = 2
 ambient_light_color = Color(0.8, 0.78, 0.95, 1)
@@ -22,80 +25,100 @@ tonemap_mode = 2
 tonemap_white = 4.0
 glow_enabled = true
 
-[node name="Halcyon" type="Node3D" unique_id=954185076]
+[node name="Halcyon" type="Node3D" unique_id=486352942]
 
-[node name="Way" type="Node3D" parent="." unique_id=1391375605]
-script = ExtResource("1_jh1v5")
-settings = ExtResource("2_hyu4y")
+[node name="Way" type="Node3D" parent="." unique_id=78674935]
+script = ExtResource("1_4cf2h")
+settings = ExtResource("2_rwwa4")
 end_cap = false
 haze_distance = 3800.0
 haze_color = Color(0.9, 0.8, 0.74, 1)
 
-[node name="Light" type="Node3D" parent="Way" unique_id=726398302 node_paths=PackedStringArray("sun")]
-script = ExtResource("3_5tu7m")
+[node name="Light" type="Node3D" parent="Way" unique_id=1887727314 node_paths=PackedStringArray("sun")]
+script = ExtResource("3_0p5xy")
 sun = NodePath("../../Sun")
 ball_size = 260.0
 halo_size = 10.0
 
-[node name="Sky" type="Node3D" parent="Way" unique_id=1766645206]
-script = ExtResource("4_4cf2h")
+[node name="Sky" type="Node3D" parent="Way" unique_id=724594150]
+script = ExtResource("4_10kqp")
 
-[node name="Roof" type="Node3D" parent="Way" unique_id=145944765]
-script = ExtResource("5_rwwa4")
+[node name="Roof" type="Node3D" parent="Way" unique_id=870934326]
+script = ExtResource("5_2v837")
 
-[node name="Hull" type="Node3D" parent="Way" unique_id=154748905]
-script = ExtResource("6_0p5xy")
+[node name="Hull" type="Node3D" parent="Way" unique_id=568879474]
+script = ExtResource("6_qsp1w")
 
-[node name="Hub" type="Node3D" parent="Way" unique_id=147725455]
-script = ExtResource("7_10kqp")
+[node name="Hub" type="Node3D" parent="Way" unique_id=1526016604]
+script = ExtResource("7_x86qs")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=902318816]
+[node name="Trees" type="Node3D" parent="Way" unique_id=690479554]
+script = ExtResource("8_eptyu")
+tree_height = 11.0
+model_distance = 90.0
+tree_detail_boost = 3
+ground_shade_strength = 0.0
+
+[node name="Homes" type="Node3D" parent="Way" unique_id=2147271899]
+script = ExtResource("9_le8ge")
+
+[node name="Clouds" type="Node3D" parent="Way" unique_id=10741338]
+script = ExtResource("10_6vl44")
+amount = 0.12
+draw_distance = 20000.0
+cloud_height = 396.0
+cloud_scale = 0.1
+drift = 0.0
+spin = 3.0
+wall_gap = 130.0
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=2021103098]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
 light_color = Color(1, 0.96, 0.88, 1)
 light_energy = 1.5
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1596805517]
-environment = SubResource("Environment_6vl44")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=626169825]
+environment = SubResource("Environment_y6nih")
 
-[node name="FlyCamera" type="Camera3D" parent="." unique_id=836770468 node_paths=PackedStringArray("way")]
+[node name="FlyCamera" type="Camera3D" parent="." unique_id=1037869214 node_paths=PackedStringArray("way")]
 transform = Transform3D(-0.1736482, -0.17101006, -0.96984625, 0, 0.9848077, -0.17364818, 0.9848077, -0.030153692, -0.17101008, 0, 230, 150)
 current = true
 fov = 70.0
 near = 1.0
 far = 100000.0
-script = ExtResource("8_2v837")
+script = ExtResource("11_oodrl")
 way = NodePath("../Way")
 speed = 120.0
 calm_radius = 480.0
 near_share = 0.02
 
-[node name="HUD" type="CanvasLayer" parent="." unique_id=1230399029]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=686579999]
 
-[node name="Info" type="Label" parent="HUD" unique_id=1351975433 node_paths=PackedStringArray("way", "camera")]
+[node name="Info" type="Label" parent="HUD" unique_id=604983242 node_paths=PackedStringArray("way", "camera")]
 offset_left = 12.0
 offset_top = 8.0
 offset_right = 12.0
 offset_bottom = 8.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
-script = ExtResource("9_qsp1w")
+script = ExtResource("12_t0vp0")
 way = NodePath("../../Way")
 camera = NodePath("../../FlyCamera")
 
-[node name="Touch" type="Control" parent="HUD" unique_id=681938102 node_paths=PackedStringArray("camera", "menu")]
+[node name="Touch" type="Control" parent="HUD" unique_id=505320397 node_paths=PackedStringArray("camera", "menu")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-script = ExtResource("10_x86qs")
+script = ExtResource("13_loiw4")
 camera = NodePath("../../FlyCamera")
 menu = NodePath("../../Menu")
 
-[node name="Menu" type="CanvasLayer" parent="." unique_id=1912200343 node_paths=PackedStringArray("way", "camera")]
-script = ExtResource("11_eptyu")
+[node name="Menu" type="CanvasLayer" parent="." unique_id=62491987 node_paths=PackedStringArray("way", "camera")]
+script = ExtResource("14_uae30")
 way = NodePath("../Way")
 camera = NodePath("../FlyCamera")
 
-[node name="Loading" parent="." unique_id=787557049 node_paths=PackedStringArray("way") instance=ExtResource("12_le8ge")]
+[node name="Loading" parent="." unique_id=1066181973 node_paths=PackedStringArray("way") instance=ExtResource("15_8ll7q")]
 way = NodePath("../Way")

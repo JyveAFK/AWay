@@ -73,12 +73,10 @@ func _ready() -> void:
 	_start.grab_focus()
 
 
-## Each world has its own choices: the Ringworld has one size so far, and the wheel station no clouds or trees yet.
+## Each world has its own choices: the Ringworld has one size so far, the wheel station has a roof to choose.
 func _show_choices() -> void:
 	var wheel: bool = _is(WayOptions.World.WHEEL)
 	%SizeRow.visible = not _is(WayOptions.World.RING)
-	_clouds.visible = not wheel
-	_trees.visible = not wheel
 	_end_cap.visible = _is(WayOptions.World.WAY)
 	_roof.visible = wheel
 	_size.clear()

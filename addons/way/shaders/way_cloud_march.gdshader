@@ -18,6 +18,7 @@ uniform sampler2D last_image : filter_linear, repeat_disable; // The frame befor
 uniform float shape_layers = 28.0; // Voxels through the height of the block.
 uniform float shape_reach = 2000.0; // The stored distances go from minus to plus this.
 uniform float shape_margin = 150.0; // How wrong they may be.
+uniform float cloud_size = 1.0; // How large clouds are in a wheel station, next to those elsewhere.
 uniform float squeeze = 0.7; // Rolling the block up brings clouds closer together, to at least this.
 
 uniform vec3 camera_position;
@@ -88,9 +89,9 @@ float cloud_density(vec3 world, float base, float far, bool fine) {
 	}
 	float low = textureLod(billows, (turned_back(world, billow_turn) + vec3(0.0, 0.0, billow_along)) / billow_size, 0.0).r;
 	float d = above(base, (1.0 - low) * erosion);
-	if (fine && d > 0.0 && far < WISPS_UNTIL * 2.0) {
+	if (fine && d > 0.0 && far < WISPS_UNTIL * cloud_size * 2.0) {
 		float high = textureLod(wisps, (turned_back(world, wisp_turn) + vec3(0.0, 0.0, wisp_along)) / wisp_size, 0.0).r;
-		d = above(d, (1.0 - high) * edge_erosion * (1.0 - smoothstep(WISPS_UNTIL, WISPS_UNTIL * 2.0, far)) * (1.0 - d));
+		d = above(d, (1.0 - high) * edge_erosion * (1.0 - smoothstep(WISPS_UNTIL, WISPS_UNTIL * 2.0, far / cloud_size)) * (1.0 - d));
 	}
 	return d;
 }
@@ -104,7 +105,7 @@ float scatter(float facing, float forward) {
 // Cloud between a point and the light, in steps that double.
 float cloud_towards_light(vec3 world, vec3 to_light) {
 	float sum = 0.0;
-	float size = 45.0;
+	float size = 45.0 * cloud_size;
 	float t = 0.0;
 	for (int i = 0; i < light_steps; i++) {
 		vec3 p = world + to_light * (t + size * 0.5);
@@ -156,7 +157,14 @@ vec2 cross_clouds(vec3 from, vec3 ray, bool far_side) {
 	if (ring_half > 0.0 && abs(ray.z) > 1e-5) { // They stop at a Ringworld's walls.
 		most = min(most, max((sign(ray.z) * ring_half - from.z + ring_middle) / ray.z, 0.0));
 	}
-	return clamp(far_side ? vec2(max(inner.y, outer.x), outer.y) : vec2(outer.x, min(inner.x, outer.y)), 0.0, most);
+	float enter = 0.0;
+	if (ring_half > 0.0 && abs(from.z - ring_middle) > ring_half) { // From outside a wheel, only what is between its walls.
+		if ((from.z - ring_middle) * ray.z >= 0.0) {
+			return vec2(1.0, 0.0);
+		}
+		enter = (abs(from.z - ring_middle) - ring_half) / abs(ray.z);
+	}
+	return max(vec2(enter, 0.0), clamp(far_side ? vec2(max(inner.y, outer.x), outer.y) : vec2(outer.x, min(inner.x, outer.y)), 0.0, most));
 }
 
 // Where on the screen (0 to 1) a place was last frame. Outside that if it was not in view.
@@ -210,7 +218,7 @@ void fragment() {
 	while (steps < max_steps && t < range.y && through > 0.02 && !(depth_only && half_opaque >= 0.0)) {
 		steps++;
 		vec3 p = camera_position + ray * t;
-		float size = step_length * (1.0 + t * step_growth);
+		float size = step_length * (1.0 + t * step_growth / cloud_size);
 		vec2 shape = read_shape(p);
 		float skip = (shape.x - shape_margin) * squeeze;
 		if (skip > 0.0) {
@@ -218,7 +226,7 @@ void fragment() {
 			continue;
 		}
 		float sigma = cloud_density(p, shape.y, t, !depth_only) * thickness;
-		if (sigma > 0.00003) {
+		if (sigma * cloud_size > 0.00003) {
 			if (entry < 0.0) {
 				entry = max(t - size, range.x);
 			}
@@ -232,9 +240,9 @@ void fragment() {
 				// Light that bounced once, a few times and many times.
 				float lit = exp(-cover) * mix(scatter(facing, 0.6), scatter(facing, -0.2), 0.4)
 					+ 0.5 * exp(-cover * 0.25) * scatter(facing, 0.3) + 0.25 * exp(-cover * 0.0625);
-				lit *= mix(1.0, 1.0 - exp(-sigma * 250.0), 0.5); // Thin edges glow less.
+				lit *= mix(1.0, 1.0 - exp(-sigma * 250.0 * cloud_size), 0.5); // Thin edges glow less.
 				float height = clamp((cloud_base - length(way_out(p))) / (cloud_base - cloud_top), 0.0, 1.0);
-				float open = exp(min(shape.x, 0.0) / 400.0); // Dimmer deep inside.
+				float open = exp(min(shape.x, 0.0) / (400.0 * cloud_size)); // Dimmer deep inside.
 				vec3 around = mix(bounce_color, shade_color, sqrt(height)) * mix(0.35, 1.0, open);
 				float seen = through * (1.0 - stays);
 				light += seen * (light_color * strength * lit + around);

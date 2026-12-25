@@ -50,6 +50,30 @@ func _init() -> void:
 	hub.name = "Hub"
 	wheel.add_child(hub)
 
+	var trees: WayTrees = WayTrees.new()
+	trees.name = "Trees"
+	trees.tree_height = 11.0
+	trees.tree_detail_boost = 3 # There is not much land in view, so trees can go on for longer.
+	trees.model_distance = 90.0
+	trees.ground_shade_strength = 0.0
+	wheel.add_child(trees)
+
+	var homes: WayWheelHomes = WayWheelHomes.new()
+	homes.name = "Homes"
+	wheel.add_child(homes)
+
+	# Small ones, that fit between the walls. All of these grow with the wheel.
+	var clouds: WayClouds = WayClouds.new()
+	clouds.name = "Clouds"
+	clouds.amount = 0.12
+	clouds.cloud_height = 396.0
+	clouds.cloud_scale = 0.1
+	clouds.wall_gap = 130.0
+	clouds.draw_distance = 20000.0
+	clouds.drift = 0.0
+	clouds.spin = 3.0
+	wheel.add_child(clouds)
+
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -114,7 +138,7 @@ func _init() -> void:
 	scene_root.add_child(loading)
 	loading.way = wheel
 
-	for node: Node in [wheel, sun, light, sky, roof, hull, hub, world, camera, layer, label, menu, touch, loading]:
+	for node: Node in [wheel, sun, light, sky, roof, hull, hub, trees, homes, clouds, world, camera, layer, label, menu, touch, loading]:
 		node.owner = scene_root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(scene_root))

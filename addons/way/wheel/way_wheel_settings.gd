@@ -106,13 +106,17 @@ func prepare() -> void:
 	super()
 	var count: int = maxi(roundi(get_length() / (region_length * get_section_scale())), 5)
 	_regions.resize(count)
-	for i: int in count: # Never the same as the one before, nor, at the end, as the first.
-		var kinds: Array[int] = [Region.GARDENS, Region.TOWN, Region.FARMS, Region.ORCHARDS, Region.POOLS]
-		if i > 0:
+	# You start at a town. All five kinds come by before any of them comes again, and never the same twice in a row, not even where the end meets the start.
+	var left: Array[int] = []
+	for i: int in count:
+		if left.is_empty():
+			left = [Region.GARDENS, Region.TOWN, Region.FARMS, Region.ORCHARDS, Region.POOLS]
+		var kinds: Array[int] = left.filter(func(kind: int) -> bool: return i == 0 or (kind != _regions[i - 1] and (i < count - 1 or kind != _regions[0])))
+		if kinds.is_empty():
+			kinds = [Region.GARDENS, Region.FARMS, Region.ORCHARDS, Region.POOLS]
 			kinds.erase(_regions[i - 1])
-		if i == count - 1:
-			kinds.erase(_regions[0])
-		_regions[i] = kinds[mini(int(random(i, 0, 900) * float(kinds.size())), kinds.size() - 1)]
+		_regions[i] = kinds[mini(int(random(i, 0, 900) * float(kinds.size())), kinds.size() - 1)] if i > 0 else Region.TOWN as int
+		left.erase(_regions[i])
 
 
 func thread_copy() -> WaySettings:

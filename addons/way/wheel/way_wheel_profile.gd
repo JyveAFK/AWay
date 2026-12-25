@@ -78,6 +78,24 @@ func bed_at(off: float) -> float:
 	return -_s.river_depth * (1.0 - smoothstep(river * 0.45, river, off))
 
 
+## Metres along the ground from the middle of the river to where each terrace of a side begins, as WayWheelBuilder stores them in UV.y.
+func find_ground_starts(side: int) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	var length: float = BANK
+	var last: Vector2 = Vector2(0.0, bed_at(0.0))
+	for i: int in range(1, (WayWheelBuilder.RIVER_POINTS >> 1) + 1):
+		var off: float = river * 2.0 * float(i) / float(WayWheelBuilder.RIVER_POINTS - 1)
+		var next: Vector2 = Vector2(off, bed_at(off))
+		length += last.distance_to(next)
+		last = next
+	for k: int in starts[side].size():
+		if k > 0:
+			length += ends[side][k - 1] - starts[side][k - 1]
+			length += Vector2(starts[side][k] - ends[side][k - 1], heights[side][k] - heights[side][k - 1]).length()
+		out.append(length)
+	return out
+
+
 ## Height of the ground at this many metres from the middle of the river, below 0 towards -Z. Past the foot of a wall, of its face.
 func height_at(across: float) -> float:
 	var side: int = 1 if across >= 0.0 else 0

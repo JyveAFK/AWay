@@ -98,6 +98,8 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `town/cottage`, `town/house`, `town/block`, `town/landmark` | Origin on the ground in the middle, front facing +Z. A plot is about 14 wide and 13 deep. Blocks are drawn 0.8 to 1.5 times as tall as you make them |
 | `farm/house`, `farm/barn`, `farm/silo`, `farm/shed` | The same, without the plot |
 | `tree/conifer`, `tree/broadleaf`, `tree/palm` | Any size, as it is made to fit `tree_height`. One of each. Distant ones are baked from it |
+| `wheel/villa`, `wheel/terrace`, `wheel/flats`, `wheel/tower`, `wheel/farmhouse`, `wheel/barn`, `wheel/greenhouse`, `wheel/pavilion` | Halcyon's. Like the towns', front facing the river. At most, along the front and back from it: villa 20 x 14, terrace 44 x 14, flats 44 x 16, tower 18 x 16, farmhouse 16 x 12, barn 24 x 12, greenhouse 26 x 9, pavilion 10 x 10. The ground can be up to 5 lower at a corner, so give them foundations |
+| `wheel/bridge` | Halcyon's. Over the river along Z, its middle at the origin, the banks at 0. It is stretched to reach both banks, 45 to 360 apart, and the one that needs the least of it is used |
 | `glider` | Faces -Z, origin under the pilot's feet |
 | `city` | Origin in its middle on the centre line, Z down the Way. It is scaled to the city's `size` across, so to have it as you made it, set `size` to its width. Set `hub_radius` to match its hub |
 | `end_cap` | Origin on the centre line at the very start, +Z down the Way. Make it for the 10 km Way, so the ground is 5000 from the middle; it is scaled for other widths. It replaces the opening and passage too |
@@ -266,7 +268,12 @@ side walls, a light at the hub, and a nebula and a planet outside. The title pag
 With **Glass roof** off it is open to space: fly up to the hub, or out over the walls. With it on, the way out is through one of its six hatches,
 over the middle of the river: look for the white frames lined with light. Outside is a metal hull with rows of windows, and no air and no up, so nothing levels you
 until you are back inside. It is the same round the hub. Hull, walls, glass, spokes and hub are all solid. You can get as far away as twice the wheel's width. For far
-and fast, turn the mouse wheel up. So far there is only flying: buildings, trees, clouds, walking, gliding and sound come later.
+and fast, turn the mouse wheel up. So far there is only flying: walking, gliding and sound come later, and until then you fly through houses and trees.
+
+You start at a town, and going round you come by gardens, farms, orchards, wide pools and more towns. The towns have white houses stepped back floor by floor, with
+earth-brown roofs and planted terraces, in rows facing the river. There are villas and pavilions in the gardens, farms and greenhouses among the
+strips of crops, orchards in rows, palms by the pools, avenues along the paths, and bridges over the river. Small clouds drift round between the walls, and
+grow with the wheel. **Clouds** and **Trees** can be left out on the title page.
 
 Settings worth trying, in `demo/wheel.tscn`:
 
@@ -277,6 +284,10 @@ Settings worth trying, in `demo/wheel.tscn`:
 - `Way/Sky`: the nebula and the planet: brightness, colours, size (`planet_degrees`) and direction. Also the sun that lights the planet and the hull (`planet_light`, `sun_degrees`).
 - `Way/Hull`: `depth` below the river, and its frames. `Way/Hub`: `spoke_pairs`, `cross_bars`, and the sizes of the spokes, rings and drums.
 - `Way/Light`: the light at the hub.
+- `Way/Homes`: `detail_distance` (up to where houses have their windows and plants, before they turn into plain boxes) and `draw_distance`. The land is cut into areas, 256 or 512 m round
+  and from wall to wall. Near you an area takes one draw for each kind of building in it, and further away one for all of them.
+- `Way/Trees`: as in the Way. `tree_grid` is how many there are, `tree_detail_boost` how far they go on before thinning out.
+- `Way/Clouds`: as in the Way, but `cloud_height`, `cloud_scale` and `wall_gap` are for the medium wheel, and grow with it. The height stays between the top of the walls and the roof.
 
 `tools/build_wheel.gd` remakes the scene and its settings, losing changes made in the editor.
 

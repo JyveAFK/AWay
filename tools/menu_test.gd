@@ -164,7 +164,7 @@ func _run() -> void:
 	_check(fresh.get_node("%World").selected == 1 and not fresh.get_node("%SizeRow").visible, "and with the Ringworld")
 	fresh.get_node("%World").select(2)
 	fresh.get_node("%World").item_selected.emit(2)
-	_check(fresh.get_node("%Size").selected == 2 and fresh.get_node("%Roof").visible and not fresh.get_node("%Clouds").visible, "the wheel station shows its own saved size and choices")
+	_check(fresh.get_node("%Size").selected == 2 and fresh.get_node("%Roof").visible and fresh.get_node("%Clouds").visible and fresh.get_node("%Trees").visible and not fresh.get_node("%EndCap").visible, "the wheel station shows its own saved size and choices")
 	fresh.get_node("%World").select(0)
 	fresh.get_node("%World").item_selected.emit(0)
 	_check(WayOptions.read_world() == WayOptions.World.WAY and fresh.get_node("%SizeRow").visible, "picking the Way keeps that")

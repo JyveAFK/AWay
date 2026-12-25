@@ -31,7 +31,7 @@ enum Quality { LOW, MEDIUM, HIGH }
 
 @export_group("Place")
 ## Metres from the tube wall, where the land begins, up to the flat bases. The same in any tube, though never more than
-## HIGHEST of the way to the centre line. Much lower than 1000, and hilltops reach into them.
+## HIGHEST of the way to the centre line. In a wheel station it grows with the land, as do cloud_scale and wall_gap. Much lower than 1000, and hilltops reach into them.
 @export_range(100.0, 20000.0, 50.0) var cloud_height: float = 1000.0:
 	set(value):
 		cloud_height = value
@@ -40,7 +40,7 @@ enum Quality { LOW, MEDIUM, HIGH }
 			_last_valid = false
 ## Size of the clouds. Only whole blocks fit round the tube, so it goes in jumps: about 1, 0.5, 0.33.
 ## Read at the start.
-@export_range(0.1, 1.0) var cloud_scale: float = 1.0
+@export_range(0.05, 1.0) var cloud_scale: float = 1.0
 ## Metres per second the clouds drift along the Way. Below 0 = towards the start.
 @export_range(-100.0, 100.0, 0.5) var drift: float = 8.0
 ## Metres per second the clouds turn round the centre line, measured at their flat bases. Above 0 =
@@ -125,7 +125,7 @@ func _ready() -> void:
 
 ## Distance from the centre line to the bottom of the clouds, and to the top.
 func get_base_radius() -> float:
-	return _way.get_radius() - minf(cloud_height, _way.get_radius() * HIGHEST)
+	return _way.get_radius() - _way.fit_cloud_height(cloud_height)
 
 
 func get_top_radius() -> float:
@@ -134,7 +134,7 @@ func get_top_radius() -> float:
 
 ## Whole blocks round the tube.
 func get_tiles() -> int:
-	return maxi(roundi(TAU * get_base_radius() / (data.tile_size * maxf(cloud_scale, 0.01))), 1)
+	return maxi(roundi(TAU * get_base_radius() / (data.tile_size * maxf(cloud_scale * _way.get_cloud_size(), 0.01))), 1)
 
 
 ## Everything that costs something, so it waits until clouds are first wanted.
@@ -247,6 +247,7 @@ func _fit() -> void:
 		m.set_shader_parameter("squeeze", top / middle * minf(sin(minf(bend, PI * 0.5)) / bend, 0.98))
 		m.set_shader_parameter("billow_size", 600.0 * _scale)
 		m.set_shader_parameter("wisp_size", 170.0 * _scale)
+		m.set_shader_parameter("cloud_size", _scale if _way is WayWheel else 1.0)
 
 
 func _on_origin_shifted(offset: Vector3) -> void:
@@ -301,7 +302,7 @@ func _process(delta: float) -> void:
 		"cloud_region": wrapf(angle - _turned, -PI, PI),
 		"cloud_amount": amount,
 		"cloud_variety": variety,
-		"cloud_wall_gap": wall_gap,
+		"cloud_wall_gap": wall_gap * _way.get_cloud_size(),
 	}
 	for shown: ShaderMaterial in ([m, _sheet_material] as Array[ShaderMaterial]) + _painted:
 		for key: String in place:
@@ -327,7 +328,8 @@ func _process(delta: float) -> void:
 
 	_sheet_material.set_shader_parameter("cloud_image", image)
 	_sheet_material.set_shader_parameter("color_size", color_size)
-	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance() if paint_far or _way is WayRing else 1.0e9)
+	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance() if paint_far or _way is WayRing or _way is WayWheel else 1.0e9)
+	_sheet_material.set_shader_parameter("shadows_down_to", -15.0 if _way is WayWheel else -1.0e9)
 	_sheet_material.set_shader_parameter("shadows", shadows)
 	_show_line(image, float(color_size.x) / float(image_size.x))
 

@@ -93,7 +93,7 @@ func _run() -> void:
 			way.get_node("Clouds").cloud_height = float(a.trim_prefix("--clouds="))
 	root.add_child(scene)
 	var camera: Camera3D = scene.get_node("FlyCamera")
-	var towns: WayTowns = way.get_node_or_null("Towns")
+	var towns: Node3D = way.get_node_or_null("Homes" if is_wheel else "Towns")
 	way.target_fps = 0
 	scene.get_node("HUD").visible = OS.get_cmdline_user_args().has("--hud")
 	scene.get_node("HUD/Info").shown = true

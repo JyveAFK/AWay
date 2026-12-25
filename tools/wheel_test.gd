@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks Halcyon, the wheel station, in all four sizes: land once and without gaps all the way round, also while it is being made, the end meeting the start, what is
-## drawn where it says it is, up towards the hub, level flight round it, hull, walls, roof, spokes and hub being solid, getting out over the walls or through a hatch, no up outside, and
+## drawn where it says it is, up towards the hub, level flight round it, hull, walls, roof, spokes and hub being solid, getting out over the walls or through a hatch, no up outside, houses, bridges, trees and clouds being where they belong, and
 ## the title page opening it. Run: godot --headless --path . -s tools/wheel_test.gd   Options, after --: --width=16 for only that many kilometres across.
 
 const _LONGEST: int = 60000 # Milliseconds.
@@ -23,7 +23,7 @@ func _wait() -> void:
 	var began: int = Time.get_ticks_msec()
 	for i: int in 3:
 		await process_frame
-	while _wheel.is_loading() and Time.get_ticks_msec() - began < _LONGEST:
+	while (_wheel.is_loading() or _wheel.get_node("Homes").is_loading() or not _wheel.trees.is_ready) and Time.get_ticks_msec() - began < _LONGEST:
 		await process_frame
 
 
@@ -110,6 +110,10 @@ func _try_size(kilometres: float) -> void:
 	print("   land %.2f km wide, river %.0f m, top terrace %.0f m up, %d and %d terraces" % [s.get_foot() / 500.0, s.river_half_width * s.get_section_scale() * 2.0,
 		s.get_top_terrace(), WayWheelProfile.count_terraces(s, 0), WayWheelProfile.count_terraces(s, 1)])
 
+	_camera.global_position = _wheel.point(0.2, _wheel.get_radius() - 40.0, -_wheel.get_origin()) # Low, for the smallest pieces.
+	await _wait()
+	_try_life(s)
+
 	# Up, and flying level all the way round, at 45 places.
 	var high: float = s.get_section() * 0.6
 	var turned: float = 0.0
@@ -135,6 +139,128 @@ func _try_size(kilometres: float) -> void:
 
 	await _try_solids(s)
 	scene.free()
+
+
+## Houses on their terraces and clear of each other, bridges from bank to bank, trees on the ground and off the paths, clouds between the walls.
+func _try_life(s: WayWheelSettings) -> void:
+	var homes: WayWheelHomes = _wheel.get_node("Homes")
+	var fit: float = _wheel._fit
+	var counts: Dictionary = {}
+	var off_terrace: int = 0
+	var worst: Vector3 = Vector3.ZERO # Metres in the air, over the path, and into the step behind.
+	var in_the_way: int = 0
+	var short: int = 0
+	for area: int in _wheel.count_areas():
+		var plan: WayWheelPlan = _wheel.find_plan(area)
+		var boxes: Array[Rect2] = []
+		for item: WayWheelPlan.Item in plan.items:
+			counts[item.kind] = counts.get(item.kind, 0) + 1
+			var foot: Vector2 = WayWheelShapes.FOOTPRINTS[item.kind]
+			if item.kind == WayWheelShapes.Kind.BRIDGE:
+				var here: WayWheelProfile = WayWheelProfile.new(s, item.around)
+				short += int(item.span * 0.5 < here.river + 0.5 or item.span * 0.5 > here.starts[0][0] + 1.0)
+				boxes.append(Rect2(item.around - 3.0, -item.span * 0.5, 6.0, item.span))
+				continue
+			for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+				var p: WayWheelProfile = WayWheelProfile.new(s, item.around + corner.x * foot.x)
+				var across: float = item.across + corner.y * foot.y
+				var drop: float = item.up - p.height_at(across)
+				off_terrace += int(drop < -0.1 or drop > WayWheelShapes.DEEP)
+				var side: int = int(across > 0.0)
+				var on: int = Array(p.starts[side]).filter(func(start: float) -> bool: return start <= absf(across)).size() - 1
+				worst = worst.max(Vector3(-drop, p.starts[side][on] + WayWheelPlan.PATH - absf(across), absf(across) - p.ends[side][on]))
+				off_terrace += int(absf(across) < p.starts[side][on] + WayWheelPlan.PATH or absf(across) > p.ends[side][on])
+			boxes.append(Rect2(item.around - foot.x * 0.5, item.across - foot.y * 0.5, foot.x, foot.y))
+		for i: int in boxes.size():
+			for k: int in i:
+				in_the_way += int(boxes[i].intersects(boxes[k]))
+	_check(off_terrace == 0, "every house stands on its terrace, off the path and the steps (%d corners do not: %.1v)" % [off_terrace, worst])
+	_check(in_the_way == 0, "no two houses or bridges stand in each other")
+	_check(short == 0 and counts.get(WayWheelShapes.Kind.BRIDGE, 0) > 10, "%d bridges, each from bank to bank" % counts.get(WayWheelShapes.Kind.BRIDGE, 0))
+	_check(counts.size() == WayWheelShapes.IDS.size(), "there are some of all %d kinds of building: %s" % [counts.size(), counts.values()])
+	var again: WayWheelPlan = WayWheelPlan.build(s.thread_copy(), 3, fit)
+	var same: bool = again.items.size() == _wheel.find_plan(3).items.size()
+	for i: int in again.items.size() if same else 0:
+		same = same and again.items[i].around == _wheel.find_plan(3).items[i].around and again.items[i].pick == _wheel.find_plan(3).items[i].pick
+	_check(same, "the same seed gives the same houses")
+
+	# What is drawn: one MultiMesh for each shape in an area, all with one material.
+	var calls: int = 0
+	var most: int = 0
+	var twice: int = 0
+	var materials: Dictionary = {}
+	for area: Node3D in homes.get_children():
+		var meshes: Dictionary = {}
+		for shown: MultiMeshInstance3D in area.get_children():
+			twice += int(meshes.has(shown.multimesh.mesh))
+			meshes[shown.multimesh.mesh] = true
+			materials[shown.material_override] = true
+			calls += int(area.visible and shown.visible)
+		most = maxi(most, meshes.size())
+	_check(twice == 0 and materials.size() == 2, "one MultiMesh for each shape in an area, at most %d, and 2 materials for them all" % most)
+	print("   %d buildings in %d areas, %d draw calls at most" % [homes.get_building_count(), homes.get_child_count(), calls])
+	_check(homes.get_building_count() > 200 and calls < 250, "few draw calls for all buildings in reach")
+
+	var trees: int = 0
+	var floating: float = 0.0
+	var misplaced: int = 0
+	var kept: int = 0 # Trees of a big piece that its smaller ones do not have.
+	for key: Vector3i in _wheel._nodes:
+		if key.x < _wheel.get_levels() or not _wheel._nodes[key].visible:
+			continue
+		var found: PackedVector3Array = _find_trees(key)
+		for i: int in found.size():
+			var p: Vector3 = _wheel._nodes[key].transform * found[i]
+			trees += 1
+			if i % 9 > 0:
+				continue
+			floating = maxf(floating, absf(_wheel.get_altitude(p) + 0.3))
+			var around: float = fposmod(_wheel.angle_of(p), TAU) * _wheel.get_radius()
+			var profile: WayWheelProfile = WayWheelProfile.new(s, around)
+			var across: float = _wheel.get_along(p)
+			var side: int = int(across > 0.0)
+			var on: int = Array(profile.starts[side]).filter(func(start: float) -> bool: return start <= absf(across)).size() - 1
+			var frame: int = floori(around * fit / WayWheelPlan.FRAME)
+			@warning_ignore("integer_division")
+			var plan: WayWheelPlan = _wheel.find_plan(frame / WayWheelPlan.frames_in_area(s) % _wheel.count_areas())
+			var front: float = absf(across) - profile.starts[side][maxi(on, 0)]
+			misplaced += int(on < 0 or front < 5.0 or absf(across) > profile.ends[side][on] or plan.is_taken(frame, side, on, Vector2(around * fit, front), 0.5))
+	for root_key: Vector3i in _wheel._find_roots():
+		if not _wheel._was_split.has(root_key) or not _wheel._nodes.has(root_key):
+			continue
+		var finer: Dictionary = {}
+		var whole: bool = true
+		for key: Vector3i in [Vector3i(1, root_key.y * 2, 0), Vector3i(1, root_key.y * 2 + 1, 0)]:
+			whole = whole and _wheel._nodes.has(key)
+			for p: Vector3 in _find_trees(key) if whole else PackedVector3Array():
+				finer[Vector3i((_wheel._nodes[key].transform * p * 2.0).round())] = true
+		for p: Vector3 in _find_trees(root_key) if whole else PackedVector3Array():
+			var at: Vector3 = _wheel._nodes[root_key].transform * p * 2.0
+			var found: bool = false
+			for x: float in [-0.2, 0.2]:
+				for y: float in [-0.2, 0.2]:
+					for z: float in [-0.2, 0.2]:
+						found = found or finer.has(Vector3i((at + Vector3(x, y, z)).round()))
+			kept += int(not found)
+	_check(trees > 200 and floating < 0.75, "%d trees in the smallest pieces, on the ground to within %.2f m" % [trees, floating])
+	_check(misplaced == 0, "none on a path, a step or a house, or in the river (%d)" % misplaced)
+	_check(kept == 0, "smaller pieces have all the trees of the big one (%d missing)" % kept)
+
+	var clouds: WayClouds = _wheel.get_node("Clouds")
+	var low: float = _wheel.get_radius() - clouds.get_base_radius()
+	var high: float = _wheel.get_radius() - clouds.get_top_radius()
+	var room: float = s.get_half_width() - 1.5 * clouds.wall_gap * _wheel.get_cloud_size()
+	var glass: float = s.get_rim() + _wheel.get_node("Roof").roof_rise * s.get_section() * sqrt(1.0 - pow(room / s.get_half_width(), 2.0))
+	_check(low > s.get_top_terrace() * 1.5 and high < glass, "clouds from %.0f to %.0f m up, over the land and under the glass (%.0f m)" % [low, high, glass])
+
+
+## Where the trees of a piece stand, in its own space.
+func _find_trees(key: Vector3i) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	for buffer: PackedFloat32Array in _wheel._plant(_wheel.settings, key): # Without a display, a MultiMesh keeps nothing to look at.
+		for i: int in range(0, buffer.size(), _wheel.trees.get_placer().stride):
+			out.append(Vector3(buffer[i + 3], buffer[i + 7], buffer[i + 11]))
+	return out
 
 
 ## How far drawn points of the hull, spokes, hub, ribs and hatches are outside what is solid, at most.
@@ -257,6 +383,8 @@ func _try_title() -> void:
 	title.get_node("%Size").select(2)
 	title.get_node("%Size").item_selected.emit(2)
 	title.get_node("%Roof").button_pressed = true
+	title.get_node("%Trees").button_pressed = false
+	_check(title.get_node("%Trees").visible and title.get_node("%Clouds").visible, "clouds and trees can be chosen")
 	title.get_node("%Seed").get_line_edit().text = "5" # Typed, without pressing Enter.
 	title.start()
 	var began: int = Time.get_ticks_msec()
@@ -270,6 +398,7 @@ func _try_title() -> void:
 		var camera: Camera3D = current_scene.get_node("FlyCamera")
 		_check(wheel.get_altitude(camera.global_position) > 50.0 and wheel.get_room(camera.global_position) > 20.0, "the camera starts in the air, %.0f m up" % wheel.get_altitude(camera.global_position))
 		_check(not paused and not wheel.is_loading(), "the loading screen went when it was ready")
+		_check(wheel.trees.get_placer() == null and wheel.get_node("Clouds").enabled and wheel.get_node("Homes").get_building_count() > 100, "without trees, as picked, but with clouds and houses")
 		# The keys for what is not there yet must do no harm.
 		for key: Key in [KEY_F, KEY_L, KEY_K, KEY_M, KEY_F3]:
 			var event: InputEventKey = InputEventKey.new()
