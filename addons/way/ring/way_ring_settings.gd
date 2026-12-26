@@ -105,3 +105,17 @@ func plant_share(along: float) -> float:
 	if not has_ridge():
 		return 1.0
 	return smoothstep(walkway_width + 10.0, maxf(ridge_width, walkway_width + 20.0), from_edge(along))
+
+
+## The gates stand along the middle of the land, all the way round.
+func gate_home(number: int) -> Vector2:
+	return Vector2(WayGatePlan.FIRST + float(posmod(number, gate_count())) * PI * width / float(gate_count()), 0.0)
+
+
+func gate_near(around: float, _along: float) -> int:
+	return posmod(roundi((around - WayGatePlan.FIRST) / (PI * width) * float(gate_count())), gate_count())
+
+
+## A ring is so long that they are further apart than in the Way.
+func gate_count() -> int:
+	return maxi(roundi(PI * width / (gates.spacing * 4.0)), 1)

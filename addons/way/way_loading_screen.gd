@@ -9,7 +9,10 @@ extends CanvasLayer
 ## first one kind of thing at a time, because each brings shaders to compile and all at once would freeze
 ## a web page for seconds, and then whole for a moment, so trees fade in and the clouds settle out of sight.
 ##
-## To show it before there is a world (see demo/title.gd), set `standby`, and call begin() later.
+## To show it before there is a world (see demo/world_opener.gd), set `standby`, and call begin() later.
+##
+## With a `tunnel` it is the way through a gate instead: the light closes round the view of the other world, which then waits
+## at the far end, a little nearer the further along everything is, and at last opens onto the finished scene.
 
 ## Sent when everything is ready, as the screen starts to fade and the game starts.
 signal finished
@@ -24,13 +27,22 @@ signal finished
 ## Frames of the finished scene drawn behind the screen before it goes.
 @export_range(1, 300) var settle_frames: int = 40
 
+## A material with way_tunnel.gdshader, to show that instead of the picture and the bar. Set it before adding this to the scene.
+var tunnel: ShaderMaterial
+## The fewest seconds it stays.
+var least_time: float = 0.0
 ## Set before adding it to the scene: only the picture and "Getting ready" show, until begin().
 var standby: bool = false
 
 const _SETTLE_TIME: float = 0.6 # Seconds, at least: new trees take 0.35 to fade in.
 const _CATCH_UP: float = 8.0 # How quickly the bar moves to where it should be.
+const CLOSE_TIME: float = 0.7 ## Seconds in which the tunnel closes round the view.
+const _OPEN_TIME: float = 1.1 # And opens again.
+const _HOLE: Vector2 = Vector2(0.1, 0.2) # The far end's radius as things start and when all is done, as a share of the height.
 
 var _cover: Control
+var _time: float = 0.0 # Seconds it has been there.
+var _hole: float = 1.5 # The far end of the tunnel now.
 var _bar: ColorRect
 var _track: ColorRect
 var _label: Label
@@ -182,6 +194,9 @@ static func _kind_of(thing: GeometryInstance3D) -> String:
 # ---------------------------------------------------------------- per frame
 
 func _process(delta: float) -> void:
+	_time += delta
+	if tunnel != null:
+		_move_tunnel(minf(delta, 0.05)) # A late frame must not make it jump.
 	if standby:
 		return
 	if not _holding:
@@ -194,7 +209,7 @@ func _process(delta: float) -> void:
 	_progress = maxf(_progress, _measure(delta))
 	_shown = lerpf(_shown, _progress, 1.0 - exp(-delta * _CATCH_UP))
 	_bar.anchor_right = lerpf(_track.anchor_left, _track.anchor_right, _shown)
-	if _settled >= settle_frames and _settled_time >= _SETTLE_TIME:
+	if _settled >= settle_frames and _settled_time >= _SETTLE_TIME and _time >= least_time:
 		_finish()
 
 
@@ -252,11 +267,29 @@ func _finish() -> void:
 	_release()
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	finished.emit()
-	if fade_time <= 0.0:
+	if fade_time <= 0.0 and tunnel == null:
 		queue_free()
 
 
+## Takes the tunnel along by one frame.
+func _move_tunnel(delta: float) -> void:
+	var time: float = tunnel.get_shader_parameter("time")
+	tunnel.set_shader_parameter("time", time + delta)
+	var wide: float = _cover.size.x / maxf(_cover.size.y, 1.0)
+	var most: float = Vector2(wide, 1.0).length() * 0.5 + 0.05 # Out of the picture.
+	if not standby and not _holding: # Everything is ready: out into the open.
+		tunnel.set_shader_parameter("open", 1.0)
+		_hole = minf(_hole * exp(delta / _OPEN_TIME * log(most / _HOLE.x)), most)
+		if _hole >= most:
+			queue_free()
+	else:
+		_hole = maxf(_hole * exp(-delta / CLOSE_TIME * log(most / _HOLE.x)), lerpf(_HOLE.x, _HOLE.y, _shown))
+	tunnel.set_shader_parameter("hole", _hole)
+
+
 func _fade(delta: float) -> void:
+	if tunnel != null:
+		return # _move_tunnel() does it.
 	# A late frame must not skip the fade.
 	_cover.modulate.a -= minf(delta, 0.05) / maxf(fade_time, 0.01)
 	if _cover.modulate.a <= 0.0:
@@ -274,7 +307,10 @@ func _make_cover() -> void:
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cover.add_child(back)
-	if picture != null:
+	if tunnel != null:
+		back.color = Color.WHITE
+		back.material = tunnel
+	elif picture != null:
 		var image: TextureRect = TextureRect.new()
 		image.texture = picture
 		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -293,6 +329,8 @@ func _make_cover() -> void:
 	_label.anchor_bottom = 0.83
 	_label.add_theme_color_override("font_color", bar_color)
 	_cover.add_child(_label)
+	for part: Control in [_track, _bar, _label]:
+		part.visible = tunnel == null
 	_cover.resized.connect(_fit_label)
 	_fit_label()
 

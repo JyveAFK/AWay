@@ -1,7 +1,7 @@
 extends Control
 ## The title page: the project's name, which world, the seed, the size, what is on or off,
-## Start and the options. It is small, so it shows almost at once. Start puts the loading screen up, opens the main scene with these choices, and
-## leaves the rest to the loading screen.
+## Start and the options. It is small, so it shows almost at once. Start puts the loading screen up, and WayOpener opens the
+## scene with these choices.
 
 ## The scene to open. It needs a WayWorld called Way. A camera called FlyCamera is kept as high above the
 ## ground as it is in the scene, whatever the size.
@@ -122,77 +122,13 @@ func start() -> void:
 	get_tree().root.add_child(loading)
 	for i: int in 2: # Let it show before the work starts.
 		await get_tree().process_frame
-	ResourceLoader.load_threaded_request(path)
-	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await get_tree().process_frame
-	var packed: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene
-	if packed == null:
-		push_error("Title: could not open %s." % path)
+	var opener: WayOpener = WayOpener.new()
+	loading.add_child(opener)
+	if not await opener.open(path, WayOptions.last_start):
 		loading.queue_free()
 		_start.disabled = false
 		return
-	await get_tree().process_frame
-	var scene: Node = packed.instantiate()
-	if scene.has_node("Loading"): # Its own, for when it is run by itself.
-		scene.get_node("Loading").free()
-	var way: WayWorld = scene.get_node("Way")
-	var camera: Camera3D = scene.get_node_or_null("FlyCamera")
-	_apply(way, camera)
-	await get_tree().process_frame
-	var tree: SceneTree = get_tree()
-	tree.root.add_child(scene)
-	if camera != null: # Another seed or size may have a hill there.
-		camera.global_position = way.keep_inside(camera.global_position, 100.0)
-	loading.begin(way)
-	tree.current_scene = scene
 	queue_free()
-
-
-## What is off is never made, so it costs no loading time.
-func _apply(way: WayWorld, camera: Camera3D) -> void:
-	way.settings = way.settings.duplicate() if way.settings != null else WaySettings.new()
-	way.settings.seed = int(_seed.value)
-	if _is(WayOptions.World.WHEEL):
-		_apply_wheel(way as WayWheel, camera)
-	elif _is(WayOptions.World.WAY):
-		way.end_cap = _end_cap.button_pressed
-		var radius_before: float = way.settings.radius()
-		way.settings.width = sizes.values()[_size.selected]
-		if camera != null:
-			var r: float = WayFrame.radius_of(camera.position)
-			if r > 0.0:
-				var moved: float = (r + way.settings.radius() - radius_before) / r
-				camera.position *= Vector3(moved, moved, 1.0)
-	for child: Node in way.get_children():
-		if child is WayClouds:
-			child.enabled = _clouds.button_pressed
-		elif child is WayTrees and not _trees.button_pressed:
-			child.forests = false
-			child.hedgerows = false
-	WayOptions.apply_detail(way)
-
-
-## The camera keeps its place in the cut across the land, and the light looks as large, whatever the size.
-func _apply_wheel(wheel: WayWheel, camera: Camera3D) -> void:
-	var was: WayWheelSettings = wheel.settings.duplicate()
-	wheel.settings.width = wheel_sizes.values()[_size.selected]
-	var larger: float = wheel.settings.get_section() / was.get_section()
-	if camera != null: # At the start the river banks are at 0.
-		camera.position *= larger
-		camera.calm_radius *= wheel.settings.width / was.width
-		if camera.glider != null:
-			camera.glider.air_launch_height *= larger
-	for child: Node in wheel.get_children():
-		if child is WayRingLight:
-			child.ball_size *= wheel.settings.width / was.width
-		elif child is WayWheelRoof:
-			child.roof = _roof.button_pressed
-		elif child is WayWheelSky:
-			child.low_orbit = _low_orbit.button_pressed
-		elif child is WayPhysics:
-			child.fade_radius *= wheel.settings.width / was.width
-		elif child is WaySound:
-			child.hum_reach *= wheel.settings.width / was.width
 
 
 func _unhandled_input(event: InputEvent) -> void:

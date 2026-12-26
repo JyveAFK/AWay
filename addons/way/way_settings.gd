@@ -123,6 +123,8 @@ extends Resource
 
 ## The land goes on behind the start as well. WayWorld sets it, from its end_cap.
 var endless: bool = false
+## Where the gates to other worlds stand. WayWorld sets it, from a WayGates node under it. Null = there are none.
+var gates: WayGatePlan
 
 const USUAL_WIDTH: float = 10000.0 ## Metres across: distances on other nodes are meant for this.
 const _LUT: int = 256
@@ -414,18 +416,20 @@ func keep_towns_near(patch: Rect2) -> void:
 				_townless = false
 
 
-## False where there is no town to look for.
+## False where there is no town, or gate, to look for.
 func has_towns() -> bool:
-	return towns and not _townless
+	return (towns or gates != null) and not _townless
 
 
-## The town on a site (numbers around and along), or null if there is none.
+## The town on a site (numbers around and along), or null if there is none. A gate takes the place of a town: see WayTown.is_gate.
 func town_on(site: Vector2i) -> WayTown:
 	var found: Variant = _towns.get(site, false)
 	if found is bool:
 		if _towns.size() > 4000:
 			_towns.clear() # A very long flight: start again rather than grow for ever.
-		found = _find_town(site)
+		found = gates.on_site(site, self) if gates != null else null
+		if found == null:
+			found = _find_town(site)
 		_towns[site] = found
 	return found
 
@@ -469,3 +473,20 @@ func _find_town(site: Vector2i) -> WayTown:
 		return null
 	town.height = maxf(total, water_level + 4.0) if lakes else total
 	return town
+
+
+# ---------------------------------------------------------------- gates to other worlds
+
+## About where a gate should stand, in metres around and along. WayGatePlan finds level, dry ground near there. Gates are
+## numbered from 0 near the start.
+func gate_home(number: int) -> Vector2:
+	return Vector2(0.0, WayGatePlan.FIRST + float(number) * gates.spacing)
+
+
+## The number of the gate whose home is nearest to a place, and the most there are (0 = no end to them).
+func gate_near(_around: float, along: float) -> int:
+	return first_along(roundi((along - WayGatePlan.FIRST) / gates.spacing))
+
+
+func gate_count() -> int:
+	return 0

@@ -65,6 +65,28 @@ when you touch it. Playing with a gamepad or the keys puts them away, and touchi
 Lakes, farmland, forests, desert, small towns and ringed villages change both along the Way and around it. The first
 run is slower while shaders compile, and spends a moment baking the distant trees, which are then kept for the next start.
 
+## Gates between the worlds
+
+Off to begin with. To turn them on, open `demo/demo.tscn` or `demo/ring.tscn`, pick `Way/Gates`, open its `settings` and tick `enabled`. All the worlds share those
+settings (`demo/gates.tres`), so once is enough.
+
+Then great stone rings stand on level ground, the first about 5.5 km from the start and a little to one side. In the opening you see the world on
+the other side. Fly in, and a tunnel of light takes you there. You come out of the gate there as you went into this one, just as fast. Going back brings you to the gate you
+left from. So far they join the Way and the Ringworld. You always arrive flying, and you can still fly through the ring itself.
+
+| Setting | What it does |
+| --- | --- |
+| `enabled` | Gates on or off |
+| `opening` | Metres across the opening |
+| `spacing` | About how far apart they are along the Way. On the Ringworld it is four times this |
+| `view_through` | Off: only light in the opening. It saves about 33 MB of graphics memory |
+| `trip_time` | The fewest seconds the tunnel lasts. It lasts longer if the world is not ready |
+| `gate_scene` | Your own gate instead of the ring |
+| `way_color`, `ring_color` | The rim's colour, by where the gate leads |
+
+What you see through a gate is a picture, taken with the seed and size the project comes with. With others, the land you arrive on looks different from it. To
+take the pictures again, run `godot --path . -s tools/make_gate_views.gd`.
+
 ## Options
 
 The same page opens from the title page and from the Escape menu. Changes count at once and are kept for next time,

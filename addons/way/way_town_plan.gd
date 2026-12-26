@@ -31,7 +31,7 @@ func build(shared: WaySettings, site: Vector2i) -> void:
 	var town: WayTown = _s.town_on(site)
 	if town != null and town.rings > 0:
 		WayVillagePlan.new().lay_out(self, town, _s)
-	elif town != null:
+	elif town != null and not town.is_gate:
 		_lay_out_town(town)
 	if farms and _s.farmland:
 		for j: int in _FARMS:

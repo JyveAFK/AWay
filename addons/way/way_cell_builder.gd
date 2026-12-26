@@ -86,6 +86,8 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			var farm: float = s.farm_cover(here.z, moist, warm, h, steep)
 			var town: WayTown = s.town_near(around, along) if has_towns else null
 			var spot: Vector3 = town.spot(around, along) if town != null else Vector3.ZERO
+			if town != null and town.is_gate:
+				spot.z = minf(spot.z * 4.0, 1.0) # Forest floor as far as there are trees, then grass.
 			forest *= (1.0 - farm) * (1.0 - spot.z)
 			farm *= 1.0 - spot.z
 			most_forest = maxf(most_forest, forest)
@@ -95,6 +97,8 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			normals[v] = (up - across * climb_x - Vector3(0.0, 0.0, climb_z)) * steep
 			colours[v] = Color(moist, forest, farm, warm)
 			uvs[v] = Vector2(0.0, around - counted_from)
+			if town != null and town.is_gate:
+				spot = Vector3.ZERO # Plain ground: no streets to paint.
 			spots[v * 4] = spot.x
 			spots[v * 4 + 1] = spot.y
 			spots[v * 4 + 2] = -spot.z if town != null and town.rings > 0 else spot.z # Below 0: a ringed village.
@@ -140,7 +144,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 	var far_moves: PackedByteArray = PackedByteArray() # Four 16-bit floats a point.
 	far_moves.resize(total * 8)
 	var most_drop: int = mini(key.x, MAX_EDGE_DROP) # Never coarser than a big cell.
-	if s.towns and most_drop > 0: # The coarser cells' points reach further than this one's.
+	if (s.towns or s.gates != null) and most_drop > 0: # The coarser cells' points reach further than this one's.
 		var wide: float = size * float(1 << most_drop)
 		s.keep_towns_near(Rect2(float(key.y >> most_drop) * wide, float(key.z >> most_drop) * wide, wide, wide))
 	for e: int in 4:

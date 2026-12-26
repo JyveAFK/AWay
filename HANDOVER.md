@@ -40,7 +40,7 @@ Words used here:
 | City buildings | Will come later from a building generator in another repo. **Jyve will find it and add it when ready**, so don't write one. |
 | Gravity | There must be an option for gravity to push out towards the walls. |
 | Light | Constant. No day and night. |
-| Gates to other worlds | Later, if at all, and perhaps not in this project. A note only. |
+| Gates to other worlds | Off by default. First step built: the Way and the Ringworld. Halcyon, arriving in the glider or on foot, and solid rings come next. |
 | Repo | This one, separate from TerrainTunnel. |
 
 ## How Jyve works

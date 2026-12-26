@@ -97,6 +97,8 @@ var physics: WayPhysics
 var towns: WayTowns
 ## Set by a WayCity under this one.
 var city: WayCity
+## The gates to other worlds. Set by a WayGates node under this one.
+var gates: WayGates
 ## The sounds, if there are any. Set by WaySound.
 var sound: WaySound
 
@@ -179,6 +181,10 @@ func _enter_tree() -> void:
 	if settings == null:
 		settings = WaySettings.new()
 	settings.endless = not end_cap
+	settings.gates = null
+	for child: Node in get_children(): # They level the land, so it has to know them before it is made.
+		if child is WayGates:
+			settings.gates = child.make_plan()
 	settings.prepare()
 	_radius = settings.radius()
 	_size = settings.cell_size()
@@ -239,6 +245,11 @@ func radius_of(p: Vector3) -> float:
 ## The scene position at this angle, distance from the centre line, and scene z.
 func point(angle: float, radius: float, z: float) -> Vector3:
 	return WayFrame.point(angle, radius, z, _centre)
+
+
+## The main way to go at this angle: down the Way, or round a ring.
+func ahead_at(_angle: float) -> Vector3:
+	return Vector3.BACK
 
 
 ## Ground height above the tube wall under a scene position.
