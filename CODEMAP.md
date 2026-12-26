@@ -30,7 +30,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - `WayPhysics`, also a child, pulls every RigidBody3D in the scene outwards and makes the ground solid near
   them and near characters, with the trees and buildings on it. It switches off Godot's own gravity. Ask
   `way.physics.gravity_at()` for the pull and `up_at()` for which way is up: both know about the city.
-- The city has its own gravity towards its hub (`WayCity.gravity_share()`). `WayPhysics` makes it solid, keeps that
+- The city has its own gravity (`WayCity.gravity_share()`, `down_at()`): along the Way towards its plinths from both ends, or towards a hub for
+  a city model that has no ends (`has_ends()`). `WayPhysics` makes it solid, keeps that
   where the city is, and carries along what is in it. Each physics frame: city, `WayPhysics`, then the bodies.
 - `WaySound`, also a child, works out each frame how loud the wind, the hum and the water are where the camera is.
   Flying things tell it their airspeed through the group `way_flyer`.
@@ -85,7 +86,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_models.gd` | Your own models: finding them by id, joining each into one mesh, carrying its materials over. | ModelOverride, `way_model.gdshader`; used by towns, trees, city, end cap |
 | `way_placeholders.gd` | The built-in buildings. | Used by the prop set |
 | `way_city.gd` | The floating city's size, place, movement, gravity, gap in the line, and which triangles are solid. Gives what is under its `Buildings` node its size, light and haze. Also runs in the editor. | World, `city/city.tscn` |
-| `way_city_placeholder.gd` | The stand-in city of boxes and rings. Also runs in the editor. | Called by the city, `way_city.gdshader` |
+| `way_city_towers.gd` | The giant city: long plinths round the centre line with towers on both ends, fine in front and coarse at the rear. One MultiMesh for each end, one mesh for plinths and bridges. Also runs in the editor. | Called by the city; `addons/floating_city/`, `way_city.gdshader` |
 | `way_physics.gd` | Gravity, solid ground near moving things, the solid city and what it carries, and moving those back with the world. | World, city, ground tile, solids |
 | `way_solids.gd` | The trees and buildings on a tile, as solid triangles. Runs on a worker thread. | Tree placer, town plan, `WayTreeModels.solid()`; used by the ground tile. A world of another shape has its own: `make_solids()` and `make_ground_tile()` |
 | `way_ground_tile.gd` | One square of solid ground and what stands on it, matching the drawn cells. Built on a worker thread. | Settings; same points and triangles as `way_cell_builder.gd`, keep in step |
@@ -148,7 +149,7 @@ Its light at the hub is `ring/way_ring_light.gd`.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
 - `way_model`, `way_model_two_sided` (your own models, with albedo, normal, roughness and emissive slots) and `way_model.gdshaderinc`
   (what those two share). `materials/way_building.tres` is a material with it, ready to fill in.
-- `way_water`, `way_building`, `way_city` (the placeholder city, with lit windows).
+- `way_water`, `way_building`, `way_city` (the floating city, with lit windows).
 - `way_cloud_march` (looks through the clouds, into a small image), `way_clouds` (puts that image in the scene,
   with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both),
   `way_cloud_far.gdshaderinc` (clouds painted on far land and lakes, included by the ground and the water).
@@ -177,7 +178,7 @@ again. It adds the Models dock to the editor.
 ## `city/`
 
 - `city.tscn`: the city, to be worked on by itself. No tool replaces it. Everything seen is under `Buildings`,
-  where `CityModel` is a ModelSlot holding the placeholder.
+  where `CityModel` is a ModelSlot holding `Towers`, the built-in city, with its settings.
 
 ## `demo/`
 
@@ -220,7 +221,7 @@ again. It adds the Models dock to the editor.
 | `camera_test.gd` | Level flight round the tube, crossing the centre line |
 | `autoplay_test.gd` | The flight by itself: when it starts, a smooth path that clears the land, water, trees and buildings, looking about, and only moving yourself ending it. `--width=90` for another size |
 | `controls_test.gd` | The onscreen controls and gamepads, with made-up touches and sticks |
-| `city_test.gd` | The city's size, parking, moving, following the world as it moves back, and the gap in the line |
+| `city_test.gd` | The city's size, its two ends on the same plinths, parking, moving, following the world as it moves back, and the gap in the line |
 | `physics_test.gd` | Gravity, landing, weightlessness, walking, swimming, moving back with the world, walking evenly in 50 and 90 km tubes, and falling, swimming and moving with the world in the 90 km one |
 | `open_start_test.gd` | Without the end cap: land, towns, trees, solid things, line and light go on behind the start |
 | `cap_test.gd` | The end cap stops you, the opening lets you in, the passage ends, balls stay inside, your own cap and chamber |
@@ -254,7 +255,7 @@ The twenty-two tests fail with an exit code. Untick "Use my models" in the Model
 - **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
 - **Your own models look or fit wrong:** `way_models.gd` and `way_model.gdshaderinc`, then `models_test.gd`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
-- **The city:** `city/city.tscn`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
+- **The city:** `city/city.tscn`, its looks and layout in `way_city_towers.gd`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.
 - **Gravity, things falling through the land:** `way_physics.gd`, then `physics_test.gd`. **Walking:** `demo/walker.gd`.
 - **The Ringworld:** its size in `way_ring_settings.gd`, its air in `ring_air()` in `way_light.gdshaderinc`, the far arch in `way_ring.gd`, walls and roof in `way_ring_walls.gd`, the ridge and walkway in `way_ring_settings.gd`, how near the walls you get in `_most_along()` and `ease_move()` in `way_ring.gd`, then `ring_test.gd`. What lives there is added by `tools/build_ring.gd`; then `ring_life_test.gd`.
 - **Halcyon, the wheel station:** its sizes and terraces in `way_wheel_settings.gd` and `way_wheel_profile.gd`, its colours in `way_wheel_ground.gdshader` and `way_wheel_hull.gdshader`, the hull's outline in `set_hull()` and what is solid in `find_nearest()` in `way_wheel_shape.gd`, moving about in `ease_move()` in `way_wheel.gd`, what stands where in `way_wheel_plan.gd`, what the houses look like in `way_wheel_shapes.gd`, where trees go in `way_wheel_tree_placer.gd`, then `wheel_test.gd`. What is solid underfoot in `way_wheel_ground_tile.gd` and `way_wheel_solids.gd`, what stops you in `stop_move()` in `way_wheel.gd`, then `wheel_life_test.gd`.

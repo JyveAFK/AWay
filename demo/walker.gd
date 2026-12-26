@@ -87,7 +87,7 @@ func _up(p: Vector3) -> Vector3:
 
 
 func _in_city(p: Vector3) -> bool:
-	return way.physics != null and way.physics.is_aboard(p)
+	return way.physics != null and way.physics.is_city_down(p)
 
 
 ## How far up walking may start. With no gravity there would be no coming down, so on the ground.
@@ -99,7 +99,7 @@ func _highest(p: Vector3) -> float:
 func _arrive() -> void:
 	_arriving = false
 	var up: Vector3 = up_direction
-	var far: float = 2.0 * way.radius_of(_from) if _in_city(_from) else (_from - global_position).length() + drop_height + 5.0
+	var far: float = 2.0 * (way.city.get_longest() if way.city.has_ends() else way.radius_of(_from)) if _in_city(_from) else (_from - global_position).length() + drop_height + 5.0
 	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_from, _from - up * far, way.physics.ground_layer, [get_rid()])
 	ray.hit_back_faces = false
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
@@ -120,7 +120,10 @@ func _face_up() -> void:
 		global_position += was * _TALL
 		_now += was * _TALL
 		_slack += was * (2.0 * eye_height - _TALL)
-	global_basis = WayFrame.basis_at(way.angle_of(global_position) + (0.0 if up_direction.dot(way.up_at(global_position)) > 0.0 else PI))
+	if absf(up_direction.z) > 0.001: # In a city whose streets face along the Way: turned no more than it takes.
+		global_basis = (Basis(Quaternion(global_basis.y.normalized(), up_direction)) * global_basis).orthonormalized()
+	else:
+		global_basis = WayFrame.basis_at(way.angle_of(global_position) + (0.0 if up_direction.dot(way.up_at(global_position)) > 0.0 else PI))
 
 
 func _physics_process(delta: float) -> void:

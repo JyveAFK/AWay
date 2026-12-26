@@ -3,7 +3,7 @@ extends Node3D
 ## Gravity that pulls out towards the walls, and solid ground, trees, buildings and city. Put it
 ## under a WayWorld.
 ##
-## A WayCity has its own gravity, towards its hub: gravity_at() and up_at() know about both.
+## A WayCity has its own gravity, towards its plinths or its hub: gravity_at() and up_at() know about both.
 ##
 ## Every RigidBody3D in the scene is pulled by itself: just add it, anywhere. Its mass, gravity_scale
 ## and damping work as usual. A CharacterBody3D gets solid ground too, but moves itself: add
@@ -125,25 +125,38 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- public helpers
 
 ## The pull at a scene position, in metres per second, per second: straight away from the centre line,
-## or straight towards it among the city's towers.
+## or the city's among its towers.
 func gravity_at(p: Vector3) -> Vector3:
-	return -_way.up_at(p, Vector3.ZERO) * _pull_out(p) if gravity else Vector3.ZERO
+	return _pull(p) if gravity else Vector3.ZERO
 
 
-## Up for someone standing at a scene position: towards the centre line, or away from it among the
-## city's towers. The same with gravity off. It turns right over where the two pulls meet.
+## Up for someone standing at a scene position: towards the centre line, or away from what the city's
+## towers stand on. The same with gravity off. With a city round a hub it turns right over where the two pulls meet.
 func up_at(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
-	return _way.up_at(p, fallback) * (-1.0 if _pull_out(p) < 0.0 else 1.0)
+	var up: Vector3 = _way.up_at(p, fallback)
+	var pull: Vector3 = _pull(p)
+	if _way.city != null and _way.city.has_ends() and _find_city_share(p) > 0.0:
+		return -pull.normalized() if pull.length() > 0.001 else up
+	return -up if pull.dot(up) > 0.0 else up
 
 
-## The pull away from the centre line, gravity on or off. Below 0 = the city pulls inwards.
-func _pull_out(p: Vector3) -> float:
+## The Way's pull and the city's together, gravity on or off.
+func _pull(p: Vector3) -> Vector3:
 	var r: float = _way.radius_of(p)
 	var out: float = strength * (smoothstep(0.0, fade_radius, r) if fade_radius > 0.0 else 1.0) * _way.get_pull_share(p)
+	var pull: Vector3 = -_way.up_at(p, Vector3.ZERO) * out
+	var share: float = _find_city_share(p)
+	return pull.lerp(_way.city.down_at(p) * _way.city.gravity_strength, share) if share > 0.0 else pull
+
+
+func _find_city_share(p: Vector3) -> float:
 	var city: WayCity = _way.city
-	if city == null or not city.visible or city.gravity_strength <= 0.0:
-		return out
-	return lerpf(out, -city.gravity_strength, city.gravity_share(p))
+	return city.gravity_share(p) if city != null and city.visible and city.gravity_strength > 0.0 else 0.0
+
+
+## True where the city's own gravity decides which way is down.
+func is_city_down(p: Vector3) -> bool:
+	return is_aboard(p) and (not _way.city.has_ends() or _find_city_share(p) > 0.5)
 
 
 ## True in the city's surroundings, where things are carried along with it. A velocity there counts
@@ -302,7 +315,7 @@ func _make_city() -> void:
 		return
 	_city_body = _make_body()
 	add_child(_city_body)
-	_city_task = WorkerThreadPool.add_task(WaySolids.split.bind(faces, _city.size, _city_pieces), true, "Way solid city")
+	_city_task = WorkerThreadPool.add_task(WaySolids.split.bind(faces, _city.get_longest() * 2.0, _city_pieces), true, "Way solid city")
 
 
 func _drop_city() -> void:

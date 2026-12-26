@@ -89,7 +89,7 @@ func _find_gravity(p: Vector3) -> String:
 	if way.physics == null:
 		return "no gravity node"
 	return "gravity %s, %.1f here%s   solid ground: %d squares" % ["on" if way.physics.gravity else "off (weightless)",
-		way.physics.gravity_at(p).length(), " (the city's)" if way.physics.up_at(p).dot(way.up_at(p)) < 0.0 else "", way.physics.get_tile_count()]
+		way.physics.gravity_at(p).length(), " (the city's)" if way.physics.is_city_down(p) else "", way.physics.get_tile_count()]
 
 
 func _find_city(p: Vector3) -> String:

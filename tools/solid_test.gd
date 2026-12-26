@@ -254,23 +254,53 @@ func _in_city(angle: float, radius: float, z: float) -> Vector3:
 	return _way.point(angle, radius, _city.along - _way.get_origin() + z)
 
 
+## Scene position over a place in one end's flat plan, this many metres above the street.
+func _over(end: int, p: Vector3, above: float) -> Vector3:
+	return _city.global_position + _towers()._stand(end) * (p + Vector3.UP * above)
+
+
+func _towers() -> WayCityTowers:
+	return _city.get_node("Buildings/CityModel/Towers")
+
+
+## Open places in the middles of the plinths.
+func _squares(end: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for node: CityNodeData in _towers()._plan(end).nodes.values():
+		out.append(node.world_position)
+	return out
+
+
+## Metres above the streets of an end.
+func _above(end: int, p: Vector3) -> float:
+	return (_towers()._stand(end).affine_inverse() * (p - _city.global_position)).y
+
+
 func _test_city_pull() -> void:
 	var right: bool = true
 	for k: int in 12:
-		for r: float in [131.0, 300.0, 499.0]:
-			var p: Vector3 = _in_city(TAU * k / 12.0, r, -450.0 + 80.0 * k)
-			right = right and _physics.gravity_at(p).distance_to(_way.up_at(p) * 9.8) < 0.01 and _physics.up_at(p).dot(_way.up_at(p)) < -0.99
-	_check("among the towers it pulls to the hub at 9.8, and up is away from it", right)
+		for r: float in [30.0, 300.0, 499.0]:
+			for z: float in [270.0, 285.0, 500.0, 900.0]:
+				for side: float in [1.0, -1.0]:
+					var p: Vector3 = _in_city(TAU * k / 12.0, r, z * side)
+					right = right and _physics.gravity_at(p).distance_to(Vector3(0.0, 0.0, -9.8 * side)) < 0.05 and _physics.up_at(p).dot(Vector3(0.0, 0.0, side)) > 0.99
+	_check("on both ends it pulls along the Way to the plinths at 9.8, and up is away from them", right)
+	var clear: Vector3 = _in_city(1.0, 700.0, 400.0)
+	var past: Vector3 = _in_city(1.0, 300.0, 1900.0)
+	var beside: Vector3 = _in_city(1.0, 510.0, 0.0)
+	var own: bool = true
+	for p: Vector3 in [clear, past, beside]:
+		own = own and _physics.gravity_at(p).dot(_way.up_at(p)) < 0.0 and _physics.gravity_at(p).z == 0.0 and _physics.up_at(p).dot(_way.up_at(p)) > 0.99
+	_check("beside the towers, past the tips and beside the plinths it is the Way's", own)
+	var least: float = INF
 	var turns: float = 0.0
-	for r: int in range(500, 700):
-		if _physics.up_at(_in_city(1.0, r, 0.0)).dot(_way.up_at(_in_city(1.0, r, 0.0))) < 0.0:
-			turns = r
-	_check("the pull turns round %.0f m out" % turns, turns > 520.0 and turns < 600.0)
-	var clear: Vector3 = _in_city(1.0, 700.0, 0.0)
-	var past: Vector3 = _in_city(1.0, 300.0, 700.0)
-	var inside: Vector3 = _in_city(1.0, 80.0, 0.0)
-	_check("past the towers, past the ends and in the hole it is the Way's: %.2f, %.2f, %.2f" % [_physics.gravity_at(clear).length(), _physics.gravity_at(past).length(), _physics.gravity_at(inside).length()],
-		_physics.gravity_at(clear).dot(clear) > 0.0 and _physics.gravity_at(past).dot(_way.up_at(past)) < 0.0 and _physics.gravity_at(inside).length() < 0.2)
+	var up: Vector3 = _physics.up_at(_in_city(1.0, 400.0, -300.0))
+	for z: int in range(-300, 301):
+		var now: Vector3 = _physics.up_at(_in_city(1.0, 400.0, z))
+		turns = maxf(turns, up.angle_to(now))
+		up = now
+		least = minf(least, up.length())
+	_check("between the ends up turns over bit by bit, %.0f degrees in a metre at most" % rad_to_deg(turns), turns < deg_to_rad(25.0) and least > 0.99)
 	_physics.gravity = false
 	_check("gravity off is weightless there too", _physics.gravity_at(_in_city(1.0, 300.0, 0.0)) == Vector3.ZERO)
 	_physics.gravity = true
@@ -284,56 +314,64 @@ func _test_city_walk() -> void:
 	while _physics.is_waiting_at(_probe.global_position):
 		await physics_frame
 	print("(city solid %d ms after the start of this step)" % (Time.get_ticks_msec() - from))
-	var worst: float = 0.0
-	var walked: float = 0.0
-	for k: int in 8:
-		await _land(_in_city(TAU * k / 8.0, 520.0, -400.0 + 100.0 * k))
-		_check("lands %.1f m from the centre line, feet to the hub" % _way.radius_of(_walker.global_position),
-			_walker.is_on_floor() and _walker.global_basis.y.dot(_way.up_at(_walker.global_position)) < -0.99)
-		var before: Vector3 = _walker.global_position
-		for i: int in 60 * 15:
+	for end: int in 2:
+		var worst: float = 0.0
+		var walked: float = 0.0
+		var called: String = ["front", "rear"][end]
+		var upright: bool = true
+		for square: Vector3 in _squares(end).slice(0, 4):
+			await _land(_over(end, square, 150.0))
+			for i: int in 30: # For the eyes to catch up.
+				await _step(Vector2.ZERO)
+				await process_frame
+			var above: float = _above(end, _walker.global_position)
+			_check("%s: lands %.2f m above the street, feet to the plinth, eyes %.2f m up" % [called, above, _above(end, _camera.global_position) - above],
+				_walker.is_on_floor() and absf(above) < 0.2 and absf(_walker.global_basis.y.z) > 0.99 and absf(_above(end, _camera.global_position) - above - 1.7) < 0.4)
+			var before: Vector3 = _walker.global_position
+			for i: int in 60 * 12:
+				await _step(Vector2(0.0, 1.0))
+				if i % 180 == 0:
+					_turn_view(1.3)
+				if i % 200 == 100:
+					await _step(Vector2(0.0, 1.0), true)
+				walked = maxf(walked, _walker.global_position.distance_to(before))
+				if absf(_walker.up_direction.z) > 0.99:
+					worst = maxf(worst, -_above(end, _walker.global_position))
+				upright = upright and _walker.global_basis.y.dot(_walker.up_direction) > 0.99
+			_camera.set_walking(false)
+		_check("%s: walks and jumps about, up to %.0f m, never in the plinth (%.2f m)" % [called, walked, worst], walked > 15.0 and worst < 0.2 and upright)
+		# Over a bridge, from one plinth's street to the next one's.
+		var plan: CityLayoutBlueprint = _towers()._plan(end)
+		var a: CityNodeData = plan.nodes[plan.links[0][0]]
+		var b: CityNodeData = plan.nodes[plan.links[0][1]]
+		var to: Vector3 = b.to_world(b.attachments[a.key])
+		await _land(_over(end, a.to_world(a.attachments[b.key]), 3.0))
+		var nearest: float = INF
+		for i: int in 60 * 30:
+			var way_there: Vector3 = _over(end, to, 0.0) - _walker.global_position
+			nearest = minf(nearest, way_there.length())
+			if nearest < 2.0:
+				break
+			_camera.global_basis = Basis.looking_at(way_there.slide(_walker.up_direction).normalized(), _walker.up_direction)
 			await _step(Vector2(0.0, 1.0))
-			if i % 180 == 0:
-				_turn_view(1.3)
-			if i % 200 == 100:
-				await _step(Vector2(0.0, 1.0), true)
-			walked = maxf(walked, _walker.global_position.distance_to(before))
-			worst = maxf(worst, 129.0 - _way.radius_of(_walker.global_position))
+		_check("%s: crosses a bridge to the next plinth (%.1f m short)" % [called, nearest], nearest < 2.0)
 		_camera.set_walking(false)
-	_check("walks and jumps about, up to %.0f m, never inside the hub (%.2f m)" % [walked, worst], walked > 15.0 and worst < 0.2)
-	# All the way round between two rows of towers, on a street near the end where they are low.
-	await _land(_in_city(0.0, 140.0, -475.0))
-	var turned: float = 0.0
-	var last: float = _way.angle_of(_walker.global_position)
-	var fell: bool = false
-	for i: int in 60 * 60:
-		var p: Vector3 = _walker.global_position
-		_camera.global_basis = Basis.looking_at(Vector3(p.y, -p.x, 0.0).normalized() + Vector3(0.0, 0.0, -475.0 - (p.z + _way.get_origin() - _city.along)) * 0.1, _walker.up_direction)
-		await _step(Vector2(0.0, 4.0))
-		var now: float = _way.angle_of(_walker.global_position)
-		turned += angle_difference(last, now)
-		last = now
-		fell = fell or _way.radius_of(_walker.global_position) < 128.0
-	_check("runs %.1f times round the hub in a minute" % (absf(turned) / TAU), absf(turned) > TAU and not fell)
-	_check("the camera is upright, 1.7 m up (%.2f)" % (_way.radius_of(_camera.global_position) - _way.radius_of(_walker.global_position)),
-		absf(_way.radius_of(_camera.global_position) - _way.radius_of(_walker.global_position) - 1.7) < 0.4)
-	_camera.set_walking(false)
 	var ball: RigidBody3D = _balls.throw()
-	ball.global_position = _in_city(0.3, 400.0, -475.0)
+	ball.global_position = _over(1, _squares(1)[0], 100.0)
 	ball.linear_velocity = Vector3.ZERO
 	for i: int in 60 * 20:
 		await physics_frame
-	_check("a ball falls to the hub and stays (%.1f m from the line)" % _way.radius_of(ball.global_position), _way.radius_of(ball.global_position) > 129.0 and _way.radius_of(ball.global_position) < 160.0)
+	_check("a ball falls to the rear's streets and stays (%.1f m above)" % _above(1, ball.global_position), absf(_above(1, ball.global_position)) < 1.5)
 	ball.queue_free()
 
 
 func _test_city_moving() -> void:
-	await _land(_in_city(0.5, 140.0, -475.0))
+	await _land(_over(0, _squares(0)[0], 20.0))
 	for i: int in 60:
 		await _step(Vector2.ZERO)
 	var ball: RigidBody3D = _balls.throw()
 	ball.angular_damp = 20.0
-	ball.global_position = _in_city(0.52, 140.0, -475.0)
+	ball.global_position = _over(0, _squares(0)[0] + Vector3(2.0, 0.0, 0.0), 1.0)
 	ball.linear_velocity = Vector3.ZERO
 	for i: int in 600:
 		await _step(Vector2.ZERO)
@@ -372,24 +410,24 @@ func _test_city_leaving() -> void:
 	_city.moving = true
 	await physics_frame
 	await physics_frame
-	await _land(_in_city(2.0, 530.0, 0.0))
-	# Shot up past the towers: turns over once, and falls to the land with the city's speed.
-	_walker.velocity = _walker.up_direction * 70.0
-	_walker.global_position = _in_city(2.0, 510.0, 0.0)
+	await _land(_over(0, _squares(0)[0], 20.0))
+	# Off the edge of a plinth, outwards: up turns over once, and it falls to the land with the city's speed.
+	_walker.global_position = _in_city(2.0, 510.0, 300.0)
+	_walker.velocity = -_way.up_at(_walker.global_position) * 40.0
 	var flips: int = 0
 	var jolt: float = 0.0
 	var up: Vector3 = _walker.up_direction
 	var head: Vector3 = _camera.global_position
 	for i: int in 60 * 8:
 		await _step(Vector2.ZERO)
-		if up.dot(_walker.up_direction) < 0.0:
+		if (absf(up.z) > 0.5) != (absf(_walker.up_direction.z) > 0.5):
 			flips += 1
 		if i > 5:
 			jolt = maxf(jolt, (_camera.global_position - head).length())
 		head = _camera.global_position
 		up = _walker.up_direction
-	_check("leaves past the towers: turns over once (%d), now %.0f m out and falling, still going along at %.1f m/s, eyes never jump (%.2f m a frame)" % [flips, _way.radius_of(_walker.global_position), _walker.velocity.z, jolt],
-		flips == 1 and _way.radius_of(_walker.global_position) > 700.0 and absf(_walker.velocity.z - 40.0) < 1.0 and _walker.up_direction.dot(_way.up_at(_walker.global_position)) > 0.99 and jolt < 2.5)
+	_check("steps off the edge: turns over once (%d), now %.0f m out and falling, going along at %.1f m/s of the city's 40, eyes never jump (%.2f m a frame)" % [flips, _way.radius_of(_walker.global_position), _walker.velocity.z, jolt],
+		flips == 1 and _way.radius_of(_walker.global_position) > 700.0 and _walker.velocity.z > 15.0 and _walker.velocity.z < 40.5 and _walker.up_direction.dot(_way.up_at(_walker.global_position)) > 0.99 and jolt < 2.5)
 	_camera.set_walking(false)
 	_city.moving = false
 	_city.solid = false
@@ -397,7 +435,8 @@ func _test_city_leaving() -> void:
 	await physics_frame
 	await physics_frame
 	await physics_frame
-	_check("solid off: nothing in the way", _ray(_in_city(0.0, 600.0, 0.0), _in_city(0.0, 0.0, 0.0)).is_empty())
+	var plinth: float = _way.angle_of(_over(0, _squares(0)[0], 0.0))
+	_check("solid off: nothing in the way", _ray(_in_city(plinth, 600.0, 0.0), _in_city(plinth, 0.0, 0.0)).is_empty())
 	_city.solid = true
 	_city.size = 3000.0
 	var from: int = Time.get_ticks_msec()
@@ -406,5 +445,5 @@ func _test_city_leaving() -> void:
 	while _physics.is_waiting_at(_in_city(0.0, 400.0, 0.0)):
 		await physics_frame
 	print("(3 km city solid in %d ms)" % (Time.get_ticks_msec() - from))
-	var hit: Dictionary = _ray(_in_city(0.1, 1700.0, -1460.0), _in_city(0.1, 0.0, -1460.0))
-	_check("made bigger, it is solid at its new size", not hit.is_empty() and _way.radius_of(hit.position) > 380.0)
+	var hit: Dictionary = _ray(_in_city(plinth, 1700.0, 0.0), _in_city(plinth, 0.0, 0.0))
+	_check("made bigger, it is solid at its new size", not hit.is_empty() and _way.radius_of(hit.position) > 1200.0 and _way.radius_of(hit.position) < 1501.0)

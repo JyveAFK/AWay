@@ -4,20 +4,21 @@ extends Node3D
 ## The floating city on the centre line: where it is, how big, whether it moves, and its gravity. Put its scene
 ## (city/city.tscn) under a WayWorld.
 ##
-## Everything you see is under the Buildings node, so other buildings can replace the placeholder
+## Everything you see is under the Buildings node, so other buildings can replace the built-in towers
 ## there. The city's origin is on the centre line at its middle, Z runs down the Way, 1 unit = 1 metre.
 ## A node directly under Buildings that has fit_city(size: float) is called with the size, and again
 ## whenever it changes. ShaderMaterials found under Buildings get the Way's light and haze.
 ##
-## With a WayPhysics in the Way, the city is solid and has gravity of its own towards the hub in its
-## middle, and everything in that gravity is carried along when the city moves.
+## With a WayPhysics in the Way, the city is solid and has gravity of its own, and everything in that is carried along when
+## the city moves. A node directly under Buildings, or in CityModel, that has get_city_ends() -> Vector4 (see WayCityTowers) makes
+## it a city of two ends: down is along the Way, towards the plinths, from either end. Any other city pulls towards the hub in its middle.
 ## Your ModelOverride model (id city) takes the place of what is under Buildings/CityModel. Without a
 ## fit_city() of its own it is scaled to the size.
 ##
 ## What is solid is every mesh under Buildings, except in a node directly under it that has collision
 ## objects of its own, or a method get_solid_faces() -> PackedVector3Array (triangles, in its own space).
 
-## Metres across the city, from tip to tip. The placeholder is as long as it is wide.
+## Metres across the city. The built-in one is longer than that, and all of it grows with this.
 @export_range(100.0, 6000.0, 10.0) var size: float = 1000.0:
 	set(value):
 		size = value
@@ -35,12 +36,12 @@ extends Node3D
 @export_group("Gravity and solid")
 ## Off = you can fly through it. Set it before the start, or call fit() after.
 @export var solid: bool = true
-## The city's own pull towards its hub, in metres per second, per second. 9.8 = Earth. 0 = none: only
+## The city's own pull, towards its plinths or its hub, in metres per second, per second. 9.8 = Earth. 0 = none: only
 ## the Way's own, very weak here, which pulls outwards.
 @export_range(0.0, 50.0, 0.1) var gravity_strength: float = 9.8
 ## Metres past the tallest tower, and past each end, over which the city's gravity gives way to the Way's.
 @export_range(1.0, 2000.0, 1.0) var gravity_reach: float = 100.0
-## Radius of the hub you stand on, as a share of the city's size. Inside it there is no city gravity.
+## Radius of the hub you stand on, as a share of the city's size, for a city that pulls towards its middle. Inside it there is no city gravity.
 @export_range(0.0, 0.5, 0.005) var hub_radius: float = 0.13
 
 @export_group("Centre line")
@@ -48,15 +49,17 @@ extends Node3D
 @export_range(0.0, 1.0) var line_dimming: float = 1.0
 ## Metres over which the line fades out at each end of the city.
 @export_range(0.0, 5000.0, 10.0) var line_fade: float = 300.0
-## Length of the dimmed part in metres, without the fades. 0 = as long as the city is wide.
+## Length of the dimmed part in metres, without the fades. 0 = as long as the city: the built-in one's giants aside.
 @export_range(0.0, 20000.0, 10.0) var line_gap_length: float = 0.0
 
 ## Goes up each time the buildings change, so that WayPhysics makes them solid again.
 var fitted: int = 0
 
+const _TURN: float = 0.25 # From the ends of the plinths inwards, as a share of half their length: where the city's gravity ends.
 const _HULL: float = 0.75 # The hub's gravity ends this far in, as a share of its radius.
 
 var _way: WayWorld
+var _ends: Vector4 = Vector4.ZERO # See WayCityTowers.get_city_ends(). 0 = a city with a hub.
 var _before: float = 0.0 # Along, one physics frame ago.
 
 
@@ -106,7 +109,7 @@ func _process(_delta: float) -> void:
 
 
 func _keep_in() -> void:
-	along = maxf(along, _way.get_first_along(size * 0.5)) # Not into the end cap.
+	along = maxf(along, _way.get_first_along(_ends.w if has_ends() else size * 0.5)) # Not into the end cap.
 
 
 ## Puts the city, and the gap in the line, where along says, smoothly between physics frames. The world moves back before this runs
@@ -118,7 +121,7 @@ func _place() -> void:
 		shown = lerpf(_before, along, Engine.get_physics_interpolation_fraction())
 	var centre: Vector2 = _way.get_centre()
 	position = Vector3(centre.x, centre.y, shown - _way.get_origin())
-	var gap: float = line_gap_length if line_gap_length > 0.0 else size
+	var gap: float = line_gap_length if line_gap_length > 0.0 else (_ends.y * 2.0 if has_ends() else size)
 	_way.set_line_gap(shown, gap * 0.5, line_fade, line_dimming if visible else 0.0)
 
 
@@ -128,15 +131,34 @@ func get_velocity() -> float:
 
 
 ## How much of the gravity at a scene position is the city's: 1 among the towers, 0 far away and in
-## the hole through the hub. The rest is the Way's.
+## the hole through the hub, or beside the plinths. The rest is the Way's.
 func gravity_share(p: Vector3) -> float:
+	if has_ends(): # None in the middle of the plinths, all of it from just under the streets on.
+		return field_at(p) * smoothstep(_ends.x * (1.0 - _TURN), _ends.x * (1.0 - _TURN * 0.3), absf(_way.get_along(p) - along))
 	var hub: float = hub_radius * size
 	return field_at(p) * (smoothstep(hub * _HULL, hub * (_HULL + 1.0) * 0.5, _way.radius_of(p)) if hub > 0.0 else 1.0)
 
 
+## True for a city with streets on two ends, false for one round a hub.
+func has_ends() -> bool:
+	return _ends.x > 0.0
+
+
+## Which way the city's gravity pulls at a scene position.
+func down_at(p: Vector3) -> Vector3:
+	return Vector3(0.0, 0.0, -1.0 if _way.get_along(p) > along else 1.0) if has_ends() else _way.up_at(p, Vector3.ZERO)
+
+
+## Metres from the city's middle to the furthest tip.
+func get_longest() -> float:
+	return maxf(_ends.z, _ends.w) if has_ends() else size * 0.5
+
+
 ## How far a scene position is into the city's surroundings: 1 anywhere in the city, 0 outside.
 func field_at(p: Vector3) -> float:
-	var out: Vector2 = Vector2(_way.radius_of(p), absf(_way.get_along(p) - along)) - Vector2.ONE * size * 0.5
+	var ahead: float = _way.get_along(p) - along
+	var long: float = size * 0.5 if not has_ends() else (_ends.z if ahead > 0.0 else _ends.w)
+	var out: Vector2 = Vector2(_way.radius_of(p) - size * 0.5, absf(ahead) - long)
 	return 1.0 - smoothstep(0.0, gravity_reach, out.max(Vector2.ZERO).length())
 
 
@@ -190,10 +212,13 @@ func fit() -> void:
 	if buildings == null:
 		push_warning("WayCity: there is no Buildings node in the city.")
 		return
+	_ends = Vector4.ZERO
 	for child: Node in _parts(buildings):
 		var script: Script = child.get_script()
 		if child.has_method("fit_city") and (not Engine.is_editor_hint() or (script != null and script.is_tool())):
 			child.call("fit_city", size)
+			if child.has_method("get_city_ends"):
+				_ends = child.call("get_city_ends")
 	if _way != null:
 		for child: Node in buildings.get_children():
 			if child is ModelSlot and child.bolIsOverride:
