@@ -14,6 +14,7 @@ var farms: bool = true
 var widest: float = 0.0 ## Metres a building or tree reaches out from its middle, at most.
 var tallest: float = 0.0 ## Metres.
 
+var _plinths: Dictionary = {} # Vector2i -> the plinths of the village there by tile: Vector2i -> PackedVector3Array.
 var _sites: Dictionary = {} # Vector2i -> its buildings by tile: Vector2i -> Array of [kind and mesh, place in the site].
 
 
@@ -82,6 +83,8 @@ func gather(s: WaySettings, tile: Vector2i, size: float, finest: int, shared: Wa
 				if not _sites.has(site):
 					_lay_out(shared, site, size)
 				var stands: Transform3D = _from_tile((float(a) + 0.5) * site_size / radius - angle, radius, (float(l) + 0.5) * site_size - start_along)
+				if (_plinths[site] as Dictionary).has(tile):
+					out.append_array(stands * (_plinths[site][tile] as PackedVector3Array))
 				for placed: Array in (_sites[site] as Dictionary).get(tile, []):
 					var which: Vector2i = placed[0]
 					out.append_array(stands * (placed[1] as Transform3D) * (buildings[which.x][which.y] as PackedVector3Array))
@@ -115,8 +118,34 @@ func _lay_out(shared: WaySettings, site: Vector2i, size: float) -> void:
 				by_tile[tile] = []
 			by_tile[tile].append([key, place])
 	if _sites.size() >= _MOST_SITES:
-		_sites.erase(_sites.keys()[0])
+		var oldest: Vector2i = _sites.keys()[0]
+		_sites.erase(oldest)
+		_plinths.erase(oldest)
 	_sites[site] = by_tile
+	_plinths[site] = _sort_plinths(plan, middle_around, middle_along, radius, size, tiles_around)
+
+
+## A village's plinths and bridges, each triangle in every tile it reaches into: they are larger than buildings.
+func _sort_plinths(plan: WayTownPlan, middle_around: float, middle_along: float, radius: float, size: float, tiles_around: int) -> Dictionary:
+	var by_tile: Dictionary = {}
+	if plan.plinths.is_empty():
+		return by_tile
+	var points: PackedVector3Array = plan.plinths[Mesh.ARRAY_VERTEX]
+	for f: int in range(0, points.size(), 3):
+		var corners: PackedVector3Array = PackedVector3Array()
+		var room: Rect2 = Rect2()
+		for k: int in 3:
+			var p: Vector3 = points[f + k] + plan.plinths_at
+			corners.append(p)
+			var at: Vector2 = Vector2(WayFrame.angle_of(p - Vector3(0.0, radius, 0.0)) * radius, p.z)
+			room = Rect2(at, Vector2.ZERO) if k == 0 else room.expand(at)
+		for l: int in range(floori((middle_along + room.position.y) / size), floori((middle_along + room.end.y) / size) + 1):
+			for a: int in range(floori((middle_around + room.position.x) / size), floori((middle_around + room.end.x) / size) + 1):
+				var tile: Vector2i = Vector2i(posmod(a, tiles_around), l)
+				if not by_tile.has(tile):
+					by_tile[tile] = PackedVector3Array()
+				by_tile[tile].append_array(corners)
+	return by_tile
 
 
 ## One place from a MultiMesh buffer.

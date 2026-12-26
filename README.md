@@ -62,7 +62,7 @@ when you touch it. Playing with a gamepad or the keys puts them away, and touchi
 | Y, X | Walk or fly, glide |
 | Start | The menu. In menus the D-pad moves, A presses and B goes back |
 
-Lakes, farmland, forests, desert and small towns change both along the Way and around it. The first
+Lakes, farmland, forests, desert, small towns and ringed villages change both along the Way and around it. The first
 run is slower while shaders compile, and spends a moment baking the distant trees, which are then kept for the next start.
 
 ## Options
@@ -95,7 +95,7 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 
 | Id | How to make it, in metres |
 | --- | --- |
-| `town/cottage`, `town/house`, `town/block`, `town/landmark` | Origin on the ground in the middle, front facing +Z. A plot is about 14 wide and 13 deep. Blocks are drawn 0.8 to 1.5 times as tall as you make them |
+| `town/cottage`, `town/house`, `town/block`, `town/landmark` | Origin on the ground in the middle, front facing +Z. A plot is about 14 wide and 13 deep. Blocks are drawn 0.8 to 1.5 times as tall as you make them. Plots in ringed villages are tighter: cottage 10 x 10, house 15 x 10, block 15 x 15 |
 | `farm/house`, `farm/barn`, `farm/silo`, `farm/shed` | The same, without the plot |
 | `tree/conifer`, `tree/broadleaf`, `tree/palm` | Any size, as it is made to fit `tree_height`. One of each. Distant ones are baked from it |
 | `wheel/villa`, `wheel/terrace`, `wheel/flats`, `wheel/tower`, `wheel/farmhouse`, `wheel/barn`, `wheel/greenhouse`, `wheel/pavilion` | Halcyon's. Like the towns', front facing the river. At most, along the front and back from it: villa 20 x 14, terrace 44 x 14, flats 44 x 16, tower 18 x 16, farmhouse 16 x 12, barn 24 x 12, greenhouse 26 x 9, pavilion 10 x 10. The ground can be up to 5 lower at a corner, so give them foundations |
@@ -137,6 +137,8 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `farmland`, `settled_share`, `settled_smoothing` | Farms on or off, how much land is farmed, how flat it is |
 | | `field_width`, `field_length` | Size of the fields |
 | | `towns`, `town_spacing`, `town_chance`, `town_radius` | Towns on or off, how many, how big |
+| | `village_share`, `village_rings` | How many of the towns are ringed villages, from 0 to 1 (0.5 is half), and the fewest and most rings they have |
+| | `village_gap`, `plinth_height` | Metres of ground between a village's plinths, and how high the plinths are |
 | `Way` | `end_cap` | Off: no cap or passage, and the Way goes on for ever both ways. The title page sets it too |
 | | `view_distance` | How far you see. The main speed setting, with `lod_distance` |
 | | `haze_distance`, `haze_curve`, `haze_color` | How soon the haze takes over, and its colour |
@@ -154,6 +156,7 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `cache_impostors` | Keep the baked cards on disk, in `user://way_cache`, so the next start is quicker. They are baked again by themselves when a tree or its settings change, and the folder is safe to delete. A tree with your own shader is baked at every start |
 | | `conifer_mesh`, `broadleaf_mesh`, `palm_mesh` | Your own trees, 1 unit tall, if they should be in the project |
 | `Way/Towns` | `prop_set` | Your own buildings, if they should be in the project: a `WayPropSet` with a list for each kind |
+| | `plinth_material` | Your own stone for the villages' plinths and bridges, such as a copy of `addons/way/materials/way_building.tres` with your textures. Set its `vertex_colors` to 0 to lose the built-in colours |
 | | `model_material`, `model_lods` | The material for your own models that have no texture, and simpler versions of them far away |
 | | `draw_distance`, `farmsteads` | How far away buildings are drawn, and farms among the fields |
 | `Way/Trees`, `Way/Towns` | `tree_shadows`, `building_shadows` | Off by default, as they are costly. The `Sun` needs shadows on too |

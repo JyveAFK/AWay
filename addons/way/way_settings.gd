@@ -107,7 +107,15 @@ extends Resource
 @export_range(1500.0, 20000.0) var town_spacing: float = 3500.0
 ## Share of the sites used, where the land suits a town.
 @export_range(0.0, 1.0) var town_chance: float = 0.85
-## Smallest and largest town, in metres from the middle to the edge.
+## Share of the towns that are ringed villages: plinths in rings round a square, with the ground in the gaps between them.
+@export_range(0.0, 1.0) var village_share: float = 0.5
+## Fewest and most rings of plinths in a village.
+@export var village_rings: Vector2i = Vector2i(1, 3)
+## Metres of ground between the plinths.
+@export_range(3.0, 12.0) var village_gap: float = 6.0
+## Metres from the ground to the top of the plinths.
+@export_range(0.3, 2.0) var plinth_height: float = 1.0
+## Smallest and largest of the other towns, in metres from the middle to the edge.
 @export var town_radius: Vector2 = Vector2(150.0, 320.0)
 ## Metres from one street to the next, both ways.
 @export var town_block: Vector2 = Vector2(66.0, 46.0)
@@ -431,8 +439,15 @@ func _find_town(site: Vector2i) -> WayTown:
 	town.around = (float(site.x) + 0.35 + 0.3 * WayHash.unit(site.x, site.y, seed + 41)) * size
 	town.along = (float(site.y) + 0.35 + 0.3 * WayHash.unit(site.x, site.y, seed + 42)) * size
 	# Room for the levelled edge inside the site, so neighbouring sites never meet.
-	town.radius = minf(lerpf(town_radius.x, town_radius.y, WayHash.unit(site.x, site.y, seed + 43)), size * 0.33 / WayTown.LEVEL_END)
+	var most: float = size * 0.33 / WayTown.LEVEL_END
+	town.radius = minf(lerpf(town_radius.x, town_radius.y, WayHash.unit(site.x, site.y, seed + 43)), most)
 	town.turn = WayHash.unit(site.x, site.y, seed + 44) * PI
+	if WayHash.unit(site.x, site.y, seed + 45) < village_share:
+		var fewest: int = maxi(village_rings.x, 1)
+		town.rings = fewest + int(WayHash.unit(site.x, site.y, seed + 46) * float(maxi(village_rings.y - fewest, 0) + 1))
+		while town.rings > 1 and WayVillagePlan.radius_for(town.rings, village_gap, plinth_height) > most:
+			town.rings -= 1
+		town.radius = WayVillagePlan.radius_for(town.rings, village_gap, plinth_height)
 	if not endless and town.along < _TOWN_START + town.radius * WayTown.LEVEL_END:
 		return null
 	# The land has to suit: settled, not too hot, cold, steep or wet, over the whole town.

@@ -2,7 +2,8 @@ class_name WayTownPlan
 extends RefCounted
 ## Lays out the buildings of one town site: its town, if it has one, and the farmsteads in the
 ## fields around. Runs on worker threads: only reads. The streets the ground shader paints come
-## from the same WayTown.spot() positions and WaySettings.town_block.
+## from the same WayTown.spot() positions and WaySettings.town_block. A ringed village is laid out by
+## WayVillagePlan, which also makes its plinths.
 
 enum Kind { COTTAGE, HOUSE, BLOCK, LANDMARK, FARMHOUSE, BARN, SILO, SHED }
 
@@ -13,6 +14,9 @@ const _FARMS: int = 5 # Farmstead spots along each side of a site.
 var kinds: Array[int] = [] ## How many meshes there are of each Kind.
 var farms: bool = true
 var buffers: Dictionary = {} ## Vector2i(kind, mesh number) -> PackedFloat32Array, around the site's middle.
+
+var plinths: Array = [] ## Of a ringed village: mesh arrays, around plinths_at. Empty = none.
+var plinths_at: Vector3 = Vector3.ZERO ## The village's middle, from the site's.
 
 var _s: WaySettings
 var _middle_around: float = 0.0 # Of the site, in metres. (Not a Vector2: too coarse so far round a Ringworld.)
@@ -25,7 +29,9 @@ func build(shared: WaySettings, site: Vector2i) -> void:
 	_middle_around = (float(site.x) + 0.5) * size
 	_middle_along = (float(site.y) + 0.5) * size
 	var town: WayTown = _s.town_on(site)
-	if town != null:
+	if town != null and town.rings > 0:
+		WayVillagePlan.new().lay_out(self, town, _s)
+	elif town != null:
 		_lay_out_town(town)
 	if farms and _s.farmland:
 		for j: int in _FARMS:
@@ -41,7 +47,7 @@ func _lay_out_town(town: WayTown) -> void:
 	var depth: float = (block.y - _s.street_width) * 0.5 # Of one row of plots.
 	var plots: int = maxi(1, floori((block.x - _s.street_width) / 14.0))
 	var plot: float = (block.x - _s.street_width) / float(plots)
-	_add(town, Vector2.ZERO, 0.0, Kind.LANDMARK, WayHash.unit(town.site.x, town.site.y, 60), 1.0)
+	add_in_town(town, Vector2.ZERO, 0.0, Kind.LANDMARK, WayHash.unit(town.site.x, town.site.y, 60), 1.0)
 	for j: int in range(-reach.y, reach.y + 1):
 		for i: int in range(-reach.x, reach.x + 1):
 			if i == 0 and j == 0:
@@ -57,13 +63,14 @@ func _lay_out_town(town: WayTown) -> void:
 					continue
 				var kind: int = Kind.BLOCK if out < 0.3 else (Kind.HOUSE if out < 0.62 else Kind.COTTAGE)
 				var stretch: float = lerpf(0.8, MOST_STRETCH, WayHash.unit(town.site.x, roll, 64)) if kind == Kind.BLOCK else 1.0
-				_add(town, at, 0.0 if side > 0.0 else PI, kind, WayHash.unit(town.site.y, roll, 63), stretch)
+				add_in_town(town, at, 0.0 if side > 0.0 else PI, kind, WayHash.unit(town.site.y, roll, 63), stretch)
 
 
-func _add(town: WayTown, at: Vector2, turn: float, kind: int, pick: float, stretch: float) -> void:
+## Adds a building at a place in the town, in metres from its middle, raised this far above its ground.
+func add_in_town(town: WayTown, at: Vector2, turn: float, kind: int, pick: float, stretch: float, raised: float = 0.0) -> void:
 	var p: Vector2 = at.rotated(town.turn)
 	# The town's own axes are x around and y along; a basis stands with z along, so turns go the other way.
-	_place(town.around + p.x, town.along + p.y, town.height, turn - town.turn, kind, pick, stretch)
+	_place(town.around + p.x, town.along + p.y, town.height + raised, turn - town.turn, kind, pick, stretch)
 
 
 ## A farmhouse, a barn, a silo and a shed round a yard, where there are fields.
@@ -96,13 +103,20 @@ func _lay_out_farm(site: Vector2i, i: int, j: int, spacing: float, town: WayTown
 		_place(around + out.x, along + out.y, ground, facing, int(yard[part].z), WayHash.unit(gx, gz, 74 + part), 1.0)
 
 
+## A place this far around, along and above the tube wall, in the space of a node at the site's middle on the
+## tube wall, and how things stand there.
+func stand(around: float, along: float, h: float) -> Transform3D:
+	var radius: float = _s.radius()
+	var angle: float = (around - _middle_around) / radius
+	return Transform3D(WayFrame.basis_at(angle), WayFrame.point(angle, radius - h, along - _middle_along, Vector2(0.0, radius)))
+
+
 ## Adds a building, standing up from the ground where it is, in the space of a node at the site's
 ## middle on the tube wall. pick (0 to 1) chooses its mesh and tint.
 func _place(around: float, along: float, h: float, turn: float, kind: int, pick: float, stretch: float) -> void:
-	var radius: float = _s.radius()
-	var angle: float = (around - _middle_around) / radius
-	var basis: Basis = WayFrame.basis_at(angle) * Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1.0, stretch, 1.0))
-	var p: Vector3 = WayFrame.point(angle, radius - h + 0.2, along - _middle_along, Vector2(0.0, radius))
+	var stands: Transform3D = stand(around, along, h - 0.2) # A little into the ground.
+	var basis: Basis = stands.basis * Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(1.0, stretch, 1.0))
+	var p: Vector3 = stands.origin
 	var number: float = pick * float(kinds[kind])
 	var key: Vector2i = Vector2i(kind, int(number))
 	var tint: float = 0.86 + 0.2 * fposmod(number * 7.0, 1.0)

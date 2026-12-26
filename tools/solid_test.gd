@@ -102,12 +102,12 @@ func _height_of(p: Vector3) -> float:
 	return _way.get_radius() - _way.radius_of(p)
 
 
-## The first town past the start.
+## The first town past the start with ordinary streets. tools/village_test.gd looks at the ringed villages.
 func _find_town() -> WayTown:
 	for l: int in 20:
 		for a: int in _way.settings.town_sites_around():
 			var town: WayTown = _way.settings.town_on(Vector2i(a, l))
-			if town != null and town.along > _START:
+			if town != null and town.rings == 0 and town.along > _START:
 				return town
 	return null
 
