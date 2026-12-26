@@ -23,6 +23,8 @@ extends Node3D
 
 const FLOATS: int = 16 ## Per building in a MultiMesh buffer: 12 for its place, then its tint.
 const _MOVE: float = 60.0 # Metres flown before looking again at which areas are near.
+const _HERE_MS: float = 2.0 # Milliseconds a frame for this where there are no threads,
+const _HERE_MS_LOADING: float = 20.0 # and behind a loading screen.
 const _FAR_KEY: Vector2i = Vector2i(-1, 0)
 
 var _wheel: WayWheel
@@ -36,6 +38,8 @@ var _waiting: Array[int] = [] # Nearest last.
 var _waiting_most: int = 0
 var _task: int = -1
 var _task_area: int = 0
+var _area_plan: WayWheelPlan # What is being put in the area, where there are no threads,
+var _next_item: int = -1 # and how far it is with that. -1 = nothing is.
 var _made: Dictionary[Vector2i, PackedFloat32Array] = {} # By the task: kind and number, or _FAR_KEY -> buffer.
 var _looked_from: Vector3 = Vector3(INF, INF, INF)
 var _building_count: int = 0
@@ -109,7 +113,7 @@ func get_building_count() -> int:
 
 ## True while areas near the camera are still to be made.
 func is_loading() -> bool:
-	return is_processing() and (_task >= 0 or not _waiting.is_empty() or _looked_from.x == INF)
+	return is_processing() and (_task >= 0 or _next_item >= 0 or not _waiting.is_empty() or _looked_from.x == INF)
 
 
 ## How many of the areas last looked for are made, from 0 to 1.
@@ -118,7 +122,7 @@ func get_load_progress() -> float:
 		return 1.0
 	if _looked_from.x == INF:
 		return 0.0
-	return clampf(1.0 - float(_waiting.size() + int(_task >= 0)) / float(maxi(_waiting_most, 1)), 0.0, 0.99)
+	return clampf(1.0 - float(_waiting.size() + int(_task >= 0 or _next_item >= 0)) / float(maxi(_waiting_most, 1)), 0.0, 0.99)
 
 
 func _process(_delta: float) -> void:
@@ -132,7 +136,9 @@ func _process(_delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_add_area()
-	if _task < 0 and not _waiting.is_empty():
+	if not WayWorld.has_threads:
+		_build_here()
+	elif _task < 0 and not _waiting.is_empty():
 		_task_area = _waiting.pop_back()
 		_task = WorkerThreadPool.add_task(_build.bind(_task_area), false, "Wheel homes")
 
@@ -173,7 +179,7 @@ func _look_around(p: Vector3) -> void:
 				_building_count -= _areas[area].get_meta("buildings")
 				_areas[area].queue_free()
 				_areas.erase(area)
-		elif distance < draw_distance and not (_task >= 0 and _task_area == area):
+		elif distance < draw_distance and not ((_task >= 0 or _next_item >= 0) and _task_area == area):
 			_waiting.append(area)
 	_waiting_most = _waiting.size()
 	_waiting.sort_custom(func(a: int, b: int) -> bool: return distances[a] > distances[b])
@@ -188,13 +194,41 @@ func _show_area(area: int, distance: float) -> void:
 
 # ---------------------------------------------------------------- making an area
 
+## Without threads: a few buildings at a time, for a few milliseconds a frame. See WayWorld.has_threads.
+func _build_here() -> void:
+	var until: int = Time.get_ticks_usec() + roundi((_HERE_MS if _wheel.target_fps > 0 else _HERE_MS_LOADING) * 1000.0)
+	while Time.get_ticks_usec() < until:
+		if _next_item < 0:
+			if _waiting.is_empty():
+				return
+			_task_area = _waiting.pop_back()
+			_area_plan = null
+			_made = {_FAR_KEY: PackedFloat32Array()}
+			_next_item = 0
+		elif _area_plan == null:
+			_area_plan = _wheel.find_plan_slowly(_task_area)
+		elif _next_item < _area_plan.items.size():
+			_put_items(_task_area, _area_plan, _next_item, mini(_next_item + 8, _area_plan.items.size()), _made)
+			_next_item += 8
+		else:
+			_next_item = -1
+			_area_plan = null
+			_add_area()
+
+
 ## On a worker thread.
 func _build(area: int) -> void:
 	var plan: WayWheelPlan = _wheel.find_plan(area)
+	var made: Dictionary[Vector2i, PackedFloat32Array] = {_FAR_KEY: PackedFloat32Array()}
+	_put_items(area, plan, 0, plan.items.size(), made)
+	_made = made
+
+
+## Adds some of what stands in an area, up to `last` but without it, to the buffers of its shapes.
+func _put_items(area: int, plan: WayWheelPlan, first: int, last: int, made: Dictionary[Vector2i, PackedFloat32Array]) -> void:
 	var radius: float = _wheel.settings.radius()
 	var middle: float = (float(area) + 0.5) * TAU / float(_wheel.count_areas())
-	var made: Dictionary[Vector2i, PackedFloat32Array] = {_FAR_KEY: PackedFloat32Array()}
-	for item: WayWheelPlan.Item in plan.items:
+	for item: WayWheelPlan.Item in plan.items.slice(first, last):
 		var number: int = find_shape(item)
 		var place: Transform3D = find_place(item, number, middle, radius)
 		var tint: float = 0.9 + 0.12 * fposmod(item.pick * 37.0, 1.0)
@@ -205,7 +239,6 @@ func _build(area: int) -> void:
 		for block: AABB in _library[item.kind][number].blocks: # A touch smaller, so that it stays inside the house while both are there.
 			var bottom: Vector3 = block.position + block.size * Vector3(0.5, 0.0, 0.5)
 			_put(made[_FAR_KEY], place * Transform3D(Basis.from_scale(block.size - Vector3(0.3, 0.1, 0.3)), bottom), tint)
-	_made = made
 
 
 ## Which of its kind's shapes something is.

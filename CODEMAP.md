@@ -68,7 +68,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 | File | What it does | Connects to |
 | --- | --- | --- |
-| `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building, materials and far haze. | Everything below |
+| `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building (`_build_here()` where there are no threads, as on the web), materials and far haze. | Everything below |
 | `way_frame.gd` | Which way is up, angles and points in the tube, round a centre line at 0, 0 or anywhere else. For scene positions use the functions of the same names on `WayWorld`. | Used by all |
 | `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`), how large the regions are (`get_land_scale()`), snow or not, and town sites (`town_on()`). | Read by all |
 | `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
@@ -118,7 +118,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_wheel.gd` | The main node, in place of `way_world.gd`, which it extends: choosing and showing pieces, sliding along what is solid (`ease_move()`), what stops the glider, the walker and thrown things (`stop_move()`, `stop_walk()`), where there is an up and air (`get_pull_share()`) and land (`has_ground()`), materials. | World, wheel settings, wheel builder, wheel shape |
 | `way_wheel_settings.gd` | `WaySettings` for a wheel: how its size sets the land's width, the river, terraces, regions round the wheel, side walls, and noise that meets where the wheel closes. | Extends `way_settings.gd` |
 | `way_wheel_profile.gd` | One cut across the land: river, terraces, steps, ramps. From TerrainTunnel's `tunnel_profile.gd`. | Wheel settings; used by the builder and for heights |
-| `way_wheel_builder.gd` | Joins cuts into a piece's mesh: land, walls and water. Runs on worker threads. | Profile; point data read by `way_wheel_ground`, `way_wheel_shell` |
+| `way_wheel_builder.gd` | Joins cuts into a piece's mesh: land, walls and water. Runs on worker threads, or in steps (`Job`) where there are none. | Profile; point data read by `way_wheel_ground`, `way_wheel_shell` |
 | `way_wheel_shape.gd` | What is solid: outlines of hull, walls, roof, hatches, spokes and hub, for drawing them, and how far a point is from the nearest. | Filled in by the roof, hull and hub; used by the wheel |
 | `way_wheel_mesh.gd` | Bars, beams and lines swept round the wheel, for the meshes of the roof, hull and hub. | Shape |
 | `way_wheel_hull.gd` | The metal hull and its frames, shown many times round the wheel. | Wheel, shape, `way_wheel_hull` |
@@ -201,6 +201,7 @@ again. It adds the Models dock to the editor.
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `build_wheel.gd` | Remakes Halcyon's scene and settings |
 | `wheel_test.gd` | Halcyon in all four sizes: land once all the way round, the end meeting the start, heights, up towards the hub, flying level round it, hull, walls, roof, spokes and hub being solid, the ways out, no up outside, houses on their terraces and clear of each other, bridges from bank to bank, one MultiMesh for each shape in an area, trees off the paths, clouds under the glass, and the title page. `--width=16` for one size |
+| `speed_test.gd` | Not a test to pass: prints Halcyon's frame rate at every size on this machine, with the screen's limit off (needs a display). `--orbit`, `--roof`, `--width=32` |
 | `wheel_life_test.gd` | On Halcyon: land, houses, bridges and trees solid where they are drawn, walking on terraces, up ramps, over bridges, in the river and against the walls, the glider's launch, flight, landing, glass, hatches and spokes, going outside, thrown balls, the touch buttons, sound. `--width=16` for another size, `--only=walk` for one part |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |

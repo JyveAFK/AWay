@@ -28,31 +28,61 @@ class Line:
 
 ## On a worker thread, with settings of its own. key = level, number round the wheel, 0.
 static func build(s: WayWheelSettings, key: Vector3i, rings: int, fit: float) -> ArrayMesh:
-	var size: float = s.cell_size() / float(1 << key.x)
-	var from: float = float(key.y) * size
-	var step: float = size / float(rings)
-	var land: _Surface = _Surface.new()
-	var walls: _Surface = _Surface.new()
-	var water: _Surface = _Surface.new()
-	# One more cut at each end, only to find how the ground leans there.
-	for ring: int in range(-1, rings + 2):
-		var around: float = from + float(ring) * step
-		var profile: WayWheelProfile = WayWheelProfile.new(s, around)
-		var turn: float = (float(ring) * step - size * 0.5) / s.radius()
+	var job: Job = Job.new(s, key, rings, fit)
+	while not job.step():
+		pass
+	return job.mesh
+
+
+## The same in small steps, for where there are no threads, as on most web pages: then the game can draw a frame in between.
+class Job:
+	var mesh: ArrayMesh = ArrayMesh.new() ## Empty until step() says it is done.
+	var _s: WayWheelSettings
+	var _size: float
+	var _from: float # Metres round the wheel.
+	var _rings: int
+	var _fit: float
+	var _next: int = -1 # One more cut at each end, only to find how the ground leans there.
+	var _joined: int = 0
+	var _surfaces: Array[_Surface] = [_Surface.new(), _Surface.new(), _Surface.new()] # Land, walls, water.
+
+	func _init(s: WayWheelSettings, key: Vector3i, rings: int, fit: float) -> void:
+		_s = s
+		_size = s.cell_size() / float(1 << key.x)
+		_from = float(key.y) * _size
+		_rings = rings
+		_fit = fit
+
+	## Does a little more. True once it is done.
+	func step() -> bool:
+		if _next <= _rings + 1:
+			_cut(_next)
+			_next += 1
+		elif _joined <= _rings:
+			_joined += 1
+			for surface: _Surface in _surfaces:
+				surface.join(_joined)
+		else:
+			for surface: _Surface in _surfaces:
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface.finish(), [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+			return true
+		return false
+
+	func _cut(ring: int) -> void:
+		var step_size: float = _size / float(_rings)
+		var around: float = _from + float(ring) * step_size
+		var profile: WayWheelProfile = WayWheelProfile.new(_s, around)
+		var turn: float = (float(ring) * step_size - _size * 0.5) / _s.radius()
 		var colour: Color = Color(profile.regions[1], profile.regions[2], profile.regions[3], profile.regions[4])
 		var land_lines: Array[Line] = []
 		var wall_lines: Array[Line] = []
-		draw_cut(s, profile, land_lines, wall_lines)
-		land.add_cut(land_lines, s.radius(), turn, around * fit, colour)
-		walls.add_cut(wall_lines, s.radius(), turn, around * fit, colour)
+		WayWheelBuilder.draw_cut(_s, profile, land_lines, wall_lines)
+		_surfaces[0].add_cut(land_lines, _s.radius(), turn, around * _fit, colour)
+		_surfaces[1].add_cut(wall_lines, _s.radius(), turn, around * _fit, colour)
 		var sheet: Line = Line.new()
-		sheet.points = [Vector2(-profile.river, s.water_level), Vector2(profile.river, s.water_level)]
+		sheet.points = [Vector2(-profile.river, _s.water_level), Vector2(profile.river, _s.water_level)]
 		sheet.more = [Vector2.ZERO, Vector2.ZERO]
-		water.add_cut([sheet], s.radius(), turn, around * fit, colour)
-	var mesh: ArrayMesh = ArrayMesh.new()
-	for surface: _Surface in [land, walls, water]:
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface.finish(), [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	return mesh
+		_surfaces[2].add_cut([sheet], _s.radius(), turn, around * _fit, colour)
 
 
 ## The strips of land in one cut, from left to right, and those of the walls, which stand on both sides of it.
@@ -130,6 +160,8 @@ class _Surface:
 	var _uvs: PackedVector2Array = PackedVector2Array()
 	var _more: PackedVector2Array = PackedVector2Array()
 	var _custom: PackedFloat32Array = PackedFloat32Array()
+	var _normals: PackedVector3Array = PackedVector3Array()
+	var _indices: PackedInt32Array = PackedInt32Array()
 
 	## turn = the angle from the middle of the piece, whose origin is on the river banks there.
 	func add_cut(lines: Array[Line], radius: float, turn: float, around: float, colour: Color) -> void:
@@ -163,29 +195,28 @@ class _Surface:
 				_custom.append_array([float(line.kind), line.path, line.ramp, p.x])
 				i += 1
 
+	## Finds how the ground leans along a cut, from the first (1) to the last, and joins it to the one before. Once all of them are there, in order.
+	func join(ring: int) -> void:
+		var first: int = ring * _wide
+		for count: int in _strips:
+			for k: int in count:
+				var i: int = first + k
+				var across: Vector3 = _points[first + mini(k + 1, count - 1)] - _points[first + maxi(k - 1, 0)]
+				var normal: Vector3 = across.cross(_points[i + _wide] - _points[i - _wide])
+				_normals.append(normal.normalized() if normal.length_squared() > 1e-12 else Vector3.UP)
+				if k < count - 1 and ring < _cuts - 2:
+					var a: int = i - _wide # The cut in front is left out.
+					_indices.append_array([a, a + _wide, a + 1, a + 1, a + _wide, a + _wide + 1])
+			first += count
+
 	func finish() -> Array:
-		var normals: PackedVector3Array = PackedVector3Array()
-		var indices: PackedInt32Array = PackedInt32Array()
-		var rings: int = _cuts - 2
-		for ring: int in range(1, rings + 1):
-			var first: int = ring * _wide
-			for count: int in _strips:
-				for k: int in count:
-					var i: int = first + k
-					var across: Vector3 = _points[first + mini(k + 1, count - 1)] - _points[first + maxi(k - 1, 0)]
-					var normal: Vector3 = across.cross(_points[i + _wide] - _points[i - _wide])
-					normals.append(normal.normalized() if normal.length_squared() > 1e-12 else Vector3.UP)
-					if k < count - 1 and ring < rings:
-						var a: int = i - _wide # The cut in front is left out.
-						indices.append_array([a, a + _wide, a + 1, a + 1, a + _wide, a + _wide + 1])
-				first += count
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = _points.slice(_wide, _points.size() - _wide)
-		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_NORMAL] = _normals
 		arrays[Mesh.ARRAY_COLOR] = _colours.slice(_wide, _colours.size() - _wide)
 		arrays[Mesh.ARRAY_TEX_UV] = _uvs.slice(_wide, _uvs.size() - _wide)
 		arrays[Mesh.ARRAY_TEX_UV2] = _more.slice(_wide, _more.size() - _wide)
 		arrays[Mesh.ARRAY_CUSTOM0] = _custom.slice(_wide * 4, _custom.size() - _wide * 4)
-		arrays[Mesh.ARRAY_INDEX] = indices
+		arrays[Mesh.ARRAY_INDEX] = _indices
 		return arrays

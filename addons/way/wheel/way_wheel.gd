@@ -39,6 +39,7 @@ const _CLOSE: float = 30.0 # Metres above the top terrace, under which the land'
 var _shape: WayWheelShape
 var _fit: float = 1.0
 var _plans: Dictionary[int, WayWheelPlan] = {} # By area. What is in them never changes.
+var _begun_plans: Dictionary[int, WayWheelPlan] = {} # See find_plan_slowly().
 var _plan_lock: Mutex = Mutex.new()
 
 
@@ -101,6 +102,18 @@ func find_plan(area: int) -> WayWheelPlan:
 		_plans[area] = plan
 		_plan_lock.unlock()
 	return plan
+
+
+## The same, a little at a time, on the main thread: null until it is done. For where there are no threads.
+func find_plan_slowly(area: int) -> WayWheelPlan:
+	if _plans.has(area):
+		return _plans[area]
+	if not _begun_plans.has(area):
+		_begun_plans[area] = WayWheelPlan.begin(settings.thread_copy(), area, _fit)
+	elif _begun_plans[area].fill_next():
+		_plans[area] = _begun_plans[area]
+		_begun_plans.erase(area)
+	return _plans.get(area)
 
 
 func make_ground_tile() -> WayGroundTile:
@@ -395,10 +408,63 @@ func plant(own: WayWheelSettings, key: Vector3i) -> Array[PackedFloat32Array]:
 	if placer == null or not placer.plants(key.x):
 		return []
 	var plans: Dictionary[int, WayWheelPlan] = {}
+	for area: int in _find_areas(key):
+		plans[area] = find_plan(area)
+	return placer.plant(own, key, _fit, plans)
+
+
+## The areas that a piece's trees lie in.
+func _find_areas(key: Vector3i) -> PackedInt32Array:
+	var areas: PackedInt32Array = PackedInt32Array()
 	var share: float = float(count_areas()) / float(_around << key.x)
 	for area: int in range(floori(float(key.y) * share), ceili(float(key.y + 1) * share) + 1):
-		plans[posmod(area, count_areas())] = find_plan(posmod(area, count_areas()))
-	return placer.plant(own, key, _fit, plans)
+		areas.append(posmod(area, count_areas()))
+	return areas
+
+
+func _begin_cell(key: Vector3i) -> CellJob:
+	return _PieceJob.new(self, key)
+
+
+## A piece made in small steps: its land first, then its trees.
+class _PieceJob extends WayWorld.CellJob:
+	const _ROWS: int = 2 # Of trees, in a step.
+	var _wheel: WayWheel
+	var _key: Vector3i
+	var _own: WayWheelSettings
+	var _land: WayWheelBuilder.Job
+	var _land_done: bool = false
+	var _trees: Array[PackedFloat32Array] = []
+	var _areas: PackedInt32Array = PackedInt32Array()
+	var _plans: Dictionary[int, WayWheelPlan] = {}
+	var _rows: Vector2i = Vector2i.ZERO
+
+	func _init(wheel: WayWheel, key: Vector3i) -> void:
+		_wheel = wheel
+		_key = key
+		_own = wheel.settings.thread_copy()
+		_land = WayWheelBuilder.Job.new(_own, key, wheel.piece_cuts, wheel._fit)
+		var placer: WayWheelTreePlacer = wheel._placer as WayWheelTreePlacer
+		if placer != null and placer.plants(key.x):
+			_trees = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+			_areas = wheel._find_areas(key)
+			_rows = placer.find_rows(_own, key, wheel._fit)
+
+	func step() -> bool:
+		if not _land_done:
+			_land_done = _land.step()
+		elif not _areas.is_empty():
+			var plan: WayWheelPlan = _wheel.find_plan_slowly(_areas[-1])
+			if plan != null:
+				_plans[_areas[-1]] = plan
+				_areas.resize(_areas.size() - 1)
+		elif _rows.x < _rows.y:
+			(_wheel._placer as WayWheelTreePlacer).plant_rows(_own, _key, _wheel._fit, _plans, _rows.x, mini(_rows.x + _ROWS, _rows.y), _trees)
+			_rows.x += _ROWS
+		else:
+			result = {"key": _key, "mesh": _land.mesh, "trees": _trees}
+			return true
+		return false
 
 
 ## Stretches textures a touch so that a whole number of them fits round the wheel.

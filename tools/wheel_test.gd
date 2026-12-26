@@ -111,6 +111,7 @@ func _try_size(kilometres: float) -> void:
 		s.get_top_terrace(), WayWheelProfile.count_terraces(s, 0), WayWheelProfile.count_terraces(s, 1)])
 
 	await _try_orbit()
+	await _try_steps()
 	_camera.global_position = _wheel.point(0.2, _wheel.get_radius() - 40.0, -_wheel.get_origin()) # Low, for the smallest pieces.
 	await _wait()
 	_try_life(s)
@@ -373,6 +374,38 @@ func _try_solids(s: WayWheelSettings) -> void:
 	for i: int in 5:
 		await process_frame
 	_check(_wheel.get_hub().distance_to(_wheel.get_node("Hub").get_child(0).global_position) < 0.01 and _count_faults() == 0, "and all of it is still there and in place")
+
+
+## Without threads, as on most web pages, everything is made in small steps. That has to give the same.
+func _try_steps() -> void:
+	var key: Vector3i = Vector3i(_wheel.get_levels(), 7, 0)
+	var whole: Dictionary = _wheel.call("_build_cell", key)
+	var job: WayWorld.CellJob = _wheel.call("_begin_cell", key)
+	var steps: int = 1
+	var longest: int = 0
+	while true:
+		var t: int = Time.get_ticks_usec()
+		var done: bool = job.step()
+		longest = maxi(longest, Time.get_ticks_usec() - t)
+		if done:
+			break
+		steps += 1
+	var same: bool = whole.trees == job.result.trees and whole.trees[0].size() + whole.trees[1].size() + whole.trees[2].size() > 0
+	for i: int in 3:
+		same = same and whole.mesh.surface_get_arrays(i) == job.result.mesh.surface_get_arrays(i)
+	_check(same and steps > 60, "a piece made in %d steps, of %.1f ms at most, is the same as one made in one go" % [steps, longest / 1000.0])
+	var area: int = _wheel.count_areas() - 1
+	var plan: WayWheelPlan = WayWheelPlan.begin(_wheel.settings, area, 1.0)
+	while not plan.fill_next():
+		pass
+	var other: WayWheelPlan = WayWheelPlan.build(_wheel.settings, area, 1.0)
+	_check(plan.items.size() == other.items.size() and plan.items[-1].around == other.items[-1].around, "so is what stands on it")
+	# And all of it that way, on another part of the wheel.
+	WayWorld.has_threads = false
+	_camera.global_position = _wheel.point(2.5, _wheel.get_radius() - 40.0, -_wheel.get_origin())
+	await _wait()
+	_check(not _wheel.is_loading() and _count_faults() == 0 and not _wheel.get_node("Homes").is_loading(), "without threads the land and houses come too")
+	WayWorld.has_threads = true
 
 
 ## The planet in a low orbit: how much of the sky it fills, and that it turns under you once in orbit_minutes.

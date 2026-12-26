@@ -304,6 +304,9 @@ Settings worth trying, in `demo/wheel.tscn`:
 - `Way/Trees`: as in the Way. `tree_grid` is how many there are, `tree_detail_boost` how far they go on before thinning out.
 - `Way/Clouds`: as in the Way, but `cloud_height`, `cloud_scale` and `wall_gap` are for the medium wheel, and grow with it. The height stays between the top of the walls and the roof.
 
+To see what your graphics card has to spare at each size, run `godot --path . -s tools/speed_test.gd`: it takes the screen's limit off and prints the frame rate at four
+places and on a flight round the wheel. Add `-- --orbit`, `--roof` or `--width=32`. The larger wheels draw about twice as many triangles as the medium one, but no more draw calls.
+
 `tools/build_wheel.gd` remakes the scene and its settings, losing changes made in the editor.
 
 ## The end cap
@@ -382,6 +385,8 @@ It also runs in the Compatibility renderer, which web exports use. To see it on 
   adds up light differently.
 - Shaders compile a few at a time behind the loading screen, and the distant trees are baked in small steps, because a web
   page freezes while it works on one thing for long.
+- Without Thread Support everything runs on one thread, so new land is built there for a few milliseconds a frame while you fly. On Halcyon that is done in small steps,
+  which leaves no hitches; very fast flights only see the finest land a little later. In the other worlds a cell is still made in one go.
 - For the web, turn on Thread Support in the export options if your host sends the cross-origin isolation
   headers it needs. Without it the land is built on the main thread, which can stutter.
 
