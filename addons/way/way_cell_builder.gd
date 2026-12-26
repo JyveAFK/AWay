@@ -97,7 +97,7 @@ static func build(shared: WaySettings, key: Vector3i, squares: int, indices: Pac
 			uvs[v] = Vector2(0.0, around - counted_from)
 			spots[v * 4] = spot.x
 			spots[v * 4 + 1] = spot.y
-			spots[v * 4 + 2] = spot.z
+			spots[v * 4 + 2] = -spot.z if town != null and town.rings > 0 else spot.z # Below 0: a ringed village.
 
 	# Trees come before the skirts, which copy the shade under them.
 	var planted: Array[PackedFloat32Array] = []

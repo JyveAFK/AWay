@@ -65,7 +65,7 @@ varying vec3 world_pos;
 varying float tree_shade;
 varying vec3 world_normal;
 varying vec3 light_from; // View space.
-varying vec3 town_spot; // Metres from the town's middle along its streets, and town or not.
+varying vec3 town_spot; // Metres from the town's middle along its streets, and town or not: below 0 in a ringed village.
 
 // How many levels coarser the shown cell across each edge is (start, far end, two sides); set per
 // cell by WayWorld. Each edge has 8 numbers of 4 bits, one for every eighth of it. Edge points move onto the
@@ -220,6 +220,13 @@ void fragment() {
 		}
 		town = mix(town, street_color * (0.85 + 0.3 * n_fine), street);
 		colour = mix(colour, town, smoothstep(0.35, 0.65, town_spot.z + (n_mid - 0.5) * 0.5 + (n_big - 0.5) * 0.6));
+	}
+
+	if (town_spot.z < -0.01) {
+		// A ringed village: grass between the plinths, and from too far off to see those, some of their stone and roofs.
+		vec3 village = mix(garden_color, grass, 0.5) * (0.75 + 0.5 * n_fine);
+		village = mix(village, mix(street_color, roofs_color, 0.4) * (0.7 + 0.6 * n_fine), town_far(world_pos) * 0.6);
+		colour = mix(colour, village, smoothstep(0.35, 0.65, -town_spot.z + (n_mid - 0.5) * 0.5 + (n_big - 0.5) * 0.6));
 	}
 
 	if (tree_shade > 0.0) {

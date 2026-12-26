@@ -79,7 +79,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_fields.gd` | The field pattern, for placing hedgerow trees. | Mirrors `way_fields.gdshaderinc`; keep in step |
 | `way_towns.gd` | Loads, shows and drops the buildings near the camera. | World, town plan, prop set |
 | `way_town_plan.gd` | Lays out one site's streets of buildings and farmsteads. Runs on worker threads. | Settings, `way_town.gd` |
-| `way_town.gd` | Where one town is, its size and the way its streets run. | Made by settings |
+| `way_village_plan.gd` | Lays out a ringed village: plinths, streets, bridges, ramps, and which building goes where. The plinths and bridges are one mesh. Runs on worker threads. | Called by the town plan; `addons/floating_city/`; solid through `way_solids.gd` |
+| `way_town.gd` | Where one town is, its size, the way its streets run, and how many rings (0 = ordinary streets). | Made by settings |
 | `way_prop_set.gd` | Slots for your own buildings. | Used by towns |
 | `way_models.gd` | Your own models: finding them by id, joining each into one mesh, carrying its materials over. | ModelOverride, `way_model.gdshader`; used by towns, trees, city, end cap |
 | `way_placeholders.gd` | The built-in buildings. | Used by the prop set |
@@ -163,6 +164,11 @@ Its light at the hub is `ring/way_ring_light.gd`.
 - `way_ring_wall` (the Ringworld's walls and ribs), `way_ring_roof` and `way_ring_roof_outside` (its roof from below, and from outside on the far side)
   with `way_ring_roof.gdshaderinc` (what those two share), `way_ring_shell.gdshaderinc` (what all of them share).
 
+## `addons/floating_city/`
+
+The planning part of [FloatingCity](https://github.com/JyveAFK/FloatingCity), copied unchanged: rings, maze, one block's shape, its street grid, and
+texture coordinates. Its own code map explains them. Change them there and copy them again. Not copied: its spawner, buildings, hangars and streaming.
+
 ## `addons/model_override/`
 
 Copied unchanged from [ModelOverride](https://github.com/JyveAFK/ModelOverride), which has its own code map. Change it there and copy it
@@ -203,6 +209,7 @@ again. It adds the Models dock to the editor.
 | `wheel_test.gd` | Halcyon in all four sizes: land once all the way round, the end meeting the start, heights, up towards the hub, flying level round it, hull, walls, roof, spokes and hub being solid, the ways out, no up outside, houses on their terraces and clear of each other, bridges from bank to bank, one MultiMesh for each shape in an area, trees off the paths, clouds under the glass, and the title page. `--width=16` for one size |
 | `speed_test.gd` | Not a test to pass: prints Halcyon's frame rate at every size on this machine, with the screen's limit off (needs a display). `--orbit`, `--roof`, `--width=32` |
 | `wheel_life_test.gd` | On Halcyon: land, houses, bridges and trees solid where they are drawn, walking on terraces, up ramps, over bridges, in the river and against the walls, the glider's launch, flight, landing, glass, hatches and spokes, going outside, thrown balls, the touch buttons, sound. `--width=16` for another size, `--only=walk` for one part |
+| `village_test.gd` | Ringed villages: on level ground, buildings clear of each other, the same every time, solid where drawn, and walking up ramps and over bridges |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |

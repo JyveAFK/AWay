@@ -14,6 +14,7 @@ var along: float = 0.0
 var radius: float = 200.0
 var height: float = 0.0 ## Of the levelled ground, above the tube wall.
 var turn: float = 0.0 ## Of the streets, in radians.
+var rings: int = 0 ## Rings of plinths, in a ringed village. 0 = a town with streets both ways.
 
 
 ## How much of the ground's height comes from the town here: 1 in it, 0 well away.

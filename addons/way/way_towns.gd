@@ -15,6 +15,10 @@ extends Node3D
 ## Replaces the built-in material of the placeholders, and of the meshes in prop_set.
 @export var building_material: Material
 
+## Replaces the built-in stone of ringed villages' plinths and bridges: a copy of materials/way_building.tres, say. Its textures
+## repeat every 4 metres.
+@export var plinth_material: Material
+
 @export_group("Your own models")
 ## For your ModelOverride buildings (ids town/... and farm/...), wherever they have no texture of their
 ## own. Used once it has an albedo texture. Empty = materials/building.tres in your models folder, or
@@ -65,7 +69,13 @@ func _ready() -> void:
 		building_material = m
 	if building_material is ShaderMaterial:
 		_way.add_material(building_material)
-	for m: Material in [building_material, _way.ground_material]:
+	if plinth_material == null:
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = load("res://addons/way/shaders/way_building.gdshader")
+		plinth_material = m
+	if plinth_material is ShaderMaterial:
+		_way.add_material(plinth_material)
+	for m: Material in [building_material, plinth_material, _way.ground_material]:
 		if m is ShaderMaterial:
 			m.set_shader_parameter("town_fade_start", draw_distance * 0.8)
 			m.set_shader_parameter("town_fade_end", draw_distance * 0.95)
@@ -214,6 +224,17 @@ func _add_site() -> void:
 			instance.material_override = building_material
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if building_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(instance)
+	if not _plan.plinths.is_empty(): # One mesh for all of a village.
+		var stone: MeshInstance3D = MeshInstance3D.new()
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _plan.plinths)
+		stone.mesh = mesh
+		stone.position = _plan.plinths_at
+		stone.material_override = plinth_material
+		stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if building_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if plinth_material is ShaderMaterial and plinth_material.shader.resource_path.contains("way_model"):
+			stone.set_instance_shader_parameter("fade_range", Vector2(0.8, 0.95) * draw_distance)
+		node.add_child(stone)
 	node.set_meta("buildings", total)
 	_building_count += total
 	add_child(node)

@@ -236,12 +236,15 @@ func _test_towns(s: WaySettings) -> void:
 			for b: int in range(0, buffer.size(), WayTownPlan.FLOATS):
 				var p: Vector2 = Vector2(buffer[b + 3], s.radius() - buffer[b + 7])
 				var ground: float = s.height(middle.x / s.radius() + atan2(p.x, p.y), middle.y + buffer[b + 11])
+				var off: Vector2 = Vector2(atan2(p.x, p.y) * s.radius() + middle.x - town.around, middle.y + buffer[b + 11] - town.along)
+				if town.rings > 0 and off.length() < town.radius:
+					ground += s.plinth_height # Buildings of a ringed village stand on plinths.
 				buildings += 1
 				worst_height = maxf(worst_height, absf(s.radius() - p.length() - ground))
 	print("%d towns in the first %.0f km, %d buildings in six of their sites" % [towns.size(), 40.0 * half * 2.0 / 1000.0, buildings])
 	_check("towns are level (%.2f m) and dry" % worst_slope, towns.size() > 6 and worst_slope < 0.1 and wet == 0)
 	_check("towns keep inside their own sites", outside == 0)
-	_check("buildings stand on the ground (within %.2f m)" % worst_height, buildings > 200 and worst_height < 0.5)
+	_check("buildings stand on the ground or their plinths (within %.2f m)" % worst_height, buildings > 200 and worst_height < 0.5)
 
 
 func _test_lakes(s: WaySettings) -> void:
