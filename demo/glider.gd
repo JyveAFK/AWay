@@ -60,6 +60,8 @@ enum Phase { AWAY, FLYING, LANDED }
 ## Launching from the city throws you clear of its own gravity: how fast, and how steeply.
 @export var city_launch_speed: float = 45.0
 @export var city_climb_degrees: float = 50.0
+## From a city with towers at both ends you start beside its plinths, heading this far out from the line.
+@export var city_side_degrees: float = 30.0
 ## For this many seconds after that the nose stays where it was thrown, so diving at once does not
 ## take you down into the towers.
 @export var launch_grace: float = 2.0
@@ -153,7 +155,7 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- starting and stopping
 
-## Launches off the top of the city, down the Way. With no city, from the air where the camera is.
+## Launches off the side of the city, down the Way. With no city, from the air where the camera is.
 func launch_from_city() -> void:
 	var city: WayCity = way.city
 	if city == null:
@@ -163,8 +165,8 @@ func launch_from_city() -> void:
 	var out: Vector3 = -way.up_at(camera.global_position, Vector3.UP)
 	var from: Vector3 = city.global_position + out * (city.size * 0.5 + tower_clearance)
 	var along: Vector3 = Vector3(0.0, 0.0, -1.0 if city.get_velocity() < 0.0 else 1.0) # The way it is going.
-	var steep: float = deg_to_rad(city_climb_degrees)
-	launch(from, along * cos(steep) + out * sin(steep), out, city_launch_speed)
+	var steep: float = deg_to_rad(city_side_degrees if city.has_ends() else city_climb_degrees)
+	launch(from, along * cos(steep) + out * sin(steep), find_up(from, out), city_launch_speed)
 	_grace = launch_grace
 	if not (way.physics != null and way.physics.is_aboard(from)):
 		velocity.z += city.get_velocity() # Aboard, WayPhysics adds it on the way out.
@@ -237,7 +239,7 @@ func stop() -> void:
 		way.set_blob_shadow(Vector3.ZERO, Vector3.ZERO, shadow_size, 0.0)
 
 
-## Shows the shadow below the glider: always the wall's side, or the hub's in the city.
+## Shows the shadow below the glider: always the wall's side, or the plinths' in the city.
 func _cast_shadow(p: Vector3, delta: float) -> void:
 	var down: Vector3 = -find_up(p, _frame.y)
 	var over: bool = _shadow > 0.0 and down.dot(_shadow_down) < 0.0
@@ -252,7 +254,7 @@ func get_airspeed() -> float:
 	return velocity.length()
 
 
-## Which way is up: towards the centre line, or away from it in the city's own gravity.
+## Which way is up: towards the centre line, or away from the plinths in the city's own gravity.
 func find_up(p: Vector3, fallback: Vector3 = Vector3.UP) -> Vector3:
 	return way.physics.up_at(p, fallback) if way.physics != null else way.up_at(p, fallback)
 

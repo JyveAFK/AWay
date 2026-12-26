@@ -1,5 +1,5 @@
 shader_type spatial;
-// The placeholder city: plain colours, with rows of windows where the colour's alpha is about 0.5.
+// The floating city: plain colours, with rows of windows where the colour's alpha is about 0.5.
 // It floats in the gap in the line, so it is lit by the line beyond both its ends and by the bright
 // land all round it, rather than from one side.
 

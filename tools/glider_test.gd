@@ -123,28 +123,25 @@ func _test_city_launch() -> void:
 	_check("the flyer group and airspeed (%.0f m/s)" % _glider.get_airspeed(), get_nodes_in_group(&"way_flyer") == [_glider] and _glider.get_airspeed() > 15.0)
 
 
-## Lands on the hub between the towers of a moving city, and walks there.
+## Lands on a square between the towers at the rear of a moving city, and walks there.
 func _test_city_landing() -> void:
 	_camera.global_position = _way.point(1.0, 700.0, _city.global_position.z)
 	await _wait_for_city()
 	_city.moving = true
 	_city.speed = 50.0
-	var space: PhysicsDirectSpaceState3D = _way.get_world_3d().direct_space_state
-	for k: int in 60: # Look for a street with nothing over it.
-		var angle: float = TAU * float(k) / 60.0
-		var top: Vector3 = _way.point(angle, 480.0, _city.global_position.z + 455.0)
-		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(top, _way.point(angle, 50.0, top.z))
-		var hit: Dictionary = space.intersect_ray(ray)
-		if hit.is_empty() or absf(_way.radius_of(hit.position) - 130.0) > 3.0:
-			continue
-		_camera._gliding = true
-		_glider.launch(_way.point(angle, 142.0, top.z), Vector3.BACK * 0.3 + _way.up_at(top) * 0.95, -_way.up_at(top), 12.0)
-		break
+	await physics_frame
+	await physics_frame
+	var towers: WayCityTowers = _city.get_node("Buildings/CityModel/Towers")
+	var node: CityNodeData = towers._plan(1).nodes.values()[0]
+	var place: Transform3D = _city.global_transform * towers._stand(1) * node.block_transform()
+	_camera._gliding = true
+	_glider.launch(place * Vector3(0.0, 8.0, 0.0), place.basis * Vector3(0.0, -0.6, 0.8), place.basis.y, 12.0)
 	await _fly(20.0, 0.0, 0.0, func(_t: float) -> bool: return _camera.is_walking())
 	for i: int in 60:
 		await physics_frame
-	var r: float = _way.radius_of(_walker.global_position)
-	_check("lands in the moving city and walks there, %.0f m from the line" % r, _camera.is_walking() and _physics.is_aboard(_walker.global_position) and r > 125.0 and r < 145.0)
+	place = _city.global_transform * towers._stand(1) * node.block_transform()
+	var above: float = (place.affine_inverse() * _walker.global_position).y
+	_check("lands in the moving city and walks there, %.1f m above the street" % above, _camera.is_walking() and _physics.is_aboard(_walker.global_position) and absf(above) < 1.0)
 	_camera.set_walking(false)
 	_city.moving = false
 
@@ -399,7 +396,7 @@ func _test_end_cap() -> void:
 	_check("glances off the rock beside it (%.0f m along)" % _way.get_along(_glider.global_position), inside[0] and _way.get_along(_glider.global_position) > 700.0)
 
 
-## The shadow below: under the glider, towards the wall over land and the hub in the city, and gone afterwards.
+## The shadow below: under the glider, towards the wall over land and the plinths in the city, and gone afterwards.
 func _test_shadow() -> void:
 	var look: ShaderMaterial = _way.ground_material as ShaderMaterial
 	if look == null:
@@ -412,11 +409,10 @@ func _test_shadow() -> void:
 	var p: Vector3 = _glider.global_position
 	_check("the shadow falls from the glider to the wall", Vector3(at.x, at.y, at.z).distance_to(p) < 1.0
 		and Vector3(down.x, down.y, down.z).dot(-_way.up_at(p)) > 0.999 and down.w > 0.5)
-	var hub: Vector3 = _city.global_position
-	_glider.launch(hub + Vector3(0.0, -300.0, 0.0), Vector3.BACK, Vector3.DOWN)
+	_glider.launch(_city.global_position + Vector3(0.0, -300.0, 1000.0), Vector3.UP, Vector3.BACK)
 	_glider._process(0.1)
 	down = look.get_shader_parameter("blob_down")
-	_check("in the city it falls to the hub", down.y > 0.999)
+	_check("in the city it falls to the plinths", down.z < -0.999)
 	_camera.set_gliding(false)
 	down = look.get_shader_parameter("blob_down")
 	_check("put away, there is no shadow", down.w == 0.0)

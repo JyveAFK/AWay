@@ -172,13 +172,18 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `breeze`, `breeze_height` | The wind you hear while still, on the ground and high up |
 | | `hum_reach`, `water_reach` | How far from the centre line and the lakes you can hear them |
 | | `wind_stream`, `hum_stream`, `water_stream` | Your own sounds. They have to loop |
-| `Way/City` | `size` | Metres across the city, 1000 to start. A bigger one gets more towers, not bigger ones |
+| `Way/City` | `size` | Metres across the city, 1000 to start. All of it grows with this, towers too, so it always costs the same to draw |
 | | `along` | How far along the Way it is |
 | | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
 | | `line_dimming`, `line_fade`, `line_gap_length` | How much the line is dimmed around the city (1 = a gap), how softly, and how long the gap is |
-| | `gravity_strength`, `gravity_reach` | How hard the city pulls towards its hub, and how far past the towers and ends that gives way to the Way's gravity |
-| | `solid`, `hub_radius` | Whether the city is solid, and how big the hub you stand on is (for a city of your own) |
-| `Way/Physics` | `gravity` | On pulls things out to the walls, or to the hub in the city. Off is weightless |
+| | `gravity_strength`, `gravity_reach` | How hard the city pulls towards its plinths, and how far beside and past the towers that gives way to the Way's gravity |
+| | `solid`, `hub_radius` | Whether the city is solid, and how big the hub you stand on is (only for a city of your own that has one) |
+| `City/Buildings/CityModel/Towers` | `city_seed` | Another layout, in `city/city.tscn`. Lengths here are for a city 1000 m across |
+| | `rings`, `plinth_length`, `hole_radius`, `plinth_width`, `gap` | The plinths: how many rings of them, how long, the hole for the centre line, how wide each is, and the space between |
+| | `front_tower_width`, `rear_tower_width` | How fine the half facing into the Way and the half facing the end cap are. Half the width is four times the towers |
+| | `front_height`, `rear_height`, `lowest`, `district_size` | How tall the towers are, how low the lowest, and how large the tall and low districts are |
+| | `front_giants`, `rear_giants`, `giant_height` | The few that stand far above the rest: how many, and how many times as tall |
+| `Way/Physics` | `gravity` | On pulls things out to the walls, or to the plinths in the city. Off is weightless |
 | | `strength`, `fade_radius` | How hard it pulls, and how far from the centre line it starts to fade. It is nothing on the line |
 | | `solid_ground`, `ground_reach` | Whether anything is solid at all, and how far around each thing the land is |
 | | `solid_trees` | Off, trunks, or trunks and crowns. Trunks alone let things through the leaves; crowns cost more |
@@ -194,7 +199,7 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `Glider` | `trim_speed`, `max_speed`, `glide_ratio`, `stall_speed` | How fast it goes, hands off and in a dive, how far it glides, and how slow it can go |
 | | `most_pull`, `max_bank_degrees`, `max_dive_degrees`, the `rate` settings | How tightly it turns, loops and dives, and how quickly it answers |
 | | `launch_speed`, `launch_climb_degrees` | The push when you start from your feet, and how steeply |
-| | `city_launch_speed`, `city_climb_degrees` | The same from the city. Too little and its gravity pulls you back |
+| | `city_launch_speed`, `city_side_degrees`, `city_climb_degrees` | The same from beside the city, and how far out from it you head. `city_climb_degrees` is for a city of your own with a hub. Too little and its gravity pulls you back |
 | | `invert_pitch` | W pulls up and S pushes down |
 | | `shadow_darkness`, `shadow_size`, `shadow_height`, `shadow_spread` | The round shadow below you: how dark and how wide as you land, how low it starts to show, and how much wider it is up there |
 | | `glider_scene`, `view_distance`, `bank_follow` | Your own glider, how far behind the camera is, and how much it leans |
@@ -330,15 +335,21 @@ The city is its own scene, `city/city.tscn`, and shows in the editor when you op
 under the `Buildings` node. To use your own, name a model `city` (see [Your own models](#your-own-models)), or put it
 there and delete `CityModel`.
 
+It is a ring of long plinths round the centre line, with a city on each end: a detailed one whose towers point down into the Way,
+and a coarser one at the rear, which is what you see first from the end cap. The plinths, streets and bridges are planned by the
+[FloatingCity](https://github.com/JyveAFK/FloatingCity) generator, and noise sets the towers' heights. Its settings are on `Towers`.
+
 - The scene's origin is the middle of the city on the centre line, Z runs down the Way, 1 unit = 1 metre.
 - If a node directly under `Buildings` has `fit_city(size: float)`, that is called with the city's size.
 - ShaderMaterials that include `way_light.gdshaderinc` get the Way's light and haze by themselves. After adding
   buildings while the game runs, call `fit()` on the city.
 - Every mesh under `Buildings` is solid. If a node directly under it has collision shapes of its own, those are
   used instead, and if it has `get_solid_faces() -> PackedVector3Array`, the triangles that returns.
-- Down is towards the hub in the middle, so you walk its outside with the towers standing up around you. Set
-  `hub_radius` to match a hub of your own. In the hole through it, and past the ends, only the Way's own gravity
-  is left, which is very weak there. Past the tallest tower it takes over, and you fall to the land.
+- Down is along the Way, towards the plinths from either end, so you walk the streets with the towers standing up around you.
+  Beside the plinths and past the towers the Way's own gravity takes over: step off the edge and you fall to the land.
+- A node with `get_city_ends() -> Vector4` directly under `Buildings`, or in `CityModel`, makes it such a city of two ends (see
+  `way_city_towers.gd`). Any other city of yours pulls towards a hub in its middle instead, and you walk round its outside. Set
+  `hub_radius` to match that hub. In the hole through it, and past the ends, only the Way's gravity is left, which is very weak there.
 - When the city moves, everything in its gravity is carried along. Velocities there count from the moving city.
 
 ## Gravity and walking
@@ -356,8 +367,7 @@ there and delete `CityModel`.
 
 ## Gliding
 
-- L throws you off the top of the city, on the side nearest the camera, and clear of the city's own gravity. There up
-  turns over, and the glider rolls to face the land. For the first 2 seconds (`launch_grace`) W does nothing, so that you
+- L throws you off the side of the city nearest the camera, clear of the city's own gravity. For the first 2 seconds (`launch_grace`) W does nothing, so that you
   do not dive back into the towers. It is a long way down: hands off it
   glides for the best part of an hour, so hold W and dive. A dive from the city takes about a minute.
 - Speed is height. Let go of the keys and it settles to a steady glide; pull S with plenty of speed and it loops.

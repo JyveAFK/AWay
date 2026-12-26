@@ -15,12 +15,48 @@ func _check(what: String, passed: bool) -> void:
 	_failed = _failed or not passed
 
 
-## Metres across the placeholder, tip to tip. (With no display Godot keeps no MultiMesh to measure.)
-func _across(placeholder: WayCityPlaceholder) -> float:
+## Metres across the city, corner to corner of its plinths and towers.
+func _across(towers: WayCityTowers) -> float:
 	var most: float = 0.0
-	for t: Transform3D in placeholder._transforms:
-		most = maxf(most, 2.0 * WayFrame.radius_of(t.origin + t.basis.y * 0.5))
+	for p: Vector3 in towers.get_solid_faces():
+		most = maxf(most, 2.0 * WayFrame.radius_of(p))
 	return most
+
+
+## The two halves: both stand on the same plinths, the front one has far more towers, and the furthest tips are where it says.
+func _check_ends(towers: WayCityTowers) -> void:
+	var ends: Vector4 = towers.get_city_ends()
+	var front: MultiMesh = (towers.get_node("Front") as MultiMeshInstance3D).multimesh
+	var rear: MultiMesh = (towers.get_node("Rear") as MultiMeshInstance3D).multimesh
+	var least: float = 0.0
+	var most: float = 0.0
+	for p: Vector3 in towers.get_solid_faces():
+		least = minf(least, p.z)
+		most = maxf(most, p.z)
+	_check("the front has the detail: %d blocks, %d at the rear" % [front.instance_count, rear.instance_count], front.instance_count > rear.instance_count * 5 and rear.instance_count > 200)
+	_check("tips %.0f m ahead and %.0f m behind, as told" % [most, -least], absf(most - ends.z) < 0.5 and absf(least + ends.w) < 0.5)
+	var places: Array[Array] = [[], []]
+	for end: int in 2:
+		for node: CityNodeData in towers._plan(end).nodes.values():
+			places[end].append(towers._stand(end) * node.block_transform().origin)
+	var apart: float = 0.0
+	for p: Vector3 in places[0]:
+		var nearest: float = INF
+		for q: Vector3 in places[1]:
+			nearest = minf(nearest, Vector2(p.x - q.x, p.y - q.y).length())
+		apart = maxf(apart, nearest)
+	_check("%d plinths carry both halves (%.2f m out)" % [places[0].size(), apart], apart < 0.1 and places[0].size() == places[1].size())
+	var outside: int = 0
+	for end: int in 2:
+		for node: CityNodeData in towers._plan(end).nodes.values():
+			var here: Transform3D = (towers._stand(end) * node.block_transform()).affine_inverse()
+			for t: Transform3D in towers._places:
+				if signf(t.basis.y.z) != (1.0 if end == 0 else -1.0):
+					continue
+				var p: Vector3 = here * t.origin
+				if absf(p.z) < node.plinth_depth * 0.5 and absf(p.x) < node.half_width_at(p.z):
+					outside += 1
+	_check("every tower stands on a plinth (%d of %d)" % [outside, towers._places.size()], outside == towers._places.size())
 
 
 func _run() -> void:
@@ -39,9 +75,11 @@ func _run() -> void:
 	await process_frame
 	for size: float in [100.0, 300.0, 1000.0, 3000.0]:
 		city.size = size
-		var across: float = _across(city.get_node("Buildings/CityModel/Placeholder"))
+		var across: float = _across(city.get_node("Buildings/CityModel/Towers"))
 		_check("size %.0f m is %.0f m across" % [size, across], absf(across - size) < size * 0.01)
 	city.size = 1000.0
+	_check_ends(city.get_node("Buildings/CityModel/Towers"))
+	var ends: Vector4 = (city.get_node("Buildings/CityModel/Towers") as WayCityTowers).get_city_ends()
 
 	for i: int in 10:
 		await process_frame
@@ -53,7 +91,7 @@ func _run() -> void:
 	_check("world moved back %.0f m, city still at %.0f m" % [way.get_origin(), way.get_along(city.global_position)],
 		way.get_origin() > 0.0 and absf(way.get_along(city.global_position) - 10000.0) < 0.01)
 	var gap: Vector4 = (line.line_material as ShaderMaterial).get_shader_parameter("line_gap")
-	_check("gap in the line is on the city, %.0f m long" % (gap.y * 2.0), absf(gap.x - city.global_position.z) < 0.01 and gap.y == 500.0 and gap.w == 1.0)
+	_check("gap in the line is on the city, %.0f m long" % (gap.y * 2.0), absf(gap.x - city.global_position.z) < 0.01 and gap.y == ends.y and gap.w == 1.0)
 
 	city.set_physics_process(false) # Step it by hand: the clock is not to be trusted here.
 	city.moving = true
@@ -68,7 +106,7 @@ func _run() -> void:
 	for i: int in 1200:
 		city._physics_process(1.0 / 60.0)
 	city._process(0.0)
-	_check("going back, it stops %.0f m from the start" % city.along, city.along == 500.0)
+	_check("going back, it stops %.0f m from the start" % city.along, absf(city.along - ends.w) < 0.1)
 
 	way.remove_child(city)
 	gap = (line.line_material as ShaderMaterial).get_shader_parameter("line_gap")

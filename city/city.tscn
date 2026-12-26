@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://addons/way/way_city.gd" id="1_city0"]
-[ext_resource type="Script" path="res://addons/way/way_city_placeholder.gd" id="2_plch0"]
+[ext_resource type="Script" path="res://addons/way/way_city_towers.gd" id="2_plch0"]
 [ext_resource type="Script" path="res://addons/model_override/model_slot.gd" id="3_sl0t0"]
 
 [node name="City" type="Node3D"]
@@ -13,5 +13,5 @@ script = ExtResource("1_city0")
 script = ExtResource("3_sl0t0")
 strModelId = "city"
 
-[node name="Placeholder" type="Node3D" parent="Buildings/CityModel"]
+[node name="Towers" type="Node3D" parent="Buildings/CityModel"]
 script = ExtResource("2_plch0")
