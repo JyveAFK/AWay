@@ -29,8 +29,6 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		shown = not shown
-	if way != null and way.sound != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
-		way.sound.enabled = not way.sound.enabled
 	var clouds: WayClouds = _find_clouds()
 	if clouds != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K:
 		# Off, low, medium, high, off: to compare the frame rate.
@@ -72,9 +70,9 @@ func _write() -> void:
 		"%d fps" % way.target_fps if way.target_fps > 0 else "off", way.get_late_frame_count(), _count_buildings(),
 		"on" if camera.feet_to_wall else "off", _cloud_state(), _sound_state(), _find_city(p),
 		_find_gravity(p),
-		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" if camera.is_walking()
-		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" if camera.is_gliding()
-		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from %s   B: throw a ball   H: gravity   K: clouds   M: sound   F3: hide this   Esc: menu" % ("the city" if way.city != null else "here")]
+		"Right mouse or Tab: look   WASD: walk   Shift: run   Space: jump   F: fly   L: glide from here   B: throw a ball   H: gravity   K: clouds   M: gate compass   F3: hide this   Esc: menu" if camera.is_walking()
+		else "Right mouse or Tab: look   W S: nose down, up   A D: bank   Q E: turn flat   L: launch again   F: let go and fly   B: throw a ball   H: gravity   K: clouds   M: gate compass   F3: hide this   Esc: menu" if camera.is_gliding()
+		else "Right mouse or Tab: look   WASD QE: fly   Z C: roll   Shift: fast   Wheel: speed   G: feet to wall   F: walk   L: glide from %s   B: throw a ball   H: gravity   K: clouds   M: gate compass   F3: hide this   Esc: menu" % ("the city" if way.city != null else "here")]
 
 
 func _find_movement() -> String:

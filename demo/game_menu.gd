@@ -39,6 +39,7 @@ func _ready() -> void:
 			_clouds = child
 			WayOptions.in_scene[&"cloud_height"] = _clouds.cloud_height
 	if way.sound != null:
+		WayOptions.in_scene[&"sound"] = way.sound.enabled
 		_wind_db = way.sound.wind_db
 		_hum_db = way.sound.hum_db
 		_water_db = way.sound.water_db
@@ -130,6 +131,9 @@ func _show_card() -> void:
 func _apply(key: StringName) -> void:
 	var value: Variant = WayOptions.read(key)
 	match key:
+		&"sound":
+			if way.sound != null:
+				way.sound.enabled = value
 		&"wind_volume":
 			if way.sound != null:
 				way.sound.wind_db = _wind_db + linear_to_db(value)
@@ -164,8 +168,6 @@ func _apply(key: StringName) -> void:
 
 func _on_changed(key: StringName) -> void:
 	_apply(key)
-	if way.sound != null and key.ends_with("_volume"):
-		way.sound.enabled = true # M may have turned it off, and then the sliders would seem broken.
 
 
 # ---------------------------------------------------------------- one-off setup

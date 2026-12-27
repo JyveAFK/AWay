@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Gamepad: left stick or D-pad moves, right stick looks, the triggers go up and down (or turn the glider flat),
 ## A jumps, the right shoulder button or pressing the left stick goes fast. The other buttons are handled where their
-## keys are: Y to walk or fly and X to glide in fly_camera.gd, Start in game_menu.gd.
+## keys are: Y to walk or fly and X to glide in fly_camera.gd, Start in game_menu.gd and Back in gate_compass.gd.
 
 enum Device { KEYS, GAMEPAD, TOUCH }
 

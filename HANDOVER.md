@@ -40,7 +40,7 @@ Words used here:
 | City buildings | Will come later from a building generator in another repo. **Jyve will find it and add it when ready**, so don't write one. |
 | Gravity | There must be an option for gravity to push out towards the walls. |
 | Light | Constant. No day and night. |
-| Gates to other worlds | Off by default. They join all three worlds, flying, gliding or on foot, and are solid. A gate shows a swirl until you come out of it, then a picture of the world you left. They hum, and the trip has a sound. |
+| Gates to other worlds | Off by default. They join all three worlds, flying, gliding or on foot, and are solid. A gate shows a swirl until you come out of it, then a picture of the world you left. They hum, and the trip has a sound. M shows a compass to the nearest ones. |
 | Repo | This one, separate from TerrainTunnel. |
 
 ## How Jyve works

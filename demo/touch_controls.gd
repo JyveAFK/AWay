@@ -7,6 +7,7 @@ enum Show { AUTO, ALWAYS, NEVER }
 
 @export var camera: Camera3D
 @export var menu: CanvasLayer
+@export var compass: WayGateCompass
 ## Auto: on phones and tablets from the start, unless there is a gamepad, and anywhere else once you touch the screen.
 @export var show_controls: Show = Show.AUTO
 ## Radius of the stick, as a share of the shorter side of the screen.
@@ -76,7 +77,7 @@ func _process(_delta: float) -> void:
 		visible = wanted
 		if not wanted:
 			_let_go()
-	var looks: Array = [_mode, _middle, _thumb, _touches.values(), WayControls.touch_fast, size]
+	var looks: Array = [_mode, _middle, _thumb, _touches.values(), WayControls.touch_fast, WayGateCompass.open, size]
 	if visible and looks != _drawn:
 		_drawn = looks
 		queue_redraw()
@@ -141,6 +142,8 @@ func _tap(button: StringName) -> void:
 	match button:
 		&"Menu":
 			menu.open()
+		&"Gates":
+			compass.toggle()
 		&"Walk", &"Fly":
 			camera.change_walking()
 		&"Glide":
@@ -193,6 +196,8 @@ func _get_buttons() -> Dictionary[StringName, Vector2]:
 		&"Glide": high - Vector2(step, 0.0),
 		(&"Walk" if _mode == 0 else &"Fly"): high - Vector2(step * 2.0, 0.0),
 	}
+	if compass != null and compass.is_offered():
+		buttons[&"Gates"] = high - Vector2(step * 3.0, 0.0)
 	if _mode == 0:
 		buttons[&"Down"] = low
 		buttons[&"Up"] = low - Vector2(0.0, step)
@@ -203,6 +208,11 @@ func _get_buttons() -> Dictionary[StringName, Vector2]:
 	return buttons
 
 
+## How far down from the top the row of buttons there reaches.
+func get_top_row() -> float:
+	return _safe_area().position.y + _short() * button_size * 2.8
+
+
 func _draw() -> void:
 	var font: Font = get_theme_default_font()
 	var r: float = _short() * button_size
@@ -211,7 +221,7 @@ func _draw() -> void:
 	var held: Array[StringName] = _touches.values()
 	for button: StringName in buttons:
 		var at: Vector2 = buttons[button]
-		_ring(at, r, held.has(button) or (WayControls.touch_fast and button in [&"Fast", &"Run"]))
+		_ring(at, r, held.has(button) or (WayControls.touch_fast and button in [&"Fast", &"Run"]) or (WayGateCompass.open and button == &"Gates"))
 		var baseline: Vector2 = at + Vector2(-r, (font.get_ascent(letters) - font.get_descent(letters)) * 0.5)
 		@warning_ignore("integer_division")
 		draw_string_outline(font, baseline, button, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, letters, maxi(letters / 5, 2), Color(0.0, 0.0, 0.0, opacity * 0.6))

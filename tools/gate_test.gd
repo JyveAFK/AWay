@@ -1,9 +1,9 @@
 extends SceneTree
 ## Checks the gates between the worlds: off, nothing changes; on, they stand on level, dry, clear ground at about the distance asked for;
 ## Halcyon makes room for its two; the rings are solid; going through one opens the world it leads to and brings you out of its gate the way you went in,
-## flying, walking or gliding, and going back brings you to the gate you left from; pictures of where you came from are kept, and other gates stay unknown. The pictures
+## flying, walking or gliding, and going back brings you to the gate you left from; pictures of where you came from are kept, and other gates stay unknown; the compass points at the nearest ones. The pictures
 ## themselves are only taken if there is a display, so leave out --headless to test that too. Run: godot --headless --path . -s tools/gate_test.gd
-## Options, after --: --only=land, --only=solid, --only=own, --only=views or --only=trip.
+## Options, after --: --only=land, --only=solid, --only=own, --only=views, --only=compass or --only=trip.
 
 const _LONGEST: int = 300000 # Milliseconds.
 
@@ -45,6 +45,8 @@ func _run() -> void:
 		await _test_own()
 	if only == "" or only == "views":
 		await _test_views()
+	if only == "" or only == "compass":
+		await _test_compass()
 	if only == "" or only == "trip":
 		await _test_trip()
 	_clear_views()
@@ -76,6 +78,101 @@ func _fetch(views: WayGateViews, number: int, largest: int = 1024) -> Image:
 			return picture
 		await process_frame
 	return null
+
+
+func _press_m() -> void:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = KEY_M
+	event.pressed = true
+	root.push_input(event)
+
+
+func _test_compass() -> void:
+	for called: String in ["demo", "ring", "wheel"]:
+		for on: bool in [false, true]:
+			_gates.enabled = on
+			WayOptions.last_start = {}
+			WayGateCompass.open = false
+			var scene: Node = load("res://demo/%s.tscn" % called).instantiate()
+			for child: String in ["Loading", "Autoplay"]:
+				if scene.has_node(child):
+					scene.get_node(child).free()
+			root.add_child(scene)
+			current_scene = scene
+			var compass: WayGateCompass = scene.get_node("HUD/Compass")
+			var camera: Camera3D = scene.get_node("FlyCamera")
+			camera.set_process(false)
+			await process_frame
+			_press_m()
+			await _tick(2)
+			_check(compass.visible == on, "%s: M shows the compass %s" % [called, "" if on else "nowhere without gates"])
+			if on:
+				await _check_compass(called, scene.get_node("Way"), camera, compass)
+				_press_m()
+				await _tick(2)
+				_check(not compass.visible, "%s: M hides it" % called)
+				scene.get_node("Way").gates.compass = false
+				_press_m()
+				await _tick(2)
+				_check(not compass.visible and not WayGateCompass.open, "%s: with compass off there is none" % called)
+			current_scene = null
+			scene.free()
+			await process_frame
+	WayGateCompass.open = false
+	_gates.enabled = false
+
+
+func _check_compass(called: String, way: WayWorld, camera: Camera3D, compass: WayGateCompass) -> void:
+	var gates: WayGates = way.gates
+	var steady: bool = true
+	var turned: bool = true
+	var nearest: bool = true
+	var apart: bool = true
+	var unknown: bool = true
+	for number: int in [0, 1, 0]:
+		for from: Vector3 in [Vector3(300.0, 60.0, 900.0), Vector3(-500.0, 0.0, -700.0), Vector3(100.0, 20.0, 1500.0)]:
+			var place: Transform3D = gates.get_gate_transform(number)
+			camera.global_position = way.keep_inside(place * from, 20.0)
+			gates._last = Vector3.INF
+			await _tick(2)
+			place = gates.get_gate_transform(number)
+			var p: Vector3 = camera.global_position
+			var up: Vector3 = way.up_at(p)
+			for turn: float in [0.0, -PI * 0.5, 0.4, PI]:
+				camera.global_basis = Basis.looking_at((place.origin - p).slide(up), up).rotated(up, turn) # To the left, by this much.
+				compass._wait = 0.0
+				compass._process(0.0)
+				var there: StringName = gates.where_to(number)
+				var found: WayGateCompass.Mark = null
+				for mark: WayGateCompass.Mark in compass._marks:
+					if mark.there == there:
+						found = mark
+				nearest = nearest and found != null and found.number == number and compass._marks.size() == gates.leads_to.size()
+				if found == null:
+					continue
+				steady = steady and (turn != 0.0 or absf(found.bearing) < 0.12)
+				turned = turned and absf(angle_difference(found.bearing, turn)) < 0.12
+				apart = apart and absf(found.distance - p.distance_to(place.origin)) < 0.12 * found.distance
+				unknown = unknown and not found.known
+	_check(nearest, "%s: it has the nearest gate to each world" % called)
+	_check(steady, "%s: facing a gate, its marker is in the middle" % called)
+	_check(turned, "%s: it slides the other way as you turn" % called)
+	_check(unknown, "%s: they are all unknown" % called)
+	_check(apart, "%s: and says how far it is" % called)
+	# From far off, against looking at every gate there is about.
+	var right_one: bool = true
+	for k: int in 12:
+		var angle: float = TAU * float(k) / 12.0
+		var along: float = 60000.0 + float(k) * 4000.0 if way.settings.gate_count() == 0 else 0.0
+		camera.global_position = way.keep_inside(way.point(angle, way.get_radius() - 300.0, along - way.get_origin()), 20.0)
+		await _tick(2)
+		compass._wait = 0.0
+		compass._process(0.0)
+		for mark: WayGateCompass.Mark in compass._marks:
+			for n: int in range(maxi(mark.number - 4, 0), mark.number + 5):
+				if gates.where_to(gates.fit_number(n)) == mark.there:
+					right_one = right_one and compass._find_way(gates.fit_number(n), compass._where()).length() >= mark.distance - 0.1
+	_check(right_one, "%s: also from far away" % called)
 
 
 func _test_views() -> void:

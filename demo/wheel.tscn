@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://addons/way/way_gates.gd" id="30_g4t3s"]
 [ext_resource type="Resource" path="res://demo/gates.tres" id="31_g4t3s"]
 [ext_resource type="Script" path="res://demo/gate_travel.gd" id="33_g4t3s"]
+[ext_resource type="Script" path="res://demo/gate_compass.gd" id="34_g4t3s"]
 
 [sub_resource type="Environment" id="Environment_kl60y"]
 background_mode = 1
@@ -153,7 +154,7 @@ script = ExtResource("17_lk0rv")
 way = NodePath("../../Way")
 camera = NodePath("../../FlyCamera")
 
-[node name="Touch" type="Control" parent="HUD" unique_id=822831386 node_paths=PackedStringArray("camera", "menu")]
+[node name="Touch" type="Control" parent="HUD" unique_id=822831386 node_paths=PackedStringArray("camera", "menu", "compass")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -162,6 +163,21 @@ mouse_filter = 2
 script = ExtResource("18_06tur")
 camera = NodePath("../../FlyCamera")
 menu = NodePath("../../Menu")
+compass = NodePath("../Compass")
+
+[node name="Compass" type="Control" parent="HUD" node_paths=PackedStringArray("way", "camera", "info", "touch")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("34_g4t3s")
+way = NodePath("../../Way")
+camera = NodePath("../../FlyCamera")
+info = NodePath("../Info")
+touch = NodePath("../Touch")
 
 [node name="Menu" type="CanvasLayer" parent="." unique_id=1121753510 node_paths=PackedStringArray("way", "camera", "glider")]
 script = ExtResource("19_yu88a")

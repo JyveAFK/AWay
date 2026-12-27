@@ -165,6 +165,17 @@ func _init() -> void:
 	touch.camera = camera
 	touch.menu = menu
 
+	var compass: WayGateCompass = WayGateCompass.new()
+	compass.name = "Compass"
+	compass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(compass)
+	compass.way = ring
+	compass.camera = camera
+	compass.info = label
+	compass.touch = touch
+	touch.compass = compass
+
 	var travel: WayGateTravel = WayGateTravel.new()
 	travel.name = "GateTravel"
 	scene_root.add_child(travel)

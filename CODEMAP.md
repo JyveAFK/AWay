@@ -196,6 +196,7 @@ again. It adds the Models dock to the editor.
 - `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options.
 - `world_opener.gd` (`WayOpener`): opens a world behind a loading screen with the title page's choices. Used by the title page and the gates.
 - `gate_travel.gd` (`WayGateTravel`): what happens when you go through a gate, and which gate leads back.
+- `gate_compass.gd` (`WayGateCompass`): the strip with the nearest gates (M), in the HUD.
 - `gates.tres`: the gates' settings.
 - `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
 - `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also which world, and the sizes of the tube and the wheel), with its defaults and the three levels of detail.
@@ -212,7 +213,7 @@ again. It adds the Models dock to the editor.
   gliding and autoplay all ask it. `touch_controls.gd`: the onscreen stick and buttons, and which kind of controls was used last.
 - `autoplay.gd`: the flight that starts by itself when nobody touches anything, and stops when you move, walk or glide. Meanwhile it is
   `fly_camera.gd`'s `autopilot`. The path is `path_height()`.
-- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), K for the clouds and M for the sound.
+- `ball_thrower.gd`: balls to try gravity with, and the gravity key. `hud.gd`: the debug read-out (F3), and K for the clouds.
 
 ## `tools/` (run with `godot --path . -s`; options are at the top of each file)
 

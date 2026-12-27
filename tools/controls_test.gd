@@ -179,6 +179,10 @@ func _test_gamepad() -> void:
 		await _wait_frames(2)
 		_check(_camera.is_walking() == step[1] and _camera.is_gliding() == step[2], "%s: %s" % ["Y" if step[0] == JOY_BUTTON_Y else "X", "walking" if step[1] else "gliding" if step[2] else "flying"])
 
+	_button(JOY_BUTTON_BACK, true)
+	_button(JOY_BUTTON_BACK, false)
+	_check(not WayGateCompass.open, "Back brings up no compass where there are no gates")
+
 	_button(JOY_BUTTON_START, true)
 	_button(JOY_BUTTON_START, false)
 	await _wait_frames(2)
