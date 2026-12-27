@@ -1,7 +1,7 @@
 class_name WaySound
 extends Node3D
-## What you hear: wind that rises with speed and height while you glide, a hum near the centre line (or a wheel station's hub), and water
-## lapping near the lakes and rivers. Put it under a WayWorld. Everything can be changed while running.
+## What you hear: wind that rises with speed and height while you glide, a hum near the centre line (or a wheel station's hub), water
+## lapping near the lakes and rivers, and the light in the gates if there are any. Put it under a WayWorld. Everything can be changed while running.
 ##
 ## The wind is that of something that flies by itself, such as the glider: while it flies, have it in the group
 ## "way_flyer", with a method
@@ -10,7 +10,7 @@ extends Node3D
 
 ## Off = everything fades to silence.
 @export var enabled: bool = true
-## The audio bus all three play on. Read at the start.
+## The audio bus they all play on. Read at the start.
 @export var bus: StringName = &"Master"
 
 @export_group("Wind")
@@ -43,6 +43,16 @@ extends Node3D
 @export_range(10.0, 2000.0, 10.0) var water_reach: float = 350.0
 @export var water_stream: AudioStream
 
+@export_group("Gates")
+## Loudness in the middle of a gate's opening, in dB.
+@export_range(-60.0, 12.0, 0.5) var gate_db: float = -5.0
+## Metres from a gate at which it can no longer be heard.
+@export_range(100.0, 5000.0, 50.0) var gate_reach: float = 900.0
+@export var gate_stream: AudioStream
+## Loudness of the way through, in dB.
+@export_range(-60.0, 12.0, 0.5) var trip_db: float = -7.0
+@export var trip_stream: AudioStream
+
 const _SILENT: float = -80.0
 const _RINGS: Array[float] = [0.0, 0.04, 0.12, 0.28, 0.55, 0.9] # Where to look for water, as shares of water_reach.
 const _SPOKES: int = 8
@@ -53,7 +63,9 @@ var _way: WayWorld
 var _wind: AudioStreamPlayer
 var _hum: AudioStreamPlayer
 var _water: AudioStreamPlayer3D
-var _made: Array[AudioStream] = [null, null, null] # The built-in loops, filled in by the tasks.
+var _gate: AudioStreamPlayer3D # Null = there are no gates.
+var _made: Array[AudioStream] = [null, null, null, null, null] # The built-in loops, filled in by the tasks.
+static var _kept: Dictionary[int, AudioStream] = {} # Those for the gates are made once for all the worlds.
 var _tasks: Dictionary = {} # WorkerThreadPool id -> which loop it makes.
 var _camera: Camera3D
 var _camera_at: Vector3 = Vector3.ZERO
@@ -87,12 +99,21 @@ func _ready() -> void:
 	# How loud it is gets worked out here: the player only has to say from which side.
 	_water.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	_water.attenuation_filter_cutoff_hz = 20500.0
-	for player: Node in [_wind, _hum, _water]:
+	var players: Array[Node] = [_wind, _hum, _water]
+	if _way.settings.gates != null:
+		_gate = AudioStreamPlayer3D.new()
+		_gate.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		_gate.attenuation_filter_cutoff_hz = 20500.0
+		players.append(_gate)
+	for player: Node in players:
 		player.bus = bus
 		player.volume_db = _SILENT
 		add_child(player)
 	var own: Array[AudioStream] = [wind_stream, hum_stream, water_stream]
-	var makers: Array[Callable] = [WaySoundMaker.make_wind, WaySoundMaker.make_hum, WaySoundMaker.make_water]
+	if _gate != null:
+		own.append(gate_stream if gate_stream != null else _kept.get(3))
+		own.append(trip_stream if trip_stream != null else _kept.get(4))
+	var makers: Array[Callable] = [WaySoundMaker.make_wind, WaySoundMaker.make_hum, WaySoundMaker.make_water, WaySoundMaker.make_gate, WaySoundMaker.make_trip]
 	for i: int in own.size():
 		if own[i] != null:
 			_start(i, own[i])
@@ -116,8 +137,23 @@ func get_airspeed() -> float:
 	return _airspeed
 
 
+## The sound of the way through a gate, on a player that is still silent, for whoever takes you there. Null = there is none, or it is switched off.
+func make_trip_player() -> AudioStreamPlayer:
+	if trip_stream == null and not _kept.has(4) or not enabled:
+		return null
+	var player: AudioStreamPlayer = AudioStreamPlayer.new()
+	player.stream = trip_stream if trip_stream != null else _kept[4]
+	player.bus = bus
+	player.volume_db = _SILENT
+	return player
+
+
 func _start(which: int, stream: AudioStream) -> void:
-	var player: Node = [_wind, _hum, _water][which]
+	if which >= 3 and stream == _made[which]:
+		_kept[which] = stream
+	if which == 4: # It plays only on the way.
+		return
+	var player: Node = [_wind, _hum, _water, _gate][which]
 	player.stream = stream
 	if player.is_inside_tree():
 		player.play()
@@ -154,6 +190,20 @@ func _process(delta: float) -> void:
 	if _water_way != Vector3.ZERO:
 		_water.global_position = p + _water_way.normalized() * 10.0
 	_water.panning_strength = _water_way.length() # Water all round comes from no side.
+	if _gate != null and _way.gates != null:
+		_hear_gate(p, air, delta)
+
+
+## The nearest gate, from its side. In the opening it is all round.
+func _hear_gate(p: Vector3, air: float, delta: float) -> void:
+	var number: int = _way.settings.gate_near(fposmod(_way.angle_of(p), TAU) * _way.get_radius(), _way.get_along(p))
+	var to: Vector3 = _way.gates.get_gate_transform(number).origin - p
+	var near: float = clampf(1.0 - to.length() / gate_reach, 0.0, 1.0)
+	_fade(_gate, gate_db + linear_to_db(near * near * air), 3.0, delta)
+	_gate.pitch_scale = 1.0 + 0.12 * near * near # It rises as you come up to it.
+	_gate.panning_strength = clampf(to.length() / _way.gates.get_opening(), 0.0, 1.0)
+	if to.length() > 1.0:
+		_gate.global_position = p + to.normalized() * 10.0
 
 
 func _fade(player: Node, to_db: float, rate: float, delta: float) -> void:

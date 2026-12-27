@@ -2,6 +2,7 @@ shader_type canvas_item;
 // The way through a gate: a tunnel of light with the other world at its far end. WayLoadingScreen moves it.
 
 #include "way_gate_views.gdshaderinc"
+#include "way_gate_swirl.gdshaderinc"
 
 uniform sampler2D view : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool has_view = false;
@@ -45,7 +46,7 @@ void fragment() {
 	light += mix(to_color, vec3(1.0), 0.6) * exp(-max(r - hole, 0.0) / edge) * 1.3;
 	// The far end.
 	float inside = smoothstep(hole + 0.004, hole - 0.004, r);
-	vec3 seen = to_color * 0.6;
+	vec3 seen = gate_swirl(p / 0.5, to_color, time, 1.0);
 	if (has_view) {
 		vec2 at = (UV - 0.5) * vec2(2.0, -2.0) * screen;
 		vec3 to = look * normalize(vec3(at, -1.0));

@@ -293,13 +293,7 @@ func _wants(layout: WayImpostor.Layout) -> bool:
 func _pack(label: String, slots: int, corners: int, frames: Array) -> Dictionary:
 	if frames.is_empty():
 		return {}
-	var img: Image = Image.create(slots * 2, frames.size(), false, Image.FORMAT_RGBAF)
-	for f: int in frames.size():
-		var cs: PackedVector2Array = frames[f]
-		for s: int in slots:
-			img.set_pixel(s * 2, f, Color(cs[s * 4].x, cs[s * 4].y, cs[s * 4 + 1].x, cs[s * 4 + 1].y))
-			img.set_pixel(s * 2 + 1, f, Color(cs[s * 4 + 2].x, cs[s * 4 + 2].y, cs[s * 4 + 3].x, cs[s * 4 + 3].y))
-	return {"name": label, "slots": slots, "corners": corners, "frames": frames, "texture": ImageTexture.create_from_image(img)}
+	return {"name": label, "slots": slots, "corners": corners, "frames": frames, "texture": WayImpostor.make_layout_texture(slots, frames)}
 
 
 static func _row_range(mn: PackedInt32Array) -> Vector2i:

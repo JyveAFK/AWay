@@ -2,7 +2,7 @@ class_name WayGateTravel
 extends Node
 ## Takes you through a gate: puts up the tunnel of light, and has WayOpener open the world on the other side behind it, with the
 ## same seed and choices. You come out of the gate there as you went into this one: the same way, just as fast. Going back
-## brings you to the gate you left from.
+## brings you to the gate you left from, and until then that gate shows the world as it was when you left it.
 ##
 ## Walking you arrive on foot, and gliding in the glider.
 
@@ -18,10 +18,9 @@ enum Going { FLYING, WALKING, GLIDING }
 const _WORLDS: Dictionary[StringName, WayOptions.World] = {&"way": WayOptions.World.WAY, &"ring": WayOptions.World.RING, &"wheel": WayOptions.World.WHEEL}
 const _OUT: float = 40.0 # Metres past the gate at which you come out, at least: clear of its ring, with the glider's view behind it.
 const _OUT_WALKING: float = 20.0
+const _USUAL_WIDTHS: Dictionary[StringName, String] = {&"way": "res://demo/way_settings.tres", &"wheel": "res://demo/wheel_settings.tres"}
 const _TUNNEL: Shader = preload("res://addons/way/shaders/way_tunnel.gdshader")
 
-## The gate that each gate you came out of leads back to: "world number" -> number.
-static var _back: Dictionary[String, int] = {}
 static var _widths: Dictionary[StringName, float] = {} # How wide the Way and Halcyon were when you left them.
 
 
@@ -38,16 +37,22 @@ class Trip:
 	var velocity: Vector3 = Vector3.ZERO
 	var up: Vector3 = Vector3.UP # The glider's.
 	var bank: float = 0.0
-	var arrived: int # The gate you come out of.
+	var arrived: int = -1 # The gate you come out of. Below 0 = not known yet.
+	var picture: Image # The world you leave.
 	var speed: float
 	var levelled: bool
 
 
 func _ready() -> void:
 	if way != null and way.gates != null:
+		way.gates.views = _make_views()
 		way.gates.entered.connect(_go)
 	else:
 		set_process(false)
+
+
+func _exit_tree() -> void:
+	WayGateViews.finish_saving() # Perhaps the game is closing.
 
 
 ## The glider flies ahead of the camera.
@@ -55,8 +60,48 @@ func _process(_delta: float) -> void:
 	way.gates.traveller = camera.glider if camera.is_gliding() else null
 
 
-static func _name_of(world: StringName, number: int) -> String:
-	return "%s %d" % [world, number]
+## The pictures belong to the seed, sizes and choices of the two worlds.
+func _make_views() -> WayGateViews:
+	var gates: WayGates = way.gates
+	var here: Dictionary[StringName, Variant] = WayOpener.read_choices(way, _WORLDS[gates.world])
+	here[&"width"] = way.settings.width
+	var about: Dictionary[StringName, String] = {}
+	for there: StringName in gates.leads_to:
+		var both: Array[String] = [_describe(gates.world, here), _describe(there, _find_choices(there))]
+		both.sort() # The same from either side.
+		about[there] = "%s %s %s %s" % [both[0], both[1], gates.settings.opening, gates.settings.spacing]
+	return WayGateViews.new(gates.world, about)
+
+
+static func _describe(world: StringName, choices: Dictionary[StringName, Variant]) -> String:
+	var parts: Array[StringName] = [&"seed", &"clouds", &"trees"]
+	if world == &"way":
+		parts.append_array([&"width", &"end_cap"] as Array[StringName])
+	elif world == &"wheel":
+		parts.append_array([&"width", &"roof", &"low_orbit"] as Array[StringName])
+	var says: String = world
+	for part: StringName in parts:
+		says += " %s=%s" % [part, float(choices[part])]
+	return says
+
+
+## What another world is opened with from here.
+func _find_choices(there: StringName) -> Dictionary[StringName, Variant]:
+	var from: StringName = way.gates.world
+	var choices: Dictionary[StringName, Variant] = WayOpener.read_choices(way, _WORLDS[from])
+	if there != &"ring": # Each has sizes of its own: as you left it, or as last picked on the title page, or as its scene has it.
+		choices[&"width"] = _find_width(there)
+	elif from == &"wheel": # So that the title page does not take the wheel's for the tube's.
+		choices[&"width"] = _find_width(&"way")
+	choices[&"world"] = _WORLDS[there]
+	return choices
+
+
+static func _find_width(world: StringName) -> float:
+	var picked: float = WayOptions.read_wheel_width() if world == &"wheel" else WayOptions.read_width()
+	if _widths.has(world):
+		return _widths[world]
+	return picked if picked > 0.0 else (load(_USUAL_WIDTHS[world]) as WaySettings).width
 
 
 func _go(number: int, ahead: bool) -> void:
@@ -70,8 +115,8 @@ func _go(number: int, ahead: bool) -> void:
 	tunnel.set_shader_parameter("time", 0.0)
 	tunnel.set_shader_parameter("hole", 1.5)
 	tunnel.set_shader_parameter("open", 0.0)
-	tunnel.set_shader_parameter("view", gates.get_view(trip.to))
-	tunnel.set_shader_parameter("has_view", gates.get_view(trip.to) != null)
+	tunnel.set_shader_parameter("view", gates.get_view(number))
+	tunnel.set_shader_parameter("has_view", gates.get_view(number) != null)
 	tunnel.set_shader_parameter("look", trip.view.basis)
 	tunnel.set_shader_parameter("from_color", gates.settings.color_of(trip.from))
 	tunnel.set_shader_parameter("to_color", gates.settings.color_of(trip.to))
@@ -87,14 +132,9 @@ func _go(number: int, ahead: bool) -> void:
 	var opener: WayOpener = WayOpener.new()
 	loading.add_child(opener)
 
-	var choices: Dictionary[StringName, Variant] = WayOpener.read_choices(way, _WORLDS[trip.from])
 	if trip.from != &"ring":
 		_widths[trip.from] = way.settings.width
-	if trip.to != &"ring": # Each has sizes of its own: as you left it, or as last picked on the title page. 0 = as its scene has it.
-		choices[&"width"] = _widths.get(trip.to, WayOptions.read_wheel_width() if trip.to == &"wheel" else WayOptions.read_width())
-	elif trip.from == &"wheel": # So that the title page does not take the wheel's for the tube's.
-		choices[&"width"] = _widths.get(&"way", WayOptions.read_width())
-	choices[&"world"] = _WORLDS[trip.to]
+	var choices: Dictionary[StringName, Variant] = _find_choices(trip.to)
 	WayOptions.last_start = choices
 	var arrive: Callable = func(scene: Node) -> void: _arrive(scene, trip)
 	var settle: Callable = func() -> void:
@@ -108,7 +148,23 @@ func _go(number: int, ahead: bool) -> void:
 		if there != null and there.gates != null:
 			there.gates.tell(trip.arrived, &"coming_out", ahead_there))
 	gates.tell(number, &"going_in", ahead)
-	_leave(owner, opener, {&"way": way_scene, &"ring": ring_scene, &"wheel": wheel_scene}[trip.to], choices, arrive)
+	_add_sound(loading)
+	_leave(way, camera, trip, opener, {&"way": way_scene, &"ring": ring_scene, &"wheel": wheel_scene}[trip.to], choices, arrive)
+
+
+## The rush in the tunnel: it swells as the light closes, and dies away as it opens.
+func _add_sound(loading: WayLoadingScreen) -> void:
+	var player: AudioStreamPlayer = way.sound.make_trip_player() if way.sound != null else null
+	if player == null:
+		return
+	loading.add_child(player)
+	player.play()
+	var loud: float = way.sound.trip_db
+	player.create_tween().tween_property(player, ^"volume_db", loud, WayLoadingScreen.CLOSE_TIME).from(loud - 40.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	loading.finished.connect(func() -> void:
+		var out: Tween = player.create_tween().set_parallel()
+		out.tween_property(player, ^"volume_db", loud - 40.0, WayLoadingScreen.OPEN_TIME)
+		out.tween_property(player, ^"pitch_scale", 1.5, WayLoadingScreen.OPEN_TIME))
 
 
 func _find_trip(number: int, ahead: bool) -> Trip:
@@ -118,6 +174,7 @@ func _find_trip(number: int, ahead: bool) -> Trip:
 	trip.to = gates.where_to(number)
 	trip.number = number
 	trip.turn = gates.find_turn(number)
+	trip.arrived = gates.views.find_link(number, trip.to)
 	trip.opening = gates.get_opening()
 	trip.speed = camera.speed
 	trip.levelled = camera.feet_to_wall
@@ -141,13 +198,22 @@ func _find_trip(number: int, ahead: bool) -> Trip:
 
 
 ## Static, as this node goes away with its world.
-static func _leave(scene: Node, opener: WayOpener, path: String, choices: Dictionary[StringName, Variant], arrive: Callable) -> void:
+static func _leave(world: WayWorld, eye: Camera3D, trip: Trip, opener: WayOpener, path: String, choices: Dictionary[StringName, Variant], arrive: Callable) -> void:
 	var tree: SceneTree = opener.get_tree()
+	var scene: Node = world.owner
 	scene.process_mode = Node.PROCESS_MODE_DISABLED
 	var closing: float = 0.0
 	while closing < WayLoadingScreen.CLOSE_TIME: # Let the tunnel close before the work starts.
 		await tree.process_frame
 		closing += minf(opener.get_process_delta_time(), 0.05)
+	# What is left standing there shows the land around the gate for the picture.
+	world.process_mode = Node.PROCESS_MODE_ALWAYS
+	for child: Node in world.get_children():
+		if child is WayPhysics or child is WaySound:
+			child.process_mode = Node.PROCESS_MODE_DISABLED
+	if eye.glider != null:
+		eye.glider.hide()
+	trip.picture = await world.gates.take_picture(trip.number)
 	if not await opener.open(path, choices, scene, arrive):
 		opener.get_parent().queue_free()
 		tree.change_scene_to_file("res://demo/title.tscn")
@@ -160,9 +226,8 @@ static func _arrive(scene: Node, trip: Trip) -> void:
 	if gates == null:
 		push_warning("WayGateTravel: there are no gates on the other side.")
 		return
-	var came_from: String = _name_of(trip.from, trip.number)
-	var number: int = gates.fit_number(_back[came_from]) if _back.has(came_from) else gates.find_number(trip.from, trip.turn)
-	_back[_name_of(trip.to, number)] = trip.number
+	var number: int = gates.fit_number(trip.arrived) if trip.arrived >= 0 else gates.find_number(trip.from, trip.turn)
+	gates.views.keep(number, trip.from, trip.number, trip.picture)
 	trip.arrived = number
 	# The opening may be smaller there. You come out above the plinth, which is not under water or ground as other places may be.
 	var smaller: float = minf(gates.get_opening() / trip.opening, 1.0)

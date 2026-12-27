@@ -3,8 +3,8 @@ extends Node3D
 ## Gates to another world: standing rings with a view of that world in them. Put it under a WayWorld. It shows the gates
 ## near the camera and sends `entered` when the camera goes through one; demo/gate_travel.gd does the rest.
 ##
-## By turns they lead to each of the other worlds, and the rim's colour tells which. The view is a picture of that world taken all round from the
-## gate there that leads here (tools/make_gate_views.gd), so only one world runs at a time. Where the gates stand: WayGatePlan.
+## By turns they lead to each of the other worlds, and the rim's colour tells which. There is a swirl of light in them, but one that you have come out of
+## shows the world you left, in a picture taken as you did (WayGateViews): only one world runs at a time. Where the gates stand: WayGatePlan.
 
 ## The camera is about to go through a gate, or has just done so. ahead = the way it is pointing, not from behind.
 signal entered(number: int, ahead: bool)
@@ -15,8 +15,6 @@ signal entered(number: int, ahead: bool)
 @export var world: StringName = &"way"
 ## The worlds that the gates lead to, by turns.
 @export var leads_to: Array[StringName] = [&"ring", &"wheel"]
-## Where the pictures seen through the gates are: ring_way.webp is the Ringworld from its gate to the Way. Only loaded if gates are on.
-@export_dir var view_folder: String = "res://demo/gate_views"
 
 ## What goes through the gates: the camera, unless you set this to what it follows.
 var traveller: Node3D:
@@ -24,21 +22,29 @@ var traveller: Node3D:
 		if value != traveller:
 			_last = Vector3.INF
 		traveller = value
-var has_views: bool = true ## Off, set before the gates are made, the openings are empty: for taking the pictures.
+## The pictures seen through the gates, for whoever takes you through them to set. Null = all are unknown.
+var views: WayGateViews
 
+const _MADE_FOR: float = 300.0 # Metres across the opening that a gate for the Models dock is made for.
 const SUNK: float = 0.94 ## The ground is this share of the opening's radius below its middle.
 const _SHADERS: String = "res://addons/way/shaders/"
 const _SHOWN: float = 60000.0 # Metres. Further off they are too small to see.
 const _JUMP: float = 1000.0 # Metres in one frame that are not flying but being put somewhere else.
+const _KNOWN: Vector2 = Vector2(10000.0, 12000.0) # Metres away at which a gate's picture is loaded, and dropped again. (The shader shows it from 9000.)
+const _FADE: float = 0.6 # Seconds in which it takes the swirl's place.
 const _LAYER: int = 1 << 31 # Of the solid gates only, for what flies through all else that is solid.
 
 var _way: WayWorld
 var _gates: Dictionary[int, Node3D] = {}
 var _frame: Mesh
 var _disc: Mesh
-var _views: Dictionary[StringName, Texture2D] = {} # By the world they are of.
+var _pictures: Dictionary[int, Texture2D] = {} # Of the gates near by.
 var _frame_materials: Dictionary[StringName, ShaderMaterial] = {}
-var _view_materials: Dictionary[StringName, ShaderMaterial] = {}
+var _view_materials: Dictionary[int, ShaderMaterial] = {} # Each gate shown has its own,
+var _spare_views: Array[ShaderMaterial] = [] # and these are left over from gates that are gone.
+var _is_own: bool = false # The gates are your own model.
+var _models: WayModels = WayModels.new() # What a gate from the Models dock is drawn with.
+var _own_materials: Dictionary[ShaderMaterial, bool] = {}
 var _solid: Array[ConcavePolygonShape3D] = [] # Empty = you go through them. Shared by all the gates.
 var _has_bodies: bool = false # Gates of your own that are solid by themselves.
 var _last: Vector3 = Vector3.INF # Where the camera was a frame ago, from the gate it is nearest to,
@@ -72,22 +78,12 @@ func _ready() -> void:
 		bend = Vector2(0.0, bend.x)
 	if _way is WayWheel: # Level enough, and the river goes on below.
 		deep = 1.2
-	if settings.gate_scene == null:
+	_is_own = settings.gate_scene != null or ModelOverride.has_override("gate")
+	if not _is_own:
 		_frame = WayGateModel.make_frame(radius, bend, deep)
-	if settings.solid and settings.gate_scene == null:
+	if settings.solid and not _is_own:
 		_make_solid([WayGateModel.make_frame(radius, bend, deep, false).get_faces()])
 	for there: StringName in leads_to:
-		var file: String = "%s/%s_%s.webp" % [view_folder, there, world]
-		if settings.view_through and ResourceLoader.exists(file):
-			_views[there] = load(file)
-		var shown: ShaderMaterial = ShaderMaterial.new()
-		shown.shader = load(_SHADERS + "way_gate_view.gdshader")
-		shown.set_shader_parameter("rim_color", settings.color_of(there))
-		shown.set_shader_parameter("radius", radius)
-		shown.set_shader_parameter("view", get_view(there))
-		shown.set_shader_parameter("has_view", get_view(there) != null)
-		_way.add_material(shown)
-		_view_materials[there] = shown
 		var stone: ShaderMaterial = ShaderMaterial.new()
 		stone.shader = load(_SHADERS + "way_gate.gdshader")
 		stone.set_shader_parameter("rim_color", settings.color_of(there))
@@ -124,9 +120,48 @@ func find_number(to: StringName, turn: int) -> int:
 	return fit_number(turn * leads_to.size() + maxi(leads_to.find(to), 0))
 
 
-## The picture of a world that is seen through the gates to it, or null.
-func get_view(there: StringName) -> Texture2D:
-	return _views.get(there)
+## The picture seen through a gate near by, or null if it is unknown.
+func get_view(number: int) -> Texture2D:
+	return _pictures.get(number)
+
+
+## Takes the picture of this world to be seen from the other side of a gate. See WayGateViews.take().
+func take_picture(number: int) -> Image:
+	if not settings.view_through:
+		return null
+	_show_openings(false) # The ring and the plinth belong in the picture.
+	var picture: Image = await WayGateViews.take(_way, get_gate_transform(number), settings.picture_size, get_opening() * 0.25)
+	_show_openings(true)
+	return picture
+
+
+func _show_openings(on: bool) -> void:
+	for gate: Node3D in _gates.values():
+		gate.get_node("Opening").visible = on
+
+
+## Loads the pictures of the gates near by, and fades them in.
+func _show_pictures(p: Vector3, delta: float) -> void:
+	for n: int in _gates:
+		var away: float = _gates[n].global_position.distance_to(p)
+		if _pictures.has(n) and away > _KNOWN.y:
+			_drop_picture(n)
+		elif views != null and settings.view_through and not _pictures.has(n) and away < _KNOWN.x:
+			var picture: Image = views.fetch(n, where_to(n), settings.picture_size)
+			if picture != null:
+				_pictures[n] = ImageTexture.create_from_image(picture)
+				_view_materials[n].set_shader_parameter("view", _pictures[n])
+				_view_materials[n].set_shader_parameter("known", 0.0)
+		elif _pictures.has(n):
+			var known: float = _view_materials[n].get_shader_parameter("known")
+			if known < 1.0:
+				_view_materials[n].set_shader_parameter("known", minf(known + minf(delta, 0.05) / _FADE, 1.0))
+
+
+func _drop_picture(number: int) -> void:
+	_pictures.erase(number)
+	_view_materials[number].set_shader_parameter("known", 0.0)
+	_view_materials[number].set_shader_parameter("view", null)
 
 
 ## The gate there is with this number, or in a ring, which has only so many, the one that stands for it.
@@ -145,13 +180,14 @@ func get_gate_transform(number: int) -> Transform3D:
 			_way.point(angle, _way.get_radius() - gate.height - get_opening() * 0.5 * SUNK, gate.along - _way.get_origin()))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var p: Vector3 = traveller.global_position if traveller != null else camera.global_position
 	var number: int = _way.settings.gate_near(fposmod(_way.angle_of(p), TAU) * _way.get_radius(), _way.get_along(p))
 	_show_near(number)
+	_show_pictures(p, delta)
 	var here: Vector3 = get_gate_transform(number).affine_inverse() * p
 	if number == _last_number and here != _last and here.distance_to(_last) < _JUMP:
 		# Looks one frame ahead, so that the opening is never cut open by being too near to be drawn.
@@ -177,9 +213,12 @@ func _show_near(number: int) -> void:
 		if not wanted.has(n):
 			_gates[n].queue_free()
 			_gates.erase(n)
+			_drop_picture(n)
+			_spare_views.append(_view_materials[n])
+			_view_materials.erase(n)
 	for n: int in wanted:
 		if not _gates.has(n):
-			_gates[n] = _make_gate(where_to(n), get_gate_transform(n))
+			_gates[n] = _make_gate(n, get_gate_transform(n))
 
 
 func _place() -> void:
@@ -188,12 +227,13 @@ func _place() -> void:
 
 
 ## A gate of your own is in the scene, and ready, before it is told anything.
-func _make_gate(there: StringName, place: Transform3D) -> Node3D:
+func _make_gate(number: int, place: Transform3D) -> Node3D:
+	var there: StringName = where_to(number)
 	var gate: Node3D = Node3D.new()
 	gate.transform = place
 	add_child(gate)
-	if settings.gate_scene != null:
-		var own: Node = settings.gate_scene.instantiate()
+	var own: Node = _make_own() if _is_own else null
+	if own != null:
 		gate.add_child(own)
 		if own.has_method(&"fit_gate"):
 			own.call(&"fit_gate", get_opening())
@@ -212,14 +252,47 @@ func _make_gate(there: StringName, place: Transform3D) -> Node3D:
 		gate.add_child(_make_part(_frame, _frame_materials[there]))
 	if not _solid.is_empty():
 		gate.add_child(_make_body())
-	if has_views:
-		gate.add_child(_make_part(_disc, _view_materials[there]))
+	var opening: MeshInstance3D = _make_part(_disc, _make_view(number))
+	opening.name = &"Opening"
+	gate.add_child(opening)
 	return gate
+
+
+## The gate of your own from the settings, or else the one from the Models dock, which gets this world's light and haze, as all of those do.
+func _make_own() -> Node:
+	if settings.gate_scene != null:
+		return settings.gate_scene.instantiate()
+	var own: Node3D = ModelOverride.instantiate_override("gate")
+	if own == null: # It does not load after all.
+		return Node3D.new()
+	if not own.has_method(&"fit_gate"):
+		own.transform = Transform3D(Basis.from_scale(Vector3.ONE * get_opening() / _MADE_FOR), Vector3.ZERO) * own.transform
+	_models.dress(own, false)
+	for m: ShaderMaterial in _models.materials:
+		if not _own_materials.has(m):
+			_own_materials[m] = true
+			_way.add_material(m)
+	return own
+
+
+func _make_view(number: int) -> ShaderMaterial:
+	var shown: ShaderMaterial
+	if _spare_views.is_empty():
+		shown = ShaderMaterial.new()
+		shown.shader = load(_SHADERS + "way_gate_view.gdshader")
+		shown.set_shader_parameter("radius", get_opening() * 0.5)
+		shown.set_shader_parameter("known", 0.0)
+		_way.add_material(shown)
+	else:
+		shown = _spare_views.pop_back()
+	shown.set_shader_parameter("rim_color", settings.color_of(where_to(number)))
+	_view_materials[number] = shown
+	return shown
 
 
 ## Tells a gate of your own that someone is &"going_in", or is &"coming_out" of it, by calling its function of that name if it has one.
 func tell(number: int, what: StringName, ahead: bool) -> void:
-	if settings.gate_scene == null or not _gates.has(number):
+	if not _is_own or not _gates.has(number):
 		return
 	var own: Node = _gates[number].get_child(0)
 	if what == &"going_in":

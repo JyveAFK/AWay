@@ -37,7 +37,7 @@ var standby: bool = false
 const _SETTLE_TIME: float = 0.6 # Seconds, at least: new trees take 0.35 to fade in.
 const _CATCH_UP: float = 8.0 # How quickly the bar moves to where it should be.
 const CLOSE_TIME: float = 0.7 ## Seconds in which the tunnel closes round the view.
-const _OPEN_TIME: float = 1.1 # And opens again.
+const OPEN_TIME: float = 1.1 ## And opens again.
 const _HOLE: Vector2 = Vector2(0.1, 0.2) # The far end's radius as things start and when all is done, as a share of the height.
 
 var _cover: Control
@@ -279,7 +279,7 @@ func _move_tunnel(delta: float) -> void:
 	var most: float = Vector2(wide, 1.0).length() * 0.5 + 0.05 # Out of the picture.
 	if not standby and not _holding: # Everything is ready: out into the open.
 		tunnel.set_shader_parameter("open", 1.0)
-		_hole = minf(_hole * exp(delta / _OPEN_TIME * log(most / _HOLE.x)), most)
+		_hole = minf(_hole * exp(delta / OPEN_TIME * log(most / _HOLE.x)), most)
 		if _hole >= most:
 			queue_free()
 	else:
