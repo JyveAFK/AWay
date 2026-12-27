@@ -71,6 +71,11 @@ func get_half_width() -> float:
 	return settings.get_half_width()
 
 
+## Round the wheel.
+func ahead_at(angle: float) -> Vector3:
+	return WayFrame.basis_at(angle).x
+
+
 ## The far side is as hazy in a big wheel as in a small one.
 func get_look_scale() -> float:
 	return settings.width / 8000.0

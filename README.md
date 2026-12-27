@@ -67,22 +67,62 @@ run is slower while shaders compile, and spends a moment baking the distant tree
 
 ## Gates between the worlds
 
-Off to begin with. To turn them on, open `demo/demo.tscn` or `demo/ring.tscn`, pick `Way/Gates`, open its `settings` and tick `enabled`. All the worlds share those
+Off to begin with. To turn them on, open `demo/demo.tscn`, `demo/ring.tscn` or `demo/wheel.tscn`, pick `Way/Gates`, open its `settings` and tick `enabled`. All the worlds share those
 settings (`demo/gates.tres`), so once is enough.
 
-Then great stone rings stand on level ground, the first about 5.5 km from the start and a little to one side. In the opening you see the world on
-the other side. Fly in, and a tunnel of light takes you there. You come out of the gate there as you went into this one, just as fast. Going back brings you to the gate you
-left from. So far they join the Way and the Ringworld. You always arrive flying, and you can still fly through the ring itself.
+Then great stone rings stand on level ground. In the opening you see the world on the other side, and the colour of the rim tells which: blue for the
+Ringworld, gold for Halcyon, green for the Way. Fly, glide or walk in, and a tunnel of light takes you there. You come out of the gate there as you went into this one, just as fast, in the glider or on foot if that is how you went in. Going back brings you to the gate you
+left from. The rings are solid, and you can walk up onto their plinths.
+
+| World | Where they are |
+| --- | --- |
+| The Way | About every 25 km, a little to one side, by turns to the Ringworld (the first, about 5.5 km from the start) and to Halcyon (the second, at about 30 km) |
+| The Ringworld | In pairs 9 km apart, one to the Way and one to Halcyon. The first pair is near the start, then about every 100 km |
+| Halcyon | Two, astride the river: to the Way a little way on from the start, and to the Ringworld on the far side of the wheel |
+
+Each world keeps the size it had when you left it. If you have not been there yet, it has the size last picked on the title page.
 
 | Setting | What it does |
 | --- | --- |
 | `enabled` | Gates on or off |
-| `opening` | Metres across the opening |
-| `spacing` | About how far apart they are along the Way. On the Ringworld it is four times this |
-| `view_through` | Off: only light in the opening. It saves about 33 MB of graphics memory |
+| `opening` | Metres across the opening. The smallest Halcyon has room for 242 at most |
+| `spacing` | About how far apart they are along the Way. On the Ringworld the pairs are four times this apart |
+| `view_through` | Off: only light in the opening. It saves about 66 MB of graphics memory |
+| `solid` | Off: you go through the rings and plinths |
 | `trip_time` | The fewest seconds the tunnel lasts. It lasts longer if the world is not ready |
-| `gate_scene` | Your own gate instead of the ring |
-| `way_color`, `ring_color` | The rim's colour, by where the gate leads |
+| `gate_scene` | Your own gate instead of the ring. Its meshes are made solid, unless it has bodies of its own |
+| `way_color`, `ring_color`, `wheel_color` | The rim's colour, by where the gate leads |
+
+### Your own gate
+
+Put your scene in `gate_scene`. Leave it empty for the built-in ring. Its origin is the middle of the opening, Y is up, you go through along Z, and 1 unit is 1 metre. The
+ground is 141 m below the origin with an opening of 300 m. Leave the opening empty: the view of the other world is drawn there. Your scene also takes the place of the
+plinth, so give it a floor, above all in Halcyon, where the river runs below.
+
+It is used as it is, with its animations and particles. Turn on `local_coords` for particles, as the world is moved back now and then. Without physics bodies
+of its own its meshes are made solid, as they are at the start. For parts that move, add bodies yourself.
+
+The script on its root can have any of these functions:
+
+```gdscript
+extends Node3D
+
+## Metres across the opening. Called once, first.
+func fit_gate(opening: float) -> void:
+	scale = Vector3.ONE * opening / 300.0
+
+## Where it leads (&"way", &"ring" or &"wheel"), and that world's rim colour. Called once.
+func set_destination(world: StringName, color: Color) -> void:
+	$Light.light_color = color
+
+## Someone goes into this gate. The light closes round them in 0.7 seconds, and then this world is gone.
+func going_in(ahead: bool) -> void:
+	$Burst.restart()
+
+## Someone comes out of this gate, as the light opens. ahead = towards its -Z.
+func coming_out(ahead: bool) -> void:
+	$AnimationPlayer.play("arrive")
+```
 
 What you see through a gate is a picture, taken with the seed and size the project comes with. With others, the land you arrive on looks different from it. To
 take the pictures again, run `godot --path . -s tools/make_gate_views.gd`.

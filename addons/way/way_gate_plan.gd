@@ -48,6 +48,9 @@ func on_site(site: Vector2i, s: WaySettings) -> WayTown:
 
 
 func _place(number: int, s: WaySettings) -> WayTown:
+	var fixed: WayTown = s.gate_at_home(number)
+	if fixed != null:
+		return fixed
 	var gate: WayTown = WayTown.new()
 	gate.is_gate = true
 	gate.radius = opening * 0.5 * ROOM

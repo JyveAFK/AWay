@@ -65,8 +65,8 @@ func _init() -> void:
 	var gates: WayGates = WayGates.new()
 	gates.name = "Gates"
 	gates.settings = load("res://demo/gates.tres")
-	gates.leads_to = &"ring"
-	gates.view_file = "res://demo/gate_views/ring.webp"
+	gates.world = &"way"
+	gates.leads_to = [&"ring", &"wheel"]
 	way.add_child(gates)
 
 	# The environment lives in the scene, so it can be edited in the inspector like any other.

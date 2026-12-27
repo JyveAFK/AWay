@@ -249,6 +249,11 @@ func _cast_shadow(p: Vector3, delta: float) -> void:
 	way.set_blob_shadow(p, _shadow_down, shadow_size, shadow_darkness * _shadow, shadow_height, shadow_spread)
 
 
+## Which way is up for the glider itself, without its bank.
+func get_own_up() -> Vector3:
+	return _frame.y
+
+
 ## Metres per second through the air.
 func get_airspeed() -> float:
 	return velocity.length()

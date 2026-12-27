@@ -490,3 +490,13 @@ func gate_near(_around: float, along: float) -> int:
 
 func gate_count() -> int:
 	return 0
+
+
+## A gate whose place is fixed, and which needs no search. Null = look for level ground near its home.
+func gate_at_home(_number: int) -> WayTown:
+	return null
+
+
+## The widest opening, in metres, up to the one asked for, that there is room for.
+func fit_gate(opening: float) -> float:
+	return opening

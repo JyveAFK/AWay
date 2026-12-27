@@ -74,8 +74,8 @@ script = ExtResource("14_s0und")
 [node name="Gates" type="Node3D" parent="Way"]
 script = ExtResource("30_g4t3s")
 settings = ExtResource("31_g4t3s")
-leads_to = &"ring"
-view_file = "res://demo/gate_views/ring.webp"
+world = &"way"
+leads_to = Array[StringName]([&"ring", &"wheel"])
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=480073293]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)

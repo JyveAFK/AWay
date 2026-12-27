@@ -65,7 +65,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   worker. The cell builder hands over its `arrays` for this.
 - Gates between the worlds (off by default): `WayWorld` looks for a `WayGates` child before it makes the land, and gives `WaySettings` its `WayGatePlan`. A gate takes
   a town's site and is a `WayTown` with `is_gate`, so everything that keeps off towns keeps off gates. Only one world runs at a time: the view in a gate
-  is a picture. `WayGates` sends `entered`, `demo/gate_travel.gd` puts up the tunnel (a `WayLoadingScreen` with a `tunnel` material) and `WayOpener` opens the other world.
+  is a picture. `WayGates` sends `entered`, `demo/gate_travel.gd` notes how you went through (`Trip`), puts up the tunnel (a `WayLoadingScreen` with a `tunnel` material) and `WayOpener` opens the other world.
+  In Halcyon the first terraces make room for a gate instead (`WayWheelProfile`, `get_gate_room()`). The rings are solid bodies; the fly camera, which has no body, asks `WayGates.stop_move()`.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -96,10 +97,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
-| `way_gates.gd` | The gates near the camera, their materials, where they are in the scene, and noticing that the camera goes through one. | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
+| `way_gates.gd` | The gates near the camera, their materials, which world each leads to, where they are in the scene, making them solid, noticing that the camera or the glider goes through one, and telling a gate of your own what happens (`tell()`). | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
 | `way_gate_plan.gd` | Where each gate stands: level, dry ground near its home (`gate_home()` in the settings). Shared by all threads. | Settings |
 | `way_gate_model.gd` | The built-in gate and the disc in its opening, as meshes. | Used by the gates |
-| `way_gate_settings.gd` | What `demo/gates.tres` holds: on or off, size, spacing, trip time, your own gate, colours. | One file for all the worlds |
+| `way_gate_settings.gd` | What `demo/gates.tres` holds: on or off, size, spacing, trip time, your own gate, solid or not, colours. | One file for all the worlds |
 | `way_sound.gd` | Wind, centre line hum and lake water: how loud, and from which side. | World (how near the light is, a wheel's river), settings (where the lakes are) |
 | `way_sound_maker.gd` | Makes the three built-in loops at the start. Runs on worker threads. | Used by the sound |
 | `way_loading_screen.gd` | The picture, progress bar and what is being made, until the start is finished. Then it fades and removes itself. | World, trees, towns, end cap, clouds |
@@ -194,7 +195,7 @@ again. It adds the Models dock to the editor.
 - `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options.
 - `world_opener.gd` (`WayOpener`): opens a world behind a loading screen with the title page's choices. Used by the title page and the gates.
 - `gate_travel.gd` (`WayGateTravel`): what happens when you go through a gate, and which gate leads back.
-- `gates.tres`: the gates' settings. `gate_views/`: the pictures seen through them, made by `tools/make_gate_views.gd`.
+- `gates.tres`: the gates' settings. `gate_views/`: the pictures seen through them (`ring_way.webp` = the Ringworld from its gate to the Way), made by `tools/make_gate_views.gd`.
 - `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
 - `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also which world, and the sizes of the tube and the wheel), with its defaults and the three levels of detail.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
@@ -244,7 +245,7 @@ again. It adds the Models dock to the editor.
 | `sound_test.gd` | The loops, wind only while gliding, wind against speed, hum by the line, water by a lake, moving the world back |
 | `impostor_cache_test.gd` | Baked impostors kept on disk: the same ones come back, changes bake again, damaged files are not used. Needs a display |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
-| `gate_test.gd` | Gates: nothing changes while they are off; level, dry, clear ground; going through and back between the Way and the Ringworld, coming out as you went in. `--only=land` or `--only=trip` |
+| `gate_test.gd` | Gates: nothing changes while they are off; level, dry, clear ground, also in Halcyon; rings that stop the camera, the glider and the walker, and plinths to walk on; going through and back between all three worlds, coming out as you went in, flying, walking or gliding. `--only=land`, `--only=solid` or `--only=trip` |
 | `make_gate_views.gd` | Not a test: takes the pictures seen through the gates (needs a display). Run it after changing how a world looks |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |

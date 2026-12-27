@@ -84,6 +84,13 @@ func _init() -> void:
 	sound.water_reach = 250.0
 	wheel.add_child(sound)
 
+	var gates: WayGates = WayGates.new()
+	gates.name = "Gates"
+	gates.settings = load("res://demo/gates.tres")
+	gates.world = &"wheel"
+	gates.leads_to = [&"way", &"ring"]
+	wheel.add_child(gates)
+
 	# The environment lives in the scene, so it can be edited in the inspector like any other.
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -177,11 +184,18 @@ func _init() -> void:
 	touch.camera = camera
 	touch.menu = menu
 
+	var travel: WayGateTravel = WayGateTravel.new()
+	travel.name = "GateTravel"
+	scene_root.add_child(travel)
+	travel.way = wheel
+	travel.camera = camera
+	travel.loading_scene = load("res://demo/loading.tscn")
+
 	var loading: WayLoadingScreen = load("res://demo/loading.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	scene_root.add_child(loading)
 	loading.way = wheel
 
-	for node: Node in [wheel, sun, light, sky, roof, hull, hub, trees, homes, physics, clouds, sound, world, camera, walker, body, glider, balls, layer, label, menu, touch, loading]:
+	for node: Node in [wheel, sun, light, sky, roof, hull, hub, trees, homes, physics, clouds, sound, world, camera, walker, body, glider, balls, layer, label, menu, touch, gates, travel, loading]:
 		node.owner = scene_root
 	var scene: PackedScene = PackedScene.new()
 	print("pack: ", scene.pack(scene_root))
