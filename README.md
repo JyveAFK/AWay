@@ -235,7 +235,9 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `Way/Light` | `line_radius`, `line_brightness`, `glow_strength` | The line and the glow round it |
 | `Way/Water` | `clear_depth`, `ripples`, colours, `water_material` | Look of the water, or your own material |
 | `Way/Trees` | `forests`, `hedgerows` | Trees on or off |
-| | `tree_grid`, `tree_max_cell_size`, `tree_detail_boost`, `model_distance` | Quality against speed: how many trees, how far out, and how far they are full models |
+| | `tree_grid`, `tree_max_cell_size`, `tree_detail_boost`, `model_distance` | Quality against speed: how many trees, how far out they go, how far they stay dense, and how far they are full models |
+| | `tree_draw` | Models close up and impostors further out, or only one of them |
+| | `tree_variety`, `tree_grow_rate` | How much trees differ in colour (0 = hardly), and how much distant ones grow to make up for being fewer |
 | | `ground_shade_strength`, `ground_shade_size`, `ground_shade_distance` | Darker ground under each tree: how dark (0 = off), how wide compared with its crown, and how far away it shows |
 | | `impostors`, `impostor_views`, `impostor_tile_size` | Distant trees as flat cards baked from the models, from how many sides, and how sharp |
 | | `impostor_layout`, `impostor_slices`, `impostor_triangles` | The shape of the cards: whole, cut to the outline, in bands or in triangles, and how many of those |
@@ -302,7 +304,8 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `WorldEnvironment` | ambient light, tonemap, glow | Yours: no script touches it |
 
 Most settings are read once, at the start: change them, then press Play. The `Physics` and `Walker` ones can be
-changed while it runs, and so can the clouds' and the sound's, except where the inspector says otherwise. Deleting the `Water`,
+changed while it runs, and so can the clouds' and the sound's, except where the inspector says otherwise. So can the trees'
+`tree_max_cell_size`, `tree_draw`, `model_distance`, `tree_detail_boost`, `tree_grow_rate` and `tree_variety`. Deleting the `Water`,
 `Trees`, `Towns`, `Clouds`, `Sound` or `City` node removes that part. Without the `Loading` node the scene shows at
 once and fills in as you watch.
 

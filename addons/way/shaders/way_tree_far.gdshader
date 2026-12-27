@@ -14,11 +14,15 @@ varying flat vec4 cells;
 varying flat vec2 cell2;
 varying flat vec3 weights;
 varying vec3 local;
+varying flat vec3 axis_x; // The tree's own axes; see imp_view_normal().
+varying flat vec3 axis_y;
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	tree = tree_state(base, INSTANCE_CUSTOM);
 	snowy = INSTANCE_CUSTOM.w;
+	axis_x = MODEL_MATRIX[0].xyz;
+	axis_y = MODEL_MATRIX[1].xyz;
 	if (tree.y <= 0.0 || tree.z >= 1.0) {
 		VERTEX = vec3(0.0); // Hidden: collapse to a point so nothing is drawn.
 	} else {
@@ -51,7 +55,7 @@ void fragment() {
 		discard;
 	}
 	if (impostor_normals) {
-		NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), MODEL_MATRIX, VIEW_MATRIX);
+		NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), axis_x, axis_y, VIEW_MATRIX);
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	ALBEDO = tree_colour(t.rgb / max(t.a, 0.001), dot(NORMAL, normalize(light_from))) * (1.0 - haze);
