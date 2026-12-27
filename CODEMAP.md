@@ -63,6 +63,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   the river banks; along (Z) is across the land, 0 in the river. It uses the Ringworld's air (`ring_half` above 0), which is right from outside too.
 - A worker thread must never read a mesh back (`surface_get_arrays()`): that waits for the main thread, which may be waiting for the
   worker. The cell builder hands over its `arrays` for this.
+- Gates between the worlds (off by default): `WayWorld` looks for a `WayGates` child before it makes the land, and gives `WaySettings` its `WayGatePlan`. A gate takes
+  a town's site and is a `WayTown` with `is_gate`, so everything that keeps off towns keeps off gates. Only one world runs at a time: the view in a gate
+  is a picture. `WayGates` sends `entered`, `demo/gate_travel.gd` puts up the tunnel (a `WayLoadingScreen` with a `tunnel` material) and `WayOpener` opens the other world.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -93,6 +96,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
+| `way_gates.gd` | The gates near the camera, their materials, where they are in the scene, and noticing that the camera goes through one. | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
+| `way_gate_plan.gd` | Where each gate stands: level, dry ground near its home (`gate_home()` in the settings). Shared by all threads. | Settings |
+| `way_gate_model.gd` | The built-in gate and the disc in its opening, as meshes. | Used by the gates |
+| `way_gate_settings.gd` | What `demo/gates.tres` holds: on or off, size, spacing, trip time, your own gate, colours. | One file for all the worlds |
 | `way_sound.gd` | Wind, centre line hum and lake water: how loud, and from which side. | World (how near the light is, a wheel's river), settings (where the lakes are) |
 | `way_sound_maker.gd` | Makes the three built-in loops at the start. Runs on worker threads. | Used by the sound |
 | `way_loading_screen.gd` | The picture, progress bar and what is being made, until the start is finished. Then it fades and removes itself. | World, trees, towns, end cap, clouds |
@@ -149,6 +156,8 @@ Its light at the hub is `ring/way_ring_light.gd`.
 - `way_tree` (models), `way_tree_far` (impostors), `way_tree_look.gdshaderinc` (what those two share).
 - `way_model`, `way_model_two_sided` (your own models, with albedo, normal, roughness and emissive slots) and `way_model.gdshaderinc`
   (what those two share). `materials/way_building.tres` is a material with it, ready to fill in.
+- `way_gate` (a gate's stone, metal and rim light), `way_gate_view` (the other world in its opening), `way_tunnel` (the tunnel of light, drawn on the screen) and
+  `way_gate_views.gdshaderinc` (reading the picture of that world, shared by the last two).
 - `way_water`, `way_building`, `way_city` (the floating city, with lit windows).
 - `way_cloud_march` (looks through the clouds, into a small image), `way_clouds` (puts that image in the scene,
   with the shadows), `way_cloud_layer.gdshaderinc` (where the clouds are and the image's layout, shared by both),
@@ -183,6 +192,9 @@ again. It adds the Models dock to the editor.
 ## `demo/`
 
 - `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options.
+- `world_opener.gd` (`WayOpener`): opens a world behind a loading screen with the title page's choices. Used by the title page and the gates.
+- `gate_travel.gd` (`WayGateTravel`): what happens when you go through a gate, and which gate leads back.
+- `gates.tres`: the gates' settings. `gate_views/`: the pictures seen through them, made by `tools/make_gate_views.gd`.
 - `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
 - `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also which world, and the sizes of the tube and the wheel), with its defaults and the three levels of detail.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
@@ -232,13 +244,15 @@ again. It adds the Models dock to the editor.
 | `sound_test.gd` | The loops, wind only while gliding, wind against speed, hum by the line, water by a lake, moving the world back |
 | `impostor_cache_test.gd` | Baked impostors kept on disk: the same ones come back, changes bake again, damaged files are not used. Needs a display |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
+| `gate_test.gd` | Gates: nothing changes while they are off; level, dry, clear ground; going through and back between the Way and the Ringworld, coming out as you went in. `--only=land` or `--only=trip` |
+| `make_gate_views.gd` | Not a test: takes the pictures seen through the gates (needs a display). Run it after changing how a world looks |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
-The twenty-two tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-three tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs

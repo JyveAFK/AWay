@@ -107,6 +107,10 @@ func get_half_width() -> float:
 	return settings.half_width()
 
 
+func ahead_at(angle: float) -> Vector3:
+	return WayFrame.basis_at(angle).x
+
+
 ## Nothing here grows with the width: the ring's distances are its own.
 func get_look_scale() -> float:
 	return 1.0
