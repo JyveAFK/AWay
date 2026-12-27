@@ -40,6 +40,7 @@ var _views: Dictionary[StringName, Texture2D] = {} # By the world they are of.
 var _frame_materials: Dictionary[StringName, ShaderMaterial] = {}
 var _view_materials: Dictionary[StringName, ShaderMaterial] = {}
 var _solid: Array[ConcavePolygonShape3D] = [] # Empty = you go through them. Shared by all the gates.
+var _has_bodies: bool = false # Gates of your own that are solid by themselves.
 var _last: Vector3 = Vector3.INF # Where the camera was a frame ago, from the gate it is nearest to,
 var _last_number: int = 0 # and which gate that is.
 
@@ -178,8 +179,7 @@ func _show_near(number: int) -> void:
 			_gates.erase(n)
 	for n: int in wanted:
 		if not _gates.has(n):
-			_gates[n] = _make_gate(where_to(n))
-			_gates[n].transform = get_gate_transform(n)
+			_gates[n] = _make_gate(where_to(n), get_gate_transform(n))
 
 
 func _place() -> void:
@@ -187,14 +187,26 @@ func _place() -> void:
 		_gates[n].transform = get_gate_transform(n)
 
 
-func _make_gate(there: StringName) -> Node3D:
+## A gate of your own is in the scene, and ready, before it is told anything.
+func _make_gate(there: StringName, place: Transform3D) -> Node3D:
 	var gate: Node3D = Node3D.new()
+	gate.transform = place
+	add_child(gate)
 	if settings.gate_scene != null:
 		var own: Node = settings.gate_scene.instantiate()
 		gate.add_child(own)
-		if own.has_method("fit_gate"):
-			own.call("fit_gate", get_opening())
-		if settings.solid and _solid.is_empty() and own.find_children("*", "CollisionObject3D", true, false).is_empty():
+		if own.has_method(&"fit_gate"):
+			own.call(&"fit_gate", get_opening())
+		if own.has_method(&"set_destination"):
+			own.call(&"set_destination", there, settings.color_of(there))
+		var bodies: Array[Node] = own.find_children("*", "PhysicsBody3D", true, false)
+		if own is PhysicsBody3D:
+			bodies.append(own)
+		for body: PhysicsBody3D in bodies: # The camera has to find them too: see stop_move().
+			if settings.solid and body.collision_layer != 0:
+				body.collision_layer |= _LAYER
+				_has_bodies = true
+		if settings.solid and _solid.is_empty() and bodies.is_empty():
 			_make_solid(_find_faces(own, Transform3D.IDENTITY))
 	else:
 		gate.add_child(_make_part(_frame, _frame_materials[there]))
@@ -202,8 +214,18 @@ func _make_gate(there: StringName) -> Node3D:
 		gate.add_child(_make_body())
 	if has_views:
 		gate.add_child(_make_part(_disc, _view_materials[there]))
-	add_child(gate)
 	return gate
+
+
+## Tells a gate of your own that someone is &"going_in", or is &"coming_out" of it, by calling its function of that name if it has one.
+func tell(number: int, what: StringName, ahead: bool) -> void:
+	if settings.gate_scene == null or not _gates.has(number):
+		return
+	var own: Node = _gates[number].get_child(0)
+	if what == &"going_in":
+		own.process_mode = Node.PROCESS_MODE_ALWAYS # It goes on moving while the light closes, though its world stands still.
+	if own.has_method(what):
+		own.call(what, ahead)
 
 
 # ---------------------------------------------------------------- solid gates
@@ -242,7 +264,7 @@ func _make_body() -> StaticBody3D:
 ## For what flies without a body, like the camera: where a move ends if it has to stay this many metres off the rings and their plinths. It slides along them.
 func stop_move(from: Vector3, to: Vector3, clearance: float) -> Vector3:
 	var gate: Node3D = _gates.get(_last_number)
-	if _solid.is_empty() or gate == null or from == to:
+	if (_solid.is_empty() and not _has_bodies) or gate == null or from == to:
 		return to
 	var reach: float = get_opening() + clearance
 	if Geometry3D.get_closest_point_to_segment(gate.global_position, from, to).distance_to(gate.global_position) > reach:

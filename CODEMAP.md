@@ -97,7 +97,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
-| `way_gates.gd` | The gates near the camera, their materials, which world each leads to, where they are in the scene, making them solid, and noticing that the camera or the glider goes through one. | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
+| `way_gates.gd` | The gates near the camera, their materials, which world each leads to, where they are in the scene, making them solid, noticing that the camera or the glider goes through one, and telling a gate of your own what happens (`tell()`). | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
 | `way_gate_plan.gd` | Where each gate stands: level, dry ground near its home (`gate_home()` in the settings). Shared by all threads. | Settings |
 | `way_gate_model.gd` | The built-in gate and the disc in its opening, as meshes. | Used by the gates |
 | `way_gate_settings.gd` | What `demo/gates.tres` holds: on or off, size, spacing, trip time, your own gate, solid or not, colours. | One file for all the worlds |

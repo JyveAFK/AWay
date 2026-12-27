@@ -93,6 +93,37 @@ Each world keeps the size it had when you left it. If you have not been there ye
 | `gate_scene` | Your own gate instead of the ring. Its meshes are made solid, unless it has bodies of its own |
 | `way_color`, `ring_color`, `wheel_color` | The rim's colour, by where the gate leads |
 
+### Your own gate
+
+Put your scene in `gate_scene`. Leave it empty for the built-in ring. Its origin is the middle of the opening, Y is up, you go through along Z, and 1 unit is 1 metre. The
+ground is 141 m below the origin with an opening of 300 m. Leave the opening empty: the view of the other world is drawn there. Your scene also takes the place of the
+plinth, so give it a floor, above all in Halcyon, where the river runs below.
+
+It is used as it is, with its animations and particles. Turn on `local_coords` for particles, as the world is moved back now and then. Without physics bodies
+of its own its meshes are made solid, as they are at the start. For parts that move, add bodies yourself.
+
+The script on its root can have any of these functions:
+
+```gdscript
+extends Node3D
+
+## Metres across the opening. Called once, first.
+func fit_gate(opening: float) -> void:
+	scale = Vector3.ONE * opening / 300.0
+
+## Where it leads (&"way", &"ring" or &"wheel"), and that world's rim colour. Called once.
+func set_destination(world: StringName, color: Color) -> void:
+	$Light.light_color = color
+
+## Someone goes into this gate. The light closes round them in 0.7 seconds, and then this world is gone.
+func going_in(ahead: bool) -> void:
+	$Burst.restart()
+
+## Someone comes out of this gate, as the light opens. ahead = towards its -Z.
+func coming_out(ahead: bool) -> void:
+	$AnimationPlayer.play("arrive")
+```
+
 What you see through a gate is a picture, taken with the seed and size the project comes with. With others, the land you arrive on looks different from it. To
 take the pictures again, run `godot --path . -s tools/make_gate_views.gd`.
 

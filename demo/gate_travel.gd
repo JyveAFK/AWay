@@ -38,6 +38,7 @@ class Trip:
 	var velocity: Vector3 = Vector3.ZERO
 	var up: Vector3 = Vector3.UP # The glider's.
 	var bank: float = 0.0
+	var arrived: int # The gate you come out of.
 	var speed: float
 	var levelled: bool
 
@@ -101,6 +102,12 @@ func _go(number: int, ahead: bool) -> void:
 		if there != null: # If the button was let go of on the way, nobody has told the camera.
 			there.set_looking(looking and (not by_button or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
 	loading.finished.connect(settle)
+	var ahead_there: bool = trip.at.z < 0.0
+	loading.finished.connect(func() -> void:
+		var there: WayWorld = tree.current_scene.get_node_or_null("Way") as WayWorld if tree.current_scene != null else null
+		if there != null and there.gates != null:
+			there.gates.tell(trip.arrived, &"coming_out", ahead_there))
+	gates.tell(number, &"going_in", ahead)
 	_leave(owner, opener, {&"way": way_scene, &"ring": ring_scene, &"wheel": wheel_scene}[trip.to], choices, arrive)
 
 
@@ -156,6 +163,7 @@ static func _arrive(scene: Node, trip: Trip) -> void:
 	var came_from: String = _name_of(trip.from, trip.number)
 	var number: int = gates.fit_number(_back[came_from]) if _back.has(came_from) else gates.find_number(trip.from, trip.turn)
 	_back[_name_of(trip.to, number)] = trip.number
+	trip.arrived = number
 	# The opening may be smaller there. You come out above the plinth, which is not under water or ground as other places may be.
 	var smaller: float = minf(gates.get_opening() / trip.opening, 1.0)
 	var at: Vector3 = Vector3(trip.at.x * smaller, trip.at.y * smaller, trip.at.z)

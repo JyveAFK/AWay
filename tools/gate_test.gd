@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks the gates between the worlds: off, nothing changes; on, they stand on level, dry, clear ground at about the distance asked for;
 ## Halcyon makes room for its two; the rings are solid; going through one opens the world it leads to and brings you out of its gate the way you went in,
 ## flying, walking or gliding, and going back brings you to the gate you left from. Run: godot --headless --path . -s tools/gate_test.gd
-## Options, after --: --only=land, --only=solid or --only=trip.
+## Options, after --: --only=land, --only=solid, --only=own or --only=trip.
 
 const _LONGEST: int = 300000 # Milliseconds.
 
@@ -38,6 +38,8 @@ func _run() -> void:
 		await _test_solid("demo")
 		await _test_solid("ring")
 		await _test_solid("wheel")
+	if only == "" or only == "own":
+		await _test_own()
 	if only == "" or only == "trip":
 		await _test_trip()
 	print("GATE TEST %s" % ("FAILED" if _failed else "PASSED"))
@@ -152,6 +154,118 @@ func _test_wheel(width: float) -> void:
 	_check(clear, "%s: no houses or bridges there" % called)
 	_check(tidy, "%s: the terraces behind them are in order" % called)
 	_check(untouched, "%s: elsewhere they are as they were" % called)
+
+
+# ---------------------------------------------------------------- a gate of your own
+
+## A scene with a moving part, particles and a script that notes what it is told, also on the root, where it outlives its world.
+func _make_own(with_body: bool) -> PackedScene:
+	var script: GDScript = GDScript.new()
+	script.source_code = """extends Node3D
+var told: Array = []
+@onready var part: MeshInstance3D = $Part
+func note(what: Array) -> void:
+	told.append(what)
+	var all: Array = get_tree().root.get_meta(&"told", [])
+	all.append(what)
+	get_tree().root.set_meta(&"told", all)
+func fit_gate(opening: float) -> void: note(["fit", opening, part != null])
+func set_destination(world: StringName, color: Color) -> void: note(["to", world, color])
+func going_in(ahead: bool) -> void: note(["in", ahead, can_process()])
+func coming_out(ahead: bool) -> void: note(["out", ahead, get_parent().transform.origin])
+"""
+	script.reload()
+	var own: Node3D = Node3D.new()
+	own.set_script(script)
+	var part: MeshInstance3D = MeshInstance3D.new()
+	part.name = "Part"
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = 150.0
+	ring.outer_radius = 190.0
+	part.mesh = ring
+	part.rotation.x = PI * 0.5
+	var sparks: GPUParticles3D = GPUParticles3D.new()
+	sparks.name = "Sparks"
+	sparks.process_material = ParticleProcessMaterial.new()
+	sparks.draw_pass_1 = QuadMesh.new()
+	sparks.local_coords = true
+	var player: AnimationPlayer = AnimationPlayer.new()
+	player.name = "Player"
+	var turning: Animation = Animation.new()
+	turning.length = 10.0
+	turning.loop_mode = Animation.LOOP_LINEAR
+	var track: int = turning.add_track(Animation.TYPE_VALUE)
+	turning.track_set_path(track, "Part:rotation")
+	turning.track_insert_key(track, 0.0, Vector3(PI * 0.5, 0.0, 0.0))
+	turning.track_insert_key(track, 10.0, Vector3(PI * 0.5, 0.0, TAU))
+	var library: AnimationLibrary = AnimationLibrary.new()
+	library.add_animation(&"turn", turning)
+	player.add_animation_library(&"", library)
+	player.autoplay = "turn"
+	var parts: Array[Node] = [part, sparks, player]
+	if with_body:
+		var body: StaticBody3D = StaticBody3D.new()
+		var solid: CollisionShape3D = CollisionShape3D.new()
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = Vector3(60.0, 40.0, 30.0)
+		solid.shape = box
+		solid.position.y = 170.0
+		body.add_child(solid)
+		parts.append_array([body, solid])
+	for node: Node in parts:
+		if node.get_parent() == null:
+			own.add_child(node)
+	for node: Node in parts:
+		node.owner = own
+	var scene: PackedScene = PackedScene.new()
+	scene.pack(own)
+	own.free()
+	return scene
+
+
+func _test_own() -> void:
+	_gates.enabled = true
+	for with_body: bool in [false, true]:
+		var called: String = "your own gate, solid by %s" % ("its bodies" if with_body else "its meshes")
+		_gates.gate_scene = _make_own(with_body)
+		root.set_meta(&"told", [])
+		WayOptions.last_start = {}
+		var scene: Node = load("res://demo/wheel.tscn").instantiate()
+		scene.get_node("Loading").free()
+		root.add_child(scene)
+		current_scene = scene
+		var gates: WayGates = scene.get_node("Way").gates
+		var own: Node = gates._gates[0].get_child(0)
+		_check(own.told == [["fit", 300.0, true], ["to", &"way", _gates.way_color]], "%s: told its size, where it leads and the colour, once it is ready" % called)
+		_check(gates._gates[1].get_child(0).told[1] == ["to", &"ring", _gates.ring_color], "%s: so is the other, which leads elsewhere" % called)
+		var turned: float = own.part.rotation.z
+		await _tick(30)
+		_check(own.part.rotation.z > turned and own.get_node("Sparks").emitting, "%s: its animation and particles go on" % called)
+		scene.get_node("FlyCamera").global_transform = gates.get_gate_transform(0) * Transform3D(Basis.IDENTITY, Vector3(0.0, 20.0, 100.0))
+		await _tick(4)
+		var place: Transform3D = gates.get_gate_transform(0)
+		var end: Vector3 = place.affine_inverse() * gates.stop_move(place * Vector3(0.0, 170.0, 80.0), place * Vector3(0.0, 170.0, -80.0), 3.0)
+		_check(end.z > 14.0, "%s: the camera stops at it (%s)" % [called, end])
+		if with_body:
+			current_scene = null
+			scene.free()
+			continue
+		root.set_meta(&"told", [])
+		await _go_through(scene, 0, true)
+		var told: Array = root.get_meta(&"told")
+		_check(told == [["in", true, true]], "%s: told that someone goes in, and still moving (%s)" % [called, told])
+		await process_frame
+		current_scene = null
+		scene = await _arrive()
+		told = root.get_meta(&"told").filter(func(what: Array) -> bool: return what[0] == "out")
+		gates = scene.get_node("Way").gates
+		_check(told.size() == 1 and told[0][1] and (told[0][2] as Vector3).distance_to(gates.get_gate_transform(1).origin) < 1.0, "%s: the one there is told that someone comes out" % called)
+		current_scene = null
+		scene.free()
+	_gates.gate_scene = null
+	_gates.enabled = false
+	WayOptions.last_start = {}
+	await process_frame
 
 
 # ---------------------------------------------------------------- solid

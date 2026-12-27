@@ -16,7 +16,9 @@ extends Resource
 ## The fewest seconds that going from one world to the other takes. It takes longer if the world is not ready by then.
 @export_range(1.0, 20.0, 0.5) var trip_time: float = 3.0
 ## Your own gate instead of the built-in ring, without anything in the opening. Its meshes are made solid, unless it has bodies of its own. Its origin is the middle of the opening, Y is up and the opening faces along Z.
-## 1 unit = 1 metre. If its root has fit_gate(opening: float) that is called with the metres across. The ground is 0.47 of the opening below the origin.
+## 1 unit = 1 metre. The ground is 0.47 of the opening below the origin. The script on its root can have any of these functions, which are called for each gate:
+## fit_gate(opening: float) with the metres across; set_destination(world: StringName, color: Color) with "way", "ring" or "wheel" and the rim colour below;
+## going_in(ahead: bool) as someone goes into it, and coming_out(ahead: bool) as someone comes out of it. ahead = towards its -Z.
 @export var gate_scene: PackedScene
 
 @export_group("Rim colours")
