@@ -139,6 +139,11 @@ func regions_at(around: float) -> PackedFloat32Array:
 	var other: float = 0.5 * smoothstep(blend * 0.5, 0.0, into if side < 0 else 1.0 - into)
 	shares[_regions[here]] += 1.0 - other
 	shares[_regions[posmod(here + side, count)]] += other
+	if gates != null: # Gates stand in gardens.
+		var park: float = 1.0 - smoothstep(get_gate_room() * 1.1, get_gate_room() * 2.0, from_gate(around))
+		for i: int in shares.size():
+			shares[i] *= 1.0 - park
+		shares[Region.GARDENS] += park
 	return shares
 
 
@@ -169,3 +174,47 @@ func round_at(x: float, y: float) -> float:
 ## The land and, past the foot of the walls, their curved face. along = metres across from the middle of the river.
 func land_at(x: float, y: float, along: float) -> float:
 	return WayWheelProfile.new(self, round_at(x, y)).height_at(along)
+
+
+# ---------------------------------------------------------------- gates to other worlds
+
+## Two gates stand astride the river: one a little way on from the start, and one on the far side of the wheel. The first terraces are
+## wide enough there for the ground to be level: see WayWheelProfile.
+func gate_home(number: int) -> Vector2:
+	return Vector2(clampf(get_length() * 0.06, 1000.0, 4000.0) + float(posmod(number, 2)) * get_length() * 0.5, 0.0)
+
+
+func gate_near(around: float, _along: float) -> int:
+	return 0 if absf(angle_difference(around / radius(), gate_home(0).x / radius())) < PI * 0.5 else 1
+
+
+func gate_count() -> int:
+	return 2
+
+
+func gate_at_home(number: int) -> WayTown:
+	var gate: WayTown = WayTown.new()
+	gate.is_gate = true
+	gate.radius = get_gate_room()
+	gate.around = gate_home(number).x
+	return gate
+
+
+## It has to fit between the walls, and under the roof.
+func fit_gate(opening: float) -> float:
+	return minf(opening, get_section() * 1.1)
+
+
+## The gates make their own room: there are no sites here, and no levelling as in the other worlds.
+func has_towns() -> bool:
+	return false
+
+
+## Metres from the middle of a gate over which the ground is level. Only with gates.
+func get_gate_room() -> float:
+	return gates.opening * 0.5 * WayGatePlan.ROOM
+
+
+## Metres round the wheel to the nearest gate. Only with gates.
+func from_gate(around: float) -> float:
+	return absf(angle_difference(around / radius(), gate_home(gate_near(around, 0.0)).x / radius())) * radius()

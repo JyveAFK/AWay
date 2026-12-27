@@ -21,6 +21,7 @@ extends WaySettings
 @export_range(0.0, 10000.0, 50.0) var rough_width: float = 1600.0
 
 const _BIGGEST_CELL: float = 26000.0
+const _PAIR: float = 9000.0 # Metres from the first gate of a pair to the second.
 
 var _half: float = 0.0 # half_width(), kept by prepare() as every point of the land needs it.
 var _crags: FastNoiseLite = FastNoiseLite.new()
@@ -107,15 +108,28 @@ func plant_share(along: float) -> float:
 	return smoothstep(walkway_width + 10.0, maxf(ridge_width, walkway_width + 20.0), from_edge(along))
 
 
-## The gates stand along the middle of the land, all the way round.
+## The gates stand along the middle of the land, all the way round, in pairs: one to each of the other worlds, not far from each other.
 func gate_home(number: int) -> Vector2:
-	return Vector2(WayGatePlan.FIRST + float(posmod(number, gate_count())) * PI * width / float(gate_count()), 0.0)
+	number = posmod(number, gate_count())
+	return Vector2(WayGatePlan.FIRST + float(number >> 1) * _pair_length() + float(number & 1) * _PAIR, 0.0)
 
 
 func gate_near(around: float, _along: float) -> int:
-	return posmod(roundi((around - WayGatePlan.FIRST) / (PI * width) * float(gate_count())), gate_count())
+	var best: int = 0
+	var least: float = INF
+	for second: int in 2:
+		var number: int = posmod(roundi((around - gate_home(second).x) / _pair_length()) * 2 + second, gate_count())
+		var off: float = absf(angle_difference(around / radius(), gate_home(number).x / radius()))
+		if off < least:
+			least = off
+			best = number
+	return best
 
 
-## A ring is so long that they are further apart than in the Way.
+## A ring is so long that the pairs are further apart than the gates in the Way.
 func gate_count() -> int:
-	return maxi(roundi(PI * width / (gates.spacing * 4.0)), 1)
+	return maxi(roundi(PI * width / (gates.spacing * 4.0)), 1) * 2
+
+
+func _pair_length() -> float:
+	return PI * width / float(gate_count()) * 2.0

@@ -97,8 +97,11 @@ func _fill(frame: int) -> void:
 	for i: int in here.regions.size():
 		if here.regions[i] >= SURE:
 			region = i
+	var by_gate: bool = _s.gates != null and _s.from_gate(middle) < _s.get_gate_room() + FRAME
 	for side: int in 2:
 		for k: int in here.starts[side].size():
+			if by_gate and k == 0: # Its plinth is there.
+				continue
 			# What is level all along the frame. Terraces wander, so it is less than there is in the middle.
 			var front: float = 0.0
 			var back: float = INF
@@ -185,6 +188,8 @@ func _add_bridge(frame: int) -> void:
 	if frame % 4 != 0:
 		return
 	var around: float = float(frame) * FRAME / _fit
+	if _s.gates != null and _s.from_gate(around) < _s.get_gate_room() + 10.0:
+		return
 	var here: WayWheelProfile = WayWheelProfile.new(_s, around)
 	if frame % 8 != 0 and here.regions[WayWheelSettings.Region.TOWN] < 0.5:
 		return

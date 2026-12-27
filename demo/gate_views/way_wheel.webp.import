@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0x5vubffua2r"
-path="res://.godot/imported/way.webp-6964350fdf635a1c011ef813fcd82677.ctex"
+uid="uid://cb6s55uca3aji"
+path="res://.godot/imported/way_wheel.webp-ef032780f441085b127aaecf387295fd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/gate_views/way.webp"
-dest_files=["res://.godot/imported/way.webp-6964350fdf635a1c011ef813fcd82677.ctex"]
+source_file="res://demo/gate_views/way_wheel.webp"
+dest_files=["res://.godot/imported/way_wheel.webp-ef032780f441085b127aaecf387295fd.ctex"]
 
 [params]
 

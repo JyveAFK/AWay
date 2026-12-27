@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d14ed3tefdi4y"
-path="res://.godot/imported/ring.webp-69fbab7ad42bc21fd2ba83d94f943b38.ctex"
+uid="uid://clvw0gxrsh6u2"
+path="res://.godot/imported/way_ring.webp-8075246551f75576be36ecade6308437.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://demo/gate_views/ring.webp"
-dest_files=["res://.godot/imported/ring.webp-69fbab7ad42bc21fd2ba83d94f943b38.ctex"]
+source_file="res://demo/gate_views/way_ring.webp"
+dest_files=["res://.godot/imported/way_ring.webp-8075246551f75576be36ecade6308437.ctex"]
 
 [params]
 

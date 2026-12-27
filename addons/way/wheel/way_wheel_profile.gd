@@ -56,13 +56,26 @@ func _lay_out(side: int, around: float) -> void:
 	var from: float = 1.0 - _s.ramp_share * 2.0
 	var at: float = first
 	var up: float = 0.0
+	var first_wide: float = room * widths[0] / all_widths
+	var squeeze: float = 1.0 # Of the terraces behind the first.
+	if _s.gates != null and count > 1: # The first makes room for a gate's plinth.
+		var level: float = _s.get_gate_room()
+		var needed: float = level * (1.0 - smoothstep(level * 0.35, level * 1.9, _s.from_gate(around)))
+		needed += _s.step_width + 1.0 - first
+		var soft: float = clampf(0.5 + 0.5 * (needed - first_wide) / 40.0, 0.0, 1.0) # The larger of the two, without a corner.
+		var wider: float = minf(lerpf(first_wide, needed, soft) + 40.0 * soft * (1.0 - soft), room * 0.95)
+		if needed > first_wide - 40.0:
+			squeeze = (room - wider) / (room - first_wide)
+			first_wide = wider
 	for k: int in count:
-		var wide: float = room * widths[k] / all_widths
+		var wide: float = first_wide if k == 0 else room * widths[k] / all_widths * squeeze
 		var ramp: float = 0.0
 		var step: float = 0.0
 		if k < count - 1:
 			ramp = smoothstep(from, from + 0.15, _s.wander(around, 130.0, 0.0, side * 100 + k * 3 + 2))
 			step = minf(lerpf(_s.step_width, _s.ramp_width, ramp), wide * 0.7)
+			if k == 0 and _s.gates != null: # No ramp down onto the plinth.
+				step = lerpf(step, minf(step, _s.step_width), 1.0 - smoothstep(_s.get_gate_room(), _s.get_gate_room() * 1.6, _s.from_gate(around)))
 		starts[side].append(at)
 		ends[side].append(at + wide - step)
 		heights[side].append(up)

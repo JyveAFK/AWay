@@ -139,6 +139,20 @@ func set_gliding(on: bool) -> void:
 		glider.stop()
 
 
+## Goes on as after a trip through a gate: walking with the feet here, or gliding from here. Set the way you look first. up = the glider's own.
+func go_on_walking(feet: Vector3, velocity: Vector3) -> void:
+	global_position = feet
+	_walking = true
+	walker.start()
+	walker.velocity = velocity
+
+
+func go_on_gliding(p: Vector3, velocity: Vector3, up: Vector3, bank: float) -> void:
+	_gliding = true
+	glider.launch(p, velocity, up, velocity.length())
+	glider.bank = bank
+
+
 func is_gliding() -> bool:
 	return _gliding
 
@@ -200,7 +214,11 @@ func fly(offset: Vector3, delta: float) -> void:
 		var r: float = WayFrame.radius_of(before, _centre())
 		var around: float = offset.dot(Vector3(above.y, -above.x, 0.0))
 		after = after.lerp(WayFrame.point(WayFrame.angle_of(before, _centre()) + around / r, r - offset.dot(above), after.z, _centre()), held)
-	move_to(way.keep_inside(way.ease_move(before, after, min_clearance), min_clearance) if way != null else after, delta)
+	if way != null:
+		after = way.keep_inside(way.ease_move(before, after, min_clearance), min_clearance)
+		if way.gates != null:
+			after = way.gates.stop_move(before, after, min_clearance)
+	move_to(after, delta)
 
 
 ## Puts the camera somewhere near, turning it with the land and levelling it where the feet are held.

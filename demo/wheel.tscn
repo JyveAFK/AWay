@@ -20,6 +20,9 @@
 [ext_resource type="Script" path="res://demo/touch_controls.gd" id="18_06tur"]
 [ext_resource type="Script" path="res://demo/game_menu.gd" id="19_yu88a"]
 [ext_resource type="PackedScene" path="res://demo/loading.tscn" id="20_f06nj"]
+[ext_resource type="Script" path="res://addons/way/way_gates.gd" id="30_g4t3s"]
+[ext_resource type="Resource" path="res://demo/gates.tres" id="31_g4t3s"]
+[ext_resource type="Script" path="res://demo/gate_travel.gd" id="33_g4t3s"]
 
 [sub_resource type="Environment" id="Environment_kl60y"]
 background_mode = 1
@@ -88,6 +91,12 @@ wall_gap = 130.0
 script = ExtResource("12_b0qth")
 hum_reach = 2800.0
 water_reach = 250.0
+
+[node name="Gates" type="Node3D" parent="Way"]
+script = ExtResource("30_g4t3s")
+settings = ExtResource("31_g4t3s")
+world = &"wheel"
+leads_to = Array[StringName]([&"way", &"ring"])
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1503805990]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
@@ -159,6 +168,12 @@ script = ExtResource("19_yu88a")
 way = NodePath("../Way")
 camera = NodePath("../FlyCamera")
 glider = NodePath("../Glider")
+
+[node name="GateTravel" type="Node" parent="." node_paths=PackedStringArray("way", "camera")]
+script = ExtResource("33_g4t3s")
+way = NodePath("../Way")
+camera = NodePath("../FlyCamera")
+loading_scene = ExtResource("20_f06nj")
 
 [node name="Loading" parent="." unique_id=893298679 node_paths=PackedStringArray("way") instance=ExtResource("20_f06nj")]
 way = NodePath("../Way")
