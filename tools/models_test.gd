@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_materials()
 	await _test_world()
 	await _test_wheel()
+	await _test_gate()
 
 	if OS.get_cmdline_user_args().has("--keep"):
 		print("The stand-ins stay in use, from ", ProjectSettings.globalize_path(_FOLDER))
@@ -57,7 +58,7 @@ func _test_ids() -> void:
 	var listed: Dictionary = ModelOverride.get_registered_placeholders()
 	listed.merge(ModelSlotScanner.scan())
 	var missing: Array[String] = []
-	for id: String in WayModels.TOWN_IDS + WayModels.TREE_IDS + WayWheelShapes.IDS + (["glider", "city", "end_cap"] as Array[String]):
+	for id: String in WayModels.TOWN_IDS + WayModels.TREE_IDS + WayWheelShapes.IDS + (["glider", "city", "end_cap", "gate"] as Array[String]):
 		if not listed.has(id):
 			missing.append(id)
 	_check("the Models dock lists every id %s" % [missing], missing.is_empty())
@@ -104,6 +105,27 @@ func _test_materials() -> void:
 	_check("your building material goes on plain surfaces only", made[0].surface_get_material(1).resource_path.ends_with("building.tres")
 			and made[0].surface_get_material(0).resource_path == "")
 	DirAccess.remove_absolute(_FOLDER + "/materials/building.tres")
+
+
+## In the smallest Halcyon, where the opening is less than the 300 m that a gate is made for.
+func _test_gate() -> void:
+	var settings: WayGateSettings = load("res://demo/gates.tres")
+	settings.enabled = true
+	var scene: Node = load("res://demo/wheel.tscn").instantiate()
+	scene.get_node("Loading").free()
+	var way: WayWorld = scene.get_node("Way")
+	way.settings = way.settings.duplicate()
+	way.settings.width = 4000.0
+	root.add_child(scene)
+	await process_frame
+	var own: Node3D = way.gates._gates[0].get_child(0)
+	var parts: Array[Node] = own.find_children("*", "MeshInstance3D", true, false)
+	_check("your gate stands there, scaled to the opening (%.2f)" % own.scale.x, parts.size() == 2 and is_equal_approx(own.scale.x, way.gates.get_opening() / 300.0) and own.scale.x < 0.9)
+	_check("with the Way's light and haze", parts[0].get_surface_override_material(0) in way.get_materials())
+	_check("and it is solid", not way.gates._solid.is_empty())
+	scene.free()
+	settings.enabled = false
+	await process_frame
 
 
 func _test_world() -> void:
@@ -244,6 +266,11 @@ func _make_models() -> void:
 	ring.outer_radius = 5000.0
 	_part(cap, ring, Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, 0.1, 1.0)), Vector3.ZERO), roof)
 	_save_glb(cap, "end_cap")
+
+	var gate: Node3D = Node3D.new()
+	_box(gate, Vector3(20.0, 300.0, 20.0), Vector3(-170.0, 0.0, 0.0), roof)
+	_box(gate, Vector3(20.0, 300.0, 20.0), Vector3(170.0, 0.0, 0.0), roof)
+	_save_glb(gate, "gate")
 
 	var glider: Node3D = Node3D.new()
 	_box(glider, Vector3(10.0, 0.2, 2.0), Vector3(0.0, 1.8, 0.0), roof)

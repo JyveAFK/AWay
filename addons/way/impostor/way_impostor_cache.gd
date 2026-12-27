@@ -6,7 +6,7 @@ extends RefCounted
 ## the name no longer matches, so the tree is baked afresh. A damaged file counts as missing.
 
 ## Raise this after changing how an impostor is baked: older files are then ignored.
-const VERSION: int = 1
+const VERSION: int = 2
 const _MAGIC: String = "WAYB"
 const _ENDING: String = ".bake"
 # What is kept of a WayImpostor just as it is.
@@ -82,7 +82,7 @@ func load_impostor(name: String) -> WayImpostor:
 		imp.set(property, data[property])
 	for layout: Dictionary in data.layouts:
 		if not layout.is_empty(): # Only the layout in use is baked.
-			layout.texture = ImageTexture.create_from_image(_unpack_image(layout.texture))
+			layout.texture = WayImpostor.make_layout_texture(layout.slots, layout.frames)
 		imp.layouts.append(layout)
 	imp.bake_seconds = float(Time.get_ticks_msec() - started) / 1000.0
 	return imp
@@ -103,8 +103,7 @@ func save_impostor(name: String, imp: WayImpostor) -> void:
 	var layouts: Array[Dictionary] = []
 	for layout: Dictionary in imp.layouts:
 		var copy: Dictionary = layout.duplicate()
-		if not copy.is_empty():
-			copy.texture = _pack_image((layout.texture as Texture2D).get_image())
+		copy.erase("texture") # Made again from its frames: some renderers give it back in 8 bits.
 		layouts.append(copy)
 	data.layouts = layouts
 	_write(name, data)

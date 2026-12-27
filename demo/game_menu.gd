@@ -23,6 +23,8 @@ var _lost_at: int = -_SAME_PRESS # When the mouse was let go of.
 var _wind_db: float = 0.0 # As the scene has them.
 var _hum_db: float = 0.0
 var _water_db: float = 0.0
+var _gate_db: float = 0.0
+var _trip_db: float = 0.0
 var _view_distance: float = 0.0
 var _view_height: float = 0.0
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 		_wind_db = way.sound.wind_db
 		_hum_db = way.sound.hum_db
 		_water_db = way.sound.water_db
+		_gate_db = way.sound.gate_db
+		_trip_db = way.sound.trip_db
 	if glider != null:
 		_view_distance = glider.view_distance
 		_view_height = glider.view_height
@@ -132,6 +136,8 @@ func _apply(key: StringName) -> void:
 		&"hum_volume":
 			if way.sound != null:
 				way.sound.hum_db = _hum_db + linear_to_db(value)
+				way.sound.gate_db = _gate_db + linear_to_db(value)
+				way.sound.trip_db = _trip_db + linear_to_db(value)
 		&"water_volume":
 			if way.sound != null:
 				way.sound.water_db = _water_db + linear_to_db(value)

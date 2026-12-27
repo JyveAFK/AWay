@@ -1,8 +1,9 @@
 extends SceneTree
 ## Checks the gates between the worlds: off, nothing changes; on, they stand on level, dry, clear ground at about the distance asked for;
 ## Halcyon makes room for its two; the rings are solid; going through one opens the world it leads to and brings you out of its gate the way you went in,
-## flying, walking or gliding, and going back brings you to the gate you left from. Run: godot --headless --path . -s tools/gate_test.gd
-## Options, after --: --only=land, --only=solid, --only=own or --only=trip.
+## flying, walking or gliding, and going back brings you to the gate you left from; pictures of where you came from are kept, and other gates stay unknown. The pictures
+## themselves are only taken if there is a display, so leave out --headless to test that too. Run: godot --headless --path . -s tools/gate_test.gd
+## Options, after --: --only=land, --only=solid, --only=own, --only=views or --only=trip.
 
 const _LONGEST: int = 300000 # Milliseconds.
 
@@ -25,6 +26,8 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
 	await process_frame
+	WayGateViews.folder = "user://way_gate_views_test"
+	_clear_views()
 	_check(not _gates.enabled, "gates are off to begin with")
 	if only == "" or only == "land":
 		await _test_off()
@@ -40,10 +43,80 @@ func _run() -> void:
 		await _test_solid("wheel")
 	if only == "" or only == "own":
 		await _test_own()
+	if only == "" or only == "views":
+		await _test_views()
 	if only == "" or only == "trip":
 		await _test_trip()
+	_clear_views()
 	print("GATE TEST %s" % ("FAILED" if _failed else "PASSED"))
 	quit(1 if _failed else 0)
+
+
+func _clear_views() -> void:
+	WayGateViews.finish_saving()
+	_forget()
+	if DirAccess.dir_exists_absolute(WayGateViews.folder):
+		for file: String in DirAccess.get_files_at(WayGateViews.folder):
+			DirAccess.remove_absolute(WayGateViews.folder.path_join(file))
+		DirAccess.remove_absolute(WayGateViews.folder)
+
+
+## As if the game had been closed.
+func _forget() -> void:
+	WayGateViews._links.clear()
+	WayGateViews._has.clear()
+	WayGateViews._newest.clear()
+	WayGateViews._listed = false
+
+
+func _fetch(views: WayGateViews, number: int, largest: int = 1024) -> Image:
+	while not views.is_unknown(number, &"ring"):
+		var picture: Image = views.fetch(number, &"ring", largest)
+		if picture != null:
+			return picture
+		await process_frame
+	return null
+
+
+func _test_views() -> void:
+	var about: Dictionary[StringName, String] = {&"ring": "seed 1"}
+	var other: Dictionary[StringName, String] = {&"ring": "seed 2"}
+	var picture: Image = Image.create_empty(192, 128, false, Image.FORMAT_RGB8)
+	picture.fill(Color(0.2, 0.5, 0.8))
+	var views: WayGateViews = WayGateViews.new(&"way", about)
+	_check(views.is_unknown(0, &"ring") and views.find_link(0, &"ring") == -1, "a gate is unknown to begin with")
+	views.keep(-4, &"ring", 12, picture)
+	var shown: Image = await _fetch(views, -4)
+	_check(shown != null and shown.get_width() == 192 and shown.has_mipmaps() and views.find_link(-4, &"ring") == 12, "once you came out of it, it shows a picture and leads back")
+	_check(views.is_unknown(0, &"ring"), "the others stay unknown")
+	WayGateViews.finish_saving()
+	_forget()
+	views = WayGateViews.new(&"way", about)
+	shown = await _fetch(views, -4)
+	_check(shown != null and absf(shown.get_pixel(50, 50).b - 0.8) < 0.03 and views.find_link(-4, &"ring") == 12, "it is still there after closing the game")
+	shown = await _fetch(views, -4, 32)
+	_check(shown != null and shown.get_width() == 96, "it is made smaller if that is set")
+	_check(WayGateViews.new(&"way", other).is_unknown(-4, &"ring"), "with another seed it is unknown")
+	views.keep(-4, &"ring", 13, picture)
+	WayGateViews.finish_saving()
+	_check(DirAccess.get_files_at(WayGateViews.folder).size() == 1, "a new picture takes the place of the old one")
+	_forget()
+	views = WayGateViews.new(&"way", about)
+	var file: FileAccess = FileAccess.open(WayGateViews.folder.path_join(DirAccess.get_files_at(WayGateViews.folder)[0]), FileAccess.WRITE)
+	file.store_string("no picture")
+	file.close()
+	shown = await _fetch(views, -4)
+	_check(shown == null and views.is_unknown(-4, &"ring"), "with a damaged file it is unknown again (the error above is meant)")
+	_clear_views()
+
+
+## A gate you came out of shows the world behind it, and the one beside it does not.
+func _check_views(scene: Node, known: int, unknown: int) -> void:
+	var gates: WayGates = scene.get_node("Way").gates
+	_check(gates.views.find_link(known, gates.where_to(known)) >= 0, "gate %d leads back" % known)
+	if DisplayServer.get_name() != "headless":
+		_check(gates.get_view(known) != null, "gate %d shows where you came from" % known)
+	_check(gates.get_view(unknown) == null and gates.views.is_unknown(unknown, gates.where_to(unknown)), "gate %d is unknown" % unknown)
 
 
 func _test_off() -> void:
@@ -51,7 +124,7 @@ func _test_off() -> void:
 	scene.get_node("Way/Sound").free() # It complains when it goes before its sounds are made.
 	root.add_child(scene)
 	var way: WayWorld = scene.get_node("Way")
-	_check(way.gates == null and way.settings.gates == null and way.get_node("Gates").get_child_count() == 0 and way.get_node("Gates")._views.is_empty(), "off, none are made and no picture is loaded")
+	_check(way.gates == null and way.settings.gates == null and way.get_node("Gates").get_child_count() == 0, "off, none are made")
 	scene.free()
 	await process_frame
 
@@ -415,6 +488,7 @@ func _test_trip() -> void:
 	_check(scene.name == "Ringworld", "it leads to the Ringworld")
 	_check(Time.get_ticks_msec() - began >= int(_gates.trip_time * 1000.0), "the trip takes at least as long as is set")
 	_check_arrival(scene, 0, place, 7)
+	_check_views(scene, 0, 1)
 	_check(is_equal_approx(scene.get_node("FlyCamera").speed, 470.0), "just as fast")
 	_check(not paused and not root.disable_3d, "the game goes on")
 
@@ -424,6 +498,7 @@ func _test_trip() -> void:
 	scene = await _arrive()
 	_check(scene.name == "Demo", "and back to the Way")
 	_check_arrival(scene, 0, place, 7)
+	_check_views(scene, 0, 1)
 	_check(scene.get_node("Way").settings.width == 30000.0, "it is as wide as it was")
 	_check(scene.get_node("Autoplay").phase == 2, "the flight at the start does not begin")
 	_check(int(WayOptions.last_start[&"world"]) == WayOptions.World.WAY, "the title page knows which world you are in")

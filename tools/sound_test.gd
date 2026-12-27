@@ -58,6 +58,8 @@ func _run() -> void:
 	_check_loop("wind", WaySoundMaker.make_wind())
 	_check_loop("hum", WaySoundMaker.make_hum())
 	_check_loop("water", WaySoundMaker.make_water())
+	_check_loop("gate", WaySoundMaker.make_gate())
+	_check_loop("trip", WaySoundMaker.make_trip())
 
 	_way = WayWorld.new()
 	_way.max_lod = 0

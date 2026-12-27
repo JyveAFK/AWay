@@ -70,9 +70,9 @@ run is slower while shaders compile, and spends a moment baking the distant tree
 Off to begin with. To turn them on, open `demo/demo.tscn`, `demo/ring.tscn` or `demo/wheel.tscn`, pick `Way/Gates`, open its `settings` and tick `enabled`. All the worlds share those
 settings (`demo/gates.tres`), so once is enough.
 
-Then great stone rings stand on level ground. In the opening you see the world on the other side, and the colour of the rim tells which: blue for the
+Then great stone rings stand on level ground, with a swirl of light in the opening. Its colour tells where the gate leads: blue for the
 Ringworld, gold for Halcyon, green for the Way. Fly, glide or walk in, and a tunnel of light takes you there. You come out of the gate there as you went into this one, just as fast, in the glider or on foot if that is how you went in. Going back brings you to the gate you
-left from. The rings are solid, and you can walk up onto their plinths.
+left from, and through it you see the world you came from as it was when you left. The rings are solid, and you can walk up onto their plinths.
 
 | World | Where they are |
 | --- | --- |
@@ -87,7 +87,8 @@ Each world keeps the size it had when you left it. If you have not been there ye
 | `enabled` | Gates on or off |
 | `opening` | Metres across the opening. The smallest Halcyon has room for 242 at most |
 | `spacing` | About how far apart they are along the Way. On the Ringworld the pairs are four times this apart |
-| `view_through` | Off: only light in the opening. It saves about 66 MB of graphics memory |
+| `view_through` | Off: the swirl in every gate, and no pictures are taken |
+| `picture_size` | How sharp the view through a gate is: 512, 1024 or 2048. Each gate near you that you have come out of takes 33 MB of graphics memory at 1024, and four times that at 2048 |
 | `solid` | Off: you go through the rings and plinths |
 | `trip_time` | The fewest seconds the tunnel lasts. It lasts longer if the world is not ready |
 | `gate_scene` | Your own gate instead of the ring. Its meshes are made solid, unless it has bodies of its own |
@@ -95,11 +96,11 @@ Each world keeps the size it had when you left it. If you have not been there ye
 
 ### Your own gate
 
-Put your scene in `gate_scene`. Leave it empty for the built-in ring. Its origin is the middle of the opening, Y is up, you go through along Z, and 1 unit is 1 metre. The
+Put your scene in `gate_scene`, or give the id `gate` in the Models dock a model. `gate_scene` goes first, and is used as it is. A model from the dock gets the world's own light and haze. With neither you get the built-in ring. Its origin is the middle of the opening, Y is up, you go through along Z, and 1 unit is 1 metre. The
 ground is 141 m below the origin with an opening of 300 m. Leave the opening empty: the view of the other world is drawn there. Your scene also takes the place of the
 plinth, so give it a floor, above all in Halcyon, where the river runs below.
 
-It is used as it is, with its animations and particles. Turn on `local_coords` for particles, as the world is moved back now and then. Without physics bodies
+Its animations and particles play. Turn on `local_coords` for particles, as the world is moved back now and then. Without physics bodies
 of its own its meshes are made solid, as they are at the start. For parts that move, add bodies yourself.
 
 The script on its root can have any of these functions:
@@ -124,8 +125,13 @@ func coming_out(ahead: bool) -> void:
 	$AnimationPlayer.play("arrive")
 ```
 
-What you see through a gate is a picture, taken with the seed and size the project comes with. With others, the land you arrive on looks different from it. To
-take the pictures again, run `godot --path . -s tools/make_gate_views.gd`.
+### What you see through a gate
+
+A gate is unknown, with only the swirl in it, until you come out of it. As you leave a world, the game takes a picture all round from the gate you go into, hidden by the tunnel of
+light. The gate you come out of shows that picture from then on, and going back updates the one at the other end.
+
+The pictures belong to the seed, sizes and other choices on the title page: with others, gates are unknown again. They are kept for next time in `way_gate_views` in the project's user data folder,
+up to 100 MB, and you can delete them at any time. If you arrive so fast that the land around the gate is still being made, the picture waits for it, for 4 seconds at most.
 
 ## Options
 
@@ -134,7 +140,7 @@ in `options.cfg` in the project's user data folder (in the browser, for a web bu
 
 | Option | What it does |
 | --- | --- |
-| Master, glider wind, centre line hum, water | How loud. 100% is what is set on `Way/Sound` |
+| Master, glider wind, hum and gates, water | How loud. 100% is what is set on `Way/Sound` |
 | Look sensitivity | How far the view turns with the mouse, a finger or the right stick |
 | Glider: W up, S down | The other way round from usual |
 | Cloud quality | The same as K, without off |
@@ -165,6 +171,7 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | `glider` | Faces -Z, origin under the pilot's feet |
 | `city` | Origin in its middle on the centre line, Z down the Way. It is scaled to the city's `size` across, so to have it as you made it, set `size` to its width. Set `hub_radius` to match its hub |
 | `end_cap` | Origin on the centre line at the very start, +Z down the Way. Make it for the 10 km Way, so the ground is 5000 from the middle; it is scaled for other widths. It replaces the opening and passage too |
+| `gate` | A gate between the worlds, made for an opening 300 across: see [Your own gate](#your-own-gate). It is scaled for other openings unless it has `fit_gate()` |
 
 - **Several of one building:** add `town/cottage_2`, `town/cottage_3` and so on, up to 9, and each plot picks one.
 - **In Blender:** the front view is the front of a building. The glider has to face away from you, or be turned 180
@@ -228,12 +235,12 @@ Or pick any file for an id in the **Models** dock, next to the Inspector, where 
 | | `thickness`, `erosion`, `brightness`, `fill_light`, `shadows` | The look, and how dark the land is under them |
 | | `data` | Your own block of cloud, from `tools/bake_clouds.gd` |
 | `Way/Sound` | `enabled`, `bus` | Sound on or off, and the audio bus it plays on |
-| | `wind_db`, `hum_db`, `water_db` | How loud each one is |
+| | `wind_db`, `hum_db`, `water_db`, `gate_db`, `trip_db` | How loud each one is |
 | | `wind_only_gliding` | Off: wind when flying freely, walking and standing still as well |
 | | `full_speed`, `fastest_speed` | Speed at which the wind is rushing, and at which it stops getting louder |
 | | `breeze`, `breeze_height` | The wind you hear while still, on the ground and high up |
-| | `hum_reach`, `water_reach` | How far from the centre line and the lakes you can hear them |
-| | `wind_stream`, `hum_stream`, `water_stream` | Your own sounds. They have to loop |
+| | `hum_reach`, `water_reach`, `gate_reach` | How far from the centre line, the lakes and the gates you can hear them |
+| | `wind_stream`, `hum_stream`, `water_stream`, `gate_stream`, `trip_stream` | Your own sounds. They have to loop |
 | `Way/City` | `size` | Metres across the city, 1000 to start. All of it grows with this, towers too, so it always costs the same to draw |
 | | `along` | How far along the Way it is |
 | | `moving`, `speed` | Off is parked. A speed below 0 goes back towards the start |
@@ -444,6 +451,7 @@ and a coarser one at the rear, which is what you see first from the end cap. The
 
 ## Sound
 
+- With gates on, each hums from its side within 900 m (`gate_reach`), and there is a rush in the tunnel of light. The Hum and gates slider on the options page sets both.
 - You only hear wind while gliding, unless `wind_only_gliding` is off: then it follows the camera's own movement.
   Anything else that flies by itself can have wind too:
   while it flies, have it in the group `way_flyer`, with a method `get_airspeed() -> float` in metres per second.

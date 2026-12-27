@@ -30,6 +30,17 @@ var use_normals: bool = true
 @export var bake_seconds: float = 0.0
 
 
+## What the shader reads the corners of every view from.
+static func make_layout_texture(slots: int, frames: Array) -> ImageTexture:
+	var img: Image = Image.create(slots * 2, frames.size(), false, Image.FORMAT_RGBAF)
+	for f: int in frames.size():
+		var cs: PackedVector2Array = frames[f]
+		for s: int in slots:
+			img.set_pixel(s * 2, f, Color(cs[s * 4].x, cs[s * 4].y, cs[s * 4 + 1].x, cs[s * 4 + 1].y))
+			img.set_pixel(s * 2 + 1, f, Color(cs[s * 4 + 2].x, cs[s * 4 + 2].y, cs[s * 4 + 3].x, cs[s * 4 + 3].y))
+	return ImageTexture.create_from_image(img)
+
+
 func frame_count() -> int:
 	return views * views
 

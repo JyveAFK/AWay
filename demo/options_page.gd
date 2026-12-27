@@ -33,7 +33,7 @@ func _ready() -> void:
 	var sound: GridContainer = _add_group(_add_column(), "Sound")
 	_add_slider(sound, "Master", &"master_volume", 0.0, 1.0)
 	_add_slider(sound, "Glider wind", &"wind_volume", 0.0, 1.0)
-	_add_slider(sound, "Centre line hum", &"hum_volume", 0.0, 1.0)
+	_add_slider(sound, "Hum and gates", &"hum_volume", 0.0, 1.0)
 	_add_slider(sound, "Water", &"water_volume", 0.0, 1.0)
 	var controls: GridContainer = _add_group(sound.get_parent(), "Controls")
 	_add_slider(controls, "Look sensitivity", &"look_sensitivity", 0.2, 3.0)

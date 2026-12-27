@@ -72,6 +72,12 @@ enum Quality { LOW, MEDIUM, HIGH }
 ## Shows the work done for each pixel: blue little, yellow a lot, red ran out of steps.
 @export var show_steps: bool = false
 
+## The view they are drawn for, if that is not the scene's own: they can only be drawn for one at a time.
+var drawn_for: Viewport:
+	set(value):
+		drawn_for = value
+		_last_valid = false
+
 const HIGHEST: float = 0.7 ## The most of the way from the tube wall to the centre line that the bases can be.
 
 const _DATA: String = "res://addons/way/clouds/way_clouds.res"
@@ -264,8 +270,9 @@ func _process(delta: float) -> void:
 	var turn_now: float = spin * delta / get_base_radius()
 	_drifted += drift * delta
 	_turned += turn_now
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	var on: bool = enabled and amount > 0.0 and is_visible_in_tree() and camera != null and not get_viewport().disable_3d
+	var view: Viewport = drawn_for if drawn_for != null else get_viewport()
+	var camera: Camera3D = view.get_camera_3d()
+	var on: bool = enabled and amount > 0.0 and is_visible_in_tree() and camera != null and not view.disable_3d
 	_sheet.visible = on
 	if not on:
 		if _last_valid:
@@ -275,15 +282,15 @@ func _process(delta: float) -> void:
 		return
 	var eye: Transform3D = camera.get_camera_transform().orthonormalized()
 	var projection: Projection = camera.get_camera_projection()
-	var screen: Vector2 = get_viewport().get_visible_rect().size
-	screen *= minf(get_viewport().scaling_3d_scale, 1.0) # Drawn smaller, the rest needs no finer clouds.
+	var screen: Vector2 = view.get_visible_rect().size
+	screen *= minf(view.scaling_3d_scale, 1.0) # Drawn smaller, the rest needs no finer clouds.
 	var color_size: Vector2i = Vector2i((screen * resolution_scale).ceil()).max(Vector2i(16, 16))
 	color_size.y += color_size.y % 2 # So that the two halves of the depth column fit.
 	@warning_ignore("integer_division")
 	var image_size: Vector2i = Vector2i(color_size.x * 2 + (color_size.x + 1) / 2, color_size.y)
 	if _views[0].size != image_size:
-		for view: SubViewport in _views:
-			view.size = image_size
+		for half: SubViewport in _views:
+			half.size = image_size
 		_last_valid = false
 	if show_steps != _shown_steps or eye.origin.distance_to(_last_eye) > _JUMP:
 		_shown_steps = show_steps
