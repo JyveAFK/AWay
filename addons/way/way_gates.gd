@@ -16,6 +16,9 @@ signal entered(number: int, ahead: bool)
 ## The worlds that the gates lead to, by turns.
 @export var leads_to: Array[StringName] = [&"ring", &"wheel"]
 
+## The compass to the nearest gates (demo/gate_compass.gd) can be shown in this world.
+@export var compass: bool = true
+
 ## What goes through the gates: the camera, unless you set this to what it follows.
 var traveller: Node3D:
 	set(value):

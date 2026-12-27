@@ -13,6 +13,7 @@ enum World { WAY, RING, WHEEL }
 const FILE: String = "user://options.cfg"
 ## Every option, and what the page shows until you touch it.
 const DEFAULTS: Dictionary[StringName, Variant] = {
+	&"sound": true,
 	&"master_volume": 1.0,
 	&"wind_volume": 1.0,
 	&"hum_volume": 1.0,

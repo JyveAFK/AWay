@@ -109,6 +109,12 @@ func _run() -> void:
 	_check(page.find_child("cloud_quality", true, false).selected == WayClouds.Quality.HIGH, "the page shows what K chose")
 	_pick(page, "cloud_quality", WayClouds.Quality.LOW)
 	page.find_child("cloud_height", true, false).value = 2500.0
+	page.find_child("sound", true, false).button_pressed = false
+	_check(not way.sound.enabled, "sound off")
+	page.find_child("hum_volume", true, false).value = 0.5
+	_check(not way.sound.enabled, "and moving a slider leaves it off")
+	page.find_child("sound", true, false).button_pressed = true
+	_check(way.sound.enabled, "sound on")
 	page.find_child("master_volume", true, false).value = 0.5
 	page.find_child("wind_volume", true, false).value = 0.5
 	page.find_child("hum_volume", true, false).value = 0.0
@@ -154,7 +160,7 @@ func _run() -> void:
 	WayOptions.load_from("user://not_there.cfg")
 	_check(WayOptions.read(&"master_volume") == 1.0 and not WayOptions.is_chosen(&"detail") and WayOptions.read_width() == 0.0 and WayOptions.read_world() == WayOptions.World.WAY, "no file: everything as in the scene")
 	WayOptions.load_from(_FILE)
-	_check(WayOptions._chosen == saved and saved.size() == 12, "saved and read back (%d options)" % saved.size())
+	_check(WayOptions._chosen == saved and saved.size() == 13, "saved and read back (%d options)" % saved.size())
 	_check(WayOptions.read_width() == 50000.0 and WayOptions.read_wheel_width() == 16000.0 and WayOptions.read_world() == WayOptions.World.RING, "the size and the Ringworld too")
 	var started: Dictionary = WayOptions.last_start.duplicate()
 	WayOptions.last_start.clear() # As after closing the game.

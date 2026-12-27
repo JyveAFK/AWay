@@ -28,7 +28,7 @@ To skip the title page, open `demo/demo.tscn` and run that scene (F6), `demo/rin
 | Shift, mouse wheel | Go 8 times faster, change speed |
 | G | Feet to the wall on or off |
 | K | Clouds: off, low, medium, high quality |
-| M | Sound on or off |
+| M | The compass to the nearest gates, where [gates](#gates-between-the-worlds) are on |
 | Z C | Roll (it levels itself again while feet to the wall is on) |
 | F | Change between flying and walking, on the land or in the city |
 | W A S D, Shift, Space | While walking: walk, run, jump |
@@ -50,7 +50,7 @@ when you touch it. Playing with a gamepad or the keys puts them away, and touchi
 | Up, Down | Fly up and down |
 | Fast, Run | On until you tap it again |
 | Jump | Jump, while walking |
-| Walk or Fly, Glide, Menu | As F, L and Escape |
+| Walk or Fly, Glide, Gates, Menu | As F, L, M and Escape |
 
 | Gamepad, or a handheld's own sticks | Does |
 | --- | --- |
@@ -60,6 +60,7 @@ when you touch it. Playing with a gamepad or the keys puts them away, and touchi
 | Right shoulder button, or press the left stick | Fast, while held |
 | A | Jump |
 | Y, X | Walk or fly, glide |
+| Back | The compass to the nearest gates |
 | Start | The menu. In menus the D-pad moves, A presses and B goes back |
 
 Lakes, farmland, forests, desert, small towns and ringed villages change both along the Way and around it. The first
@@ -93,6 +94,14 @@ Each world keeps the size it had when you left it. If you have not been there ye
 | `trip_time` | The fewest seconds the tunnel lasts. It lasts longer if the world is not ready |
 | `gate_scene` | Your own gate instead of the ring. Its meshes are made solid, unless it has bodies of its own |
 | `way_color`, `ring_color`, `wheel_color` | The rim's colour, by where the gate leads |
+
+### The compass
+
+M shows a strip along the top with a marker for the nearest gate to each of the other worlds, in the colour of its rim, with the distance. It slides as you turn. An arrow at the
+end of the strip says that the gate is behind or to the side, and one up or down that it is high above or far below you. A filled marker is a gate you have come out of, so it shows where it
+leads; a hollow one is still unknown. In the Way it points straight at the gate, on the Ringworld and Halcyon along the land.
+
+Untick `compass` on `Way/Gates` in a world's scene, and that world has none. This one is not shared.
 
 ### Your own gate
 
@@ -140,6 +149,7 @@ in `options.cfg` in the project's user data folder (in the browser, for a web bu
 
 | Option | What it does |
 | --- | --- |
+| Sound | All of it on or off |
 | Master, glider wind, hum and gates, water | How loud. 100% is what is set on `Way/Sound` |
 | Look sensitivity | How far the view turns with the mouse, a finger or the right stick |
 | Glider: W up, S down | The other way round from usual |

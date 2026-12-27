@@ -31,6 +31,7 @@ func _ready() -> void:
 	rows.add_child(_columns)
 
 	var sound: GridContainer = _add_group(_add_column(), "Sound")
+	_add_switch(sound, "Sound", &"sound")
 	_add_slider(sound, "Master", &"master_volume", 0.0, 1.0)
 	_add_slider(sound, "Glider wind", &"wind_volume", 0.0, 1.0)
 	_add_slider(sound, "Hum and gates", &"hum_volume", 0.0, 1.0)
