@@ -30,25 +30,23 @@ float tree_metric(vec3 world) {
 }
 
 // Share of trees kept at this distance. It follows the cells: inside density_distance all
-// trees; each doubling of distance keeps a quarter as many. The drop is ramped over the
-// second part of each doubling, and finishes before the coarser cell that holds only that
-// quarter can swap in, so the trees it lacks are already gone.
+// trees; each doubling of distance keeps a quarter as many. Evenly, so that there are as many trees to a
+// piece of the screen all the way out, without rings where they thin faster. A quarter is reached before
+// the coarser cell that holds only that quarter can swap in, so the trees it lacks are already gone.
 float tree_keep(float m) {
-	float u = log2(max(m, 1.0) / density_distance);
-	if (u <= 0.0) {
-		return 1.0;
-	}
-	float k = floor(u);
-	return exp2(-2.0 * (k + smoothstep(0.35, 1.0, u - k)));
+	float near = density_distance / max(m, 1.0);
+	return min(near * near, 1.0);
 }
 
 // 1 = fully shown, 0 = gone. Each tree fades while the kept share drops from 4x its rank
 // to its rank. The finest level's trees (rank 0.25 to 1) fade from 1 instead, with their ranks
-// squeezed into 0.25-0.325 so even the last of them still has a gentle fade.
+// squeezed into 0.25-0.6 and each fading over its own part of the ramp, so the woods thin out tree
+// by tree, without a line where they all go at once (all are gone by 0.25).
 float tree_thin(float m, float rank) {
 	float near_far = 1.0 - smoothstep(far_fade_start, far_fade_end, m);
-	float r = rank > 0.25 ? 0.25 + (rank - 0.25) * 0.1 : rank;
-	return (1.0 - smoothstep(max(r, 0.25), 1.0, r / tree_keep(m))) * near_far;
+	bool finest = rank > 0.25;
+	float r = finest ? mix(0.25, 0.6, (rank - 0.25) / 0.75) : rank;
+	return (1.0 - smoothstep(finest ? 0.6 : 0.25, 1.0, r / tree_keep(m))) * near_far;
 }
 
 // Share of the forest still drawn as trees at this distance. The ground paints the rest.

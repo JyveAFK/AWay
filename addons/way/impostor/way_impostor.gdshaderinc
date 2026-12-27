@@ -148,6 +148,8 @@ vec3 imp_normal(vec3 f_local, vec4 f_cells, vec2 f_cell2, vec3 f_weights) {
 }
 
 // View-space NORMAL for the fragment shader from the tree's own-space normal.
-vec3 imp_view_normal(vec3 n_local, mat4 model, mat4 view) {
-	return normalize((view * vec4(mat3(model) * n_local, 0.0)).xyz);
+vec3 imp_view_normal(vec3 n_local, vec3 axis_x, vec3 axis_y, mat4 view) {
+	vec3 x = normalize(axis_x);
+	vec3 y = normalize(axis_y);
+	return normalize((view * vec4(mat3(x, y, cross(x, y)) * n_local, 0.0)).xyz);
 }

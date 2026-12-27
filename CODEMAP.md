@@ -230,6 +230,7 @@ again. It adds the Models dock to the editor.
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
 | `tree_wait_test.gd` | Trees near you show early in the countdown over new land, in the Way and on the Ringworld, with no land missing or drawn twice meanwhile. `--width=90` for another size (takes over 2 minutes) |
+| `tree_settings_test.gd` | Changing the tree settings while running, in all three worlds: no land missing or drawn twice, models as far as asked for, nothing kept from before. Also that trees thin out evenly |
 | `cover_check.gd` | Not a test: finds land drawn twice or not at all, for the tests that need it |
 | `seam_test.gd` | Cracks between cells, also while they are being built, and at the join where the tube meets itself |
 | `land_test.gd` | Fields meet round the tube, trees and buildings stand on dry ground, shade under trees, the forest amount, snow, the size of regions, towns are level, lakes |
@@ -254,7 +255,7 @@ again. It adds the Models dock to the editor.
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
-The twenty-three tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-four tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
@@ -268,7 +269,7 @@ The twenty-three tests fail with an exit code. Untick "Use my models" in the Mod
   `way_tree_placer.gd` and `land_test.gd`.
 - **Darker ground under trees:** settings in `way_trees.gd`, `_shade_ground()` in `way_cell_builder.gd` (stored in the
   ground's points, so no extra triangles), `tree_shade` in `way_ground.gdshader`.
-- **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`.
+- **Trees popping or thinning wrongly:** `_push_fades()` in `way_trees.gd` and `way_tree_fade.gdshaderinc`. **Changing trees while running:** `_apply_changes()` there and `replant()` in `way_world.gd`. Then `tree_settings_test.gd`.
 - **Your own models look or fit wrong:** `way_models.gd` and `way_model.gdshaderinc`, then `models_test.gd`.
 - **Town layout:** `way_town_plan.gd`; its streets are painted by `way_ground.gdshader`.
 - **The city:** `city/city.tscn`, its looks and layout in `way_city_towers.gd`, then `way_city.gd` and `city_test.gd`. Its gravity: `gravity_share()` there, `_move_city()` in `way_physics.gd`, `solid_test.gd`.

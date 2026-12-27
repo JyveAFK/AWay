@@ -138,6 +138,7 @@ var _handoff: Array[Vector3i] = [] # The ones no builder has picked up yet, most
 static var has_threads: bool = OS.has_feature("threads")
 
 var _placer: WayTreePlacer # Where trees go, for the builders. Null = no trees.
+var _edition: int = 0 # Goes up with every replant(): cells made before the last one are old.
 var _job: CellJob # The cell being made, where there are no threads.
 var _tasks: Array[int] = [] # WorkerThreadPool ids of the builders at work.
 var _builders: int = 0 # Builders at work and how many may be: the extra ones stop after their cell (_mutex).
@@ -535,6 +536,16 @@ func get_build_count() -> int:
 	return _build_count
 
 
+## Makes every cell with trees again, after a change to where trees go or how they are drawn. The old ones stay
+## until the new ones are there, so nothing is missing meanwhile.
+func replant() -> void:
+	_edition += 1
+	for key: Vector3i in _cache.keys():
+		if _is_old(_cache[key], key):
+			_drop_cached(key)
+	_last_select = Vector3(INF, INF, INF)
+
+
 func get_pending_count() -> int:
 	return _queue.size() + _running.size()
 
@@ -681,7 +692,7 @@ func _select(p: Vector3) -> void:
 	_queue.clear()
 	for wanted: Dictionary in [_desired, _stand_ins, _base]:
 		for key: Vector3i in wanted:
-			if _nodes.has(key) or _running.has(key) or (wanted != _desired and _desired.has(key)):
+			if (_nodes.has(key) and not _is_old(_nodes[key], key)) or _running.has(key) or (wanted != _desired and _desired.has(key)):
 				continue
 			_queue.append(key)
 	_sort_queue()
@@ -766,6 +777,9 @@ func _retire(key: Vector3i) -> void:
 	var cell: MeshInstance3D = _nodes[key]
 	_nodes.erase(key)
 	cell.visible = false
+	if _is_old(cell, key):
+		cell.queue_free()
+		return
 	_cache[key] = cell
 	_cache_bytes += cell.get_meta("bytes")
 
@@ -792,6 +806,11 @@ func _trim_cache() -> void:
 		if _cache_bytes <= limit:
 			break
 		_drop_cached(key)
+
+
+## Whether a cell was made before the last replant(), and has or should have trees.
+func _is_old(cell: MeshInstance3D, key: Vector3i) -> bool:
+	return cell.get_meta("edition") != _edition and (cell.has_meta("planted") or _has_trees(key.x))
 
 
 func _drop_cached(key: Vector3i) -> void:
@@ -1115,8 +1134,13 @@ func _build_here() -> void:
 			_running[key] = true
 			_job = _begin_cell(key)
 			if _job == null: # Can't be done in steps.
-				_results.append(_build_cell(key))
+				var made: Dictionary = _build_cell(key)
+				made.edition = _edition
+				_results.append(made)
+			else:
+				_job.edition = _edition
 		elif _job.step():
+			_job.result.edition = _job.edition
 			_results.append(_job.result)
 			_job = null
 
@@ -1129,6 +1153,7 @@ func _begin_cell(_key: Vector3i) -> CellJob:
 ## A cell being made bit by bit. step() does a little more, and says true once `result` is what _build_cell() gives.
 class CellJob:
 	var result: Dictionary = {}
+	var edition: int = 0
 
 	func step() -> bool:
 		return true
@@ -1146,7 +1171,9 @@ func _build_waiting() -> void:
 		_mutex.unlock()
 		if not waiting:
 			return
+		var edition: int = _edition # Before it starts: if trees change meanwhile, the cell is old.
 		var result: Dictionary = _build_cell(key)
+		result.edition = edition
 		_mutex.lock()
 		_results.append(result)
 		_mutex.unlock()
@@ -1172,20 +1199,42 @@ func _collect(show_now: bool) -> void:
 	if ready.is_empty():
 		return
 	_round_wait = _pacer.frames_per_round() - 1
+	var swapped: bool = false
 	for r: Dictionary in ready:
 		var key: Vector3i = r.key
 		_running.erase(key)
 		_batch_done += 1
 		_build_count += 1
-		if _nodes.has(key) or _cache.has(key):
+		var old: MeshInstance3D = _nodes.get(key)
+		if _cache.has(key) or (old != null and not _is_old(old, key)):
 			continue
 		_add_cell(key, r.mesh, r.trees)
+		_nodes[key].set_meta("edition", r.edition)
+		if _is_old(_nodes[key], key):
+			_last_select = Vector3(INF, INF, INF) # It has to be asked for again.
+		if old != null:
+			_take_over(key, old)
+			swapped = true
 		if not (_desired.has(key) or _base.has(key) or _stand_ins.has(key)):
 			_retire(key) # Arrived after it stopped being wanted: keep it for later.
+	if swapped:
+		_update_edge_drops()
 	if show_now:
 		_resolve()
 		_trim_cache()
 	progress.emit(_batch_done, _batch_total)
+
+
+## Puts a cell that was made again in the place of the old one, showing just as much of it.
+func _take_over(key: Vector3i, old: MeshInstance3D) -> void:
+	var cell: MeshInstance3D = _nodes[key]
+	cell.visible = old.visible
+	if old.visible and cell.has_meta("fresh_rank"):
+		cell.remove_meta("fresh_rank") # Its trees were there already.
+	if _drawn.has(key):
+		_draw_pieces(cell, _drawn[key])
+	old.visible = false
+	old.queue_free()
 
 
 func _add_cell(key: Vector3i, mesh: Mesh, planted: Array[PackedFloat32Array]) -> void:
