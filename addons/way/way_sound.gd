@@ -47,10 +47,10 @@ extends Node3D
 ## Loudness in the middle of a gate's opening, in dB.
 @export_range(-60.0, 12.0, 0.5) var gate_db: float = -5.0
 ## Metres from a gate at which it can no longer be heard.
-@export_range(100.0, 5000.0, 50.0) var gate_reach: float = 900.0
+@export_range(100.0, 5000.0, 50.0) var gate_reach: float = 300.0
 @export var gate_stream: AudioStream
 ## Loudness of the way through, in dB.
-@export_range(-60.0, 12.0, 0.5) var trip_db: float = -7.0
+@export_range(-60.0, 12.0, 0.5) var trip_db: float = -12.0
 @export var trip_stream: AudioStream
 
 const _SILENT: float = -80.0

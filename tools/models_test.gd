@@ -107,10 +107,11 @@ func _test_materials() -> void:
 	DirAccess.remove_absolute(_FOLDER + "/materials/building.tres")
 
 
-## In the smallest Halcyon, where the opening is less than the 300 m that a gate is made for.
+## In the smallest Halcyon, where even a large opening is less than the 300 m that a gate is made for.
 func _test_gate() -> void:
 	var settings: WayGateSettings = load("res://demo/gates.tres")
 	settings.enabled = true
+	settings.opening = 300.0
 	var scene: Node = load("res://demo/wheel.tscn").instantiate()
 	scene.get_node("Loading").free()
 	var way: WayWorld = scene.get_node("Way")
@@ -125,6 +126,7 @@ func _test_gate() -> void:
 	_check("and it is solid", not way.gates._solid.is_empty())
 	scene.free()
 	settings.enabled = false
+	settings.opening = 30.0
 	await process_frame
 
 

@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://addons/way/shaders/way_gate.gdshader" id="1_wme8j"]
+
+[resource]
+shader = ExtResource("1_wme8j")

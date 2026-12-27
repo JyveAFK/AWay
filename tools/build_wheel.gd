@@ -73,7 +73,7 @@ func _init() -> void:
 	clouds.cloud_height = 396.0
 	clouds.cloud_scale = 0.1
 	clouds.wall_gap = 130.0
-	clouds.draw_distance = 20000.0
+	clouds.draw_distance = 5000.0
 	clouds.drift = 0.0
 	clouds.spin = 3.0
 	wheel.add_child(clouds)

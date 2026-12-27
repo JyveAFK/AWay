@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/way/gate/way_gate_scene.gd" id="1_810ia"]
+[ext_resource type="Material" path="res://addons/way/gate/way_gate.tres" id="2_n4oxe"]
+[ext_resource type="ArrayMesh" path="res://addons/way/gate/ring.res" id="3_marhl"]
+[ext_resource type="ArrayMesh" path="res://addons/way/gate/plinth.res" id="4_tpy7u"]
+[ext_resource type="ArrayMesh" path="res://addons/way/gate/lights.res" id="5_nxckq"]
+
+[node name="Gate" type="Node3D" unique_id=1889865145]
+script = ExtResource("1_810ia")
+
+[node name="Ring" type="MeshInstance3D" parent="." unique_id=364098101]
+material_override = ExtResource("2_n4oxe")
+cast_shadow = 0
+mesh = ExtResource("3_marhl")
+
+[node name="Plinth" type="MeshInstance3D" parent="." unique_id=1803695343]
+material_override = ExtResource("2_n4oxe")
+cast_shadow = 0
+mesh = ExtResource("4_tpy7u")
+
+[node name="Lights" type="MeshInstance3D" parent="." unique_id=1071380488 groups=["not_solid"]]
+material_override = ExtResource("2_n4oxe")
+cast_shadow = 0
+mesh = ExtResource("5_nxckq")

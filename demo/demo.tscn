@@ -66,6 +66,7 @@ script = ExtResource("11_ph4ys")
 
 [node name="Clouds" type="Node3D" parent="Way" unique_id=1530284417]
 script = ExtResource("11_cl0ud")
+draw_distance = 10000.0
 
 [node name="Sound" type="Node3D" parent="Way" unique_id=1377204518]
 script = ExtResource("14_s0und")

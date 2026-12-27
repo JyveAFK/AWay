@@ -66,7 +66,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 - Gates between the worlds (off by default): `WayWorld` looks for a `WayGates` child before it makes the land, and gives `WaySettings` its `WayGatePlan`. A gate takes
   a town's site and is a `WayTown` with `is_gate`, so everything that keeps off towns keeps off gates. Only one world runs at a time: the view in a gate
   is a picture (`WayGateViews`), taken as you left that world, or a swirl if you have not come out of it. `WayGates` sends `entered`, `demo/gate_travel.gd` notes how you went through (`Trip`), puts up the tunnel (a `WayLoadingScreen` with a `tunnel` material) and `WayOpener` opens the other world.
-  In Halcyon the first terraces make room for a gate instead (`WayWheelProfile`, `get_gate_room()`). The rings are solid bodies; the fly camera, which has no body, asks `WayGates.stop_move()`.
+  In Halcyon the first terrace makes room for a gate instead (`WayWheelProfile`, `get_gate_reach()`), beside the river, or on both sides for a large one astride it (`get_gate_across()`). The rings are solid bodies; the fly camera, which has no body, asks `WayGates.stop_move()`.
 - The WorldEnvironment and the DirectionalLight3D belong to the scene. `WayLight` only turns the light.
 
 ## `addons/way/` (the addon)
@@ -97,9 +97,10 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_clouds.gd` | Clouds: settings, fitting the block round the tube, the two images that take turns, and the sheet that shows them. | World, light, `way_cloud_march.gdshader`, `way_clouds.gdshader` |
 | `way_cloud_data.gd` | One baked block of cloud, and the settings for baking it. The built-in one is `clouds/way_clouds.res` (generated: don't edit). | Filled by the baker, read by the clouds |
 | `way_cloud_baker.gd` | Makes a block: puffs, distances to cloud, noise. | Run by `tools/bake_clouds.gd` |
-| `way_gates.gd` | The gates near the camera, their materials, which world each leads to, where they are in the scene, making them solid, noticing that the camera or the glider goes through one, and telling a gate of your own what happens (`tell()`). | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
+| `way_gates.gd` | The gates near the camera, their materials, which world each leads to, where they are in the scene, giving whatever has `way_gate.gdshader` the world's light and the rim colour (`_light_rims()`), making them solid, noticing that the camera or the glider goes through one, and telling a gate of your own what happens (`tell()`). | World, gate plan, gate model, `way_gate.gdshader`, `way_gate_view.gdshader`; heard by `demo/gate_travel.gd` |
 | `way_gate_plan.gd` | Where each gate stands: level, dry ground near its home (`gate_home()` in the settings). Shared by all threads. | Settings |
-| `way_gate_model.gd` | The built-in gate and the disc in its opening, as meshes. | Used by the gates |
+| `way_gate_model.gd` | Makes the meshes of the built-in gate, and the disc in the opening. | Used by the gates, the built-in gate's scene and `tools/build_gate.gd` |
+| `gate/way_gate_scene.gd` | On the built-in gate, `gate/way_gate.tscn`: scales it to the opening, bends the plinth of a large one with the land, and has the functions a gate can have, for Jyve to fill in. | Made by the gates; gate model |
 | `way_gate_views.gd` | The pictures seen through the gates: taking one of the world you leave (`take()`), keeping it on disk with the gate it leads back to, and loading it. | World, clouds (`drawn_for`); used by the gates and `demo/gate_travel.gd` |
 | `way_gate_settings.gd` | What `demo/gates.tres` holds: on or off, size, spacing, trip time, your own gate, solid or not, colours. | One file for all the worlds |
 | `way_sound.gd` | Wind, centre line hum, lake water, the gates and the way through them: how loud, and from which side. | World (how near the light is, a wheel's river), settings (where the lakes are) |
@@ -222,6 +223,7 @@ again. It adds the Models dock to the editor.
 | `build_demo.gd` | Remakes the demo scene and settings |
 | `build_ring.gd` | Remakes the Ringworld's scene and settings |
 | `build_wheel.gd` | Remakes Halcyon's scene and settings |
+| `build_gate.gd` | Remakes the built-in gate's scene and meshes from `WayGateModel`, losing changes made to them in the editor |
 | `wheel_test.gd` | Halcyon in all four sizes: land once all the way round, the end meeting the start, heights, up towards the hub, flying level round it, hull, walls, roof, spokes and hub being solid, the ways out, no up outside, houses on their terraces and clear of each other, bridges from bank to bank, one MultiMesh for each shape in an area, trees off the paths, clouds under the glass, and the title page. `--width=16` for one size |
 | `speed_test.gd` | Not a test to pass: prints Halcyon's frame rate at every size on this machine, with the screen's limit off (needs a display). `--orbit`, `--roof`, `--width=32` |
 | `wheel_life_test.gd` | On Halcyon: land, houses, bridges and trees solid where they are drawn, walking on terraces, up ramps, over bridges, in the river and against the walls, the glider's launch, flight, landing, glass, hatches and spokes, going outside, thrown balls, the touch buttons, sound. `--width=16` for another size, `--only=walk` for one part |

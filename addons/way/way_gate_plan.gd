@@ -8,12 +8,13 @@ extends RefCounted
 
 const FIRST: float = 5500.0 ## Metres from the start to the first gate, about.
 const ROOM: float = 1.7 ## The levelled ground reaches this many times as far out as the opening.
+const _CLEARING: float = 100.0 # But at least this many metres, so that no trees stand where you come out.
 const _REACH: Vector2 = Vector2(1800.0, 1200.0) # How far from its home a gate may stand, around and along.
 const _STEP: float = 300.0
 const _CLEAR: float = 450.0 # Not straight ahead of the start: the flight at the start goes there.
 
 var spacing: float = 25000.0
-var opening: float = 300.0
+var opening: float = 30.0
 
 var _found: Dictionary[int, WayTown] = {}
 var _mutex: Mutex = Mutex.new()
@@ -53,7 +54,7 @@ func _place(number: int, s: WaySettings) -> WayTown:
 		return fixed
 	var gate: WayTown = WayTown.new()
 	gate.is_gate = true
-	gate.radius = opening * 0.5 * ROOM
+	gate.radius = maxf(opening * 0.5 * ROOM, _CLEARING)
 	var size: float = s.town_site_size()
 	var edge: float = gate.radius * WayTown.LEVEL_END # The levelled ground has to end inside the site.
 	var home: Vector2 = s.gate_home(number)

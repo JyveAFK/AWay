@@ -52,6 +52,7 @@ func _init() -> void:
 
 	var clouds: WayClouds = WayClouds.new()
 	clouds.name = "Clouds"
+	clouds.draw_distance = 10000.0
 	way.add_child(clouds)
 
 	var sound: WaySound = WaySound.new()

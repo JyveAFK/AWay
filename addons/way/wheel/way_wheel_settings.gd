@@ -178,10 +178,10 @@ func land_at(x: float, y: float, along: float) -> float:
 
 # ---------------------------------------------------------------- gates to other worlds
 
-## Two gates stand astride the river: one a little way on from the start, and one on the far side of the wheel. The first terraces are
+## Two gates stand by the river, or astride it if they are large: one a little way on from the start, and one on the far side of the wheel. The first terrace is
 ## wide enough there for the ground to be level: see WayWheelProfile.
 func gate_home(number: int) -> Vector2:
-	return Vector2(clampf(get_length() * 0.06, 1000.0, 4000.0) + float(posmod(number, 2)) * get_length() * 0.5, 0.0)
+	return Vector2(clampf(get_length() * 0.06, 1000.0, 4000.0) + float(posmod(number, 2)) * get_length() * 0.5, get_gate_across())
 
 
 func gate_near(around: float, _along: float) -> int:
@@ -197,6 +197,7 @@ func gate_at_home(number: int) -> WayTown:
 	gate.is_gate = true
 	gate.radius = get_gate_room()
 	gate.around = gate_home(number).x
+	gate.along = get_gate_across()
 	return gate
 
 
@@ -210,8 +211,23 @@ func has_towns() -> bool:
 	return false
 
 
-## Metres from the middle of a gate over which the ground is level. Only with gates.
+## Metres round the wheel from a gate that are kept clear for it. Only with gates.
 func get_gate_room() -> float:
+	return maxf(_get_gate_half(), 60.0)
+
+
+## Metres from the middle of the river to the middle of a gate. 0 = astride it, on a plinth that reaches well over both banks. Only with gates.
+func get_gate_across() -> float:
+	var bank: float = river_half_width * get_section_scale() + WayWheelProfile.BANK
+	return 0.0 if _get_gate_half() > bank * 1.5 else bank + WayWheelPlan.PATH + _get_gate_half()
+
+
+## Metres from the middle of the river that the first terrace of a side (0 = towards -Z, 1 = towards +Z) has to reach for a gate. Only with gates.
+func get_gate_reach(side: int) -> float:
+	return _get_gate_half() + get_gate_across() if side == 1 or get_gate_across() == 0.0 else 0.0
+
+
+func _get_gate_half() -> float:
 	return gates.opening * 0.5 * WayGatePlan.ROOM
 
 

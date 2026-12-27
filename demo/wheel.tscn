@@ -81,7 +81,7 @@ script = ExtResource("10_8ll7q")
 [node name="Clouds" type="Node3D" parent="Way" unique_id=828955915]
 script = ExtResource("11_y6nih")
 amount = 0.12
-draw_distance = 20000.0
+draw_distance = 5000.0
 cloud_height = 396.0
 cloud_scale = 0.1
 drift = 0.0
