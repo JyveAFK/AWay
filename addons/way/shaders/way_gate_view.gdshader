@@ -27,14 +27,14 @@ void fragment() {
 	float out_there = length(at);
 	float edge = pow(smoothstep(0.55, 1.0, out_there), 2.0);
 	float fine = smoothstep(0.08, 0.02, fwidth(out_there));
-	vec3 colour = gate_swirl(at, rim_color, TIME, fine) + rim_color * edge * 0.6;
+	vec3 colour = gate_swirl(at, source_light(rim_color), TIME, fine) + source_light(rim_color) * edge * 0.6;
 	vec3 to = normalize(transpose(mat3(MODEL_MATRIX)) * (world_pos - CAMERA_POSITION_WORLD));
 	float spread = length(fwidth(to));
 	if (known > 0.0) {
-		vec3 seen = gate_light(gate_view(view, to, spread), white);
+		vec3 seen = as_source(gate_light(gate_view(view, to, spread), white));
 		float there = smoothstep(view_to, view_from, distance(world_pos, CAMERA_POSITION_WORLD)) * known;
-		colour = mix(colour, seen * (1.0 - 0.45 * edge) + rim_color * edge * 0.7, there);
+		colour = mix(colour, seen * (1.0 - 0.45 * edge) + source_light(rim_color) * edge * 0.7, there);
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = colour * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(colour * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 }

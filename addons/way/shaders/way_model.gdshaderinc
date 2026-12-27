@@ -53,10 +53,10 @@ void fragment() {
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	clear = 1.0 - haze;
-	ALBEDO = colour.rgb * albedo_color.rgb * mix(vec3(1.0), COLOR.rgb, vertex_colors)
-			* blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * clear;
-	EMISSION = texture(emission_texture, UV).rgb * emission_color.rgb * emission_strength * clear
-			+ haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(source_light(colour.rgb) * source_light(albedo_color.rgb) * mix(vec3(1.0), COLOR.rgb, vertex_colors)
+			* blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * clear);
+	EMISSION = scene_colour(source_light(texture(emission_texture, UV).rgb) * source_light(emission_color.rgb) * emission_strength * clear
+			+ haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	NORMAL_MAP = texture(normal_texture, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_strength;
 	ROUGHNESS = dot(texture(roughness_texture, UV), roughness_channel) * roughness_value;

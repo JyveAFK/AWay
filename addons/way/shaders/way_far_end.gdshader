@@ -11,5 +11,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = haze_light(world_pos, CAMERA_POSITION_WORLD, 1.0);
+	ALBEDO = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, 1.0));
 }

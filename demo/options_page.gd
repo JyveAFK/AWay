@@ -46,6 +46,7 @@ func _ready() -> void:
 	_add_slider(view, "Cloud height", &"cloud_height", heights.x, heights.y, 100.0, "%d m", 1.0)
 	_add_list(view, "Detail", &"detail", ["Low", "Medium", "High"])
 	_add_slider(view, "Render scale", &"render_scale", 0.3, 1.0)
+	_add_switch(view, "Smooth edges", &"smooth_edges")
 	_add_list(view, "Glider camera", &"glider_camera", ["Close", "Medium", "Far"])
 	if WayOptions.can_fill_screen():
 		_add_switch(view, "Fullscreen", &"fullscreen")
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_add_switch(start, "Autoplay flight", &"autoplay")
 
 	var note: Label = Label.new()
-	note.text = "Detail and autoplay count from the next Start.\nA lower render scale is faster, but less sharp."
+	note.text = "Detail and autoplay count from the next Start.\nA lower render scale, or no smooth edges, is faster."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate.a = 0.7
 	rows.add_child(note)

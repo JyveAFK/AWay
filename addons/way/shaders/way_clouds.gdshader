@@ -103,7 +103,14 @@ void fragment() {
 				* (1.0 - smoothstep(SHADOWS_UP_TO.x, SHADOWS_UP_TO.y, way_radius - length(way_out(world)))) * (1.0 - haze_amount(world, CAMERA_POSITION_WORLD))
 				* (1.0 - smoothstep(0.6, 0.95, solid / shadows_until)) * step(shadows_down_to, way_radius - length(way_out(world)));
 	}
+	vec3 colour = clouds.rgb;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (match_desktop) { // This renderer blends a screen's colours, not light, so each is turned into those by itself.
+		colour = scene_colour(colour / max(clouds.a, 0.0001)) * clouds.a;
+		shadow = 1.0 - pow(1.0 - shadow, 1.0 / 2.2);
+	}
+#endif
 	float alpha = 1.0 - (1.0 - clouds.a) * (1.0 - shadow);
-	ALBEDO = clouds.rgb / max(alpha, 0.0001);
+	ALBEDO = colour / max(alpha, 0.0001);
 	ALPHA = clamp(alpha, 0.0, 1.0);
 }

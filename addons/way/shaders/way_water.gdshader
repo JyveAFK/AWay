@@ -59,11 +59,11 @@ void fragment() {
 	float blur = line_radius * mix(1.5, 1.5 + ripples * 30.0, smoothstep(100.0, 6000.0, far));
 	float line = exp(-miss * miss / (blur * blur)) * line_radius * 1.5 / blur * step(1.0, to_line);
 	float murk = 1.0 - exp2(-pow(to_line * 2.0 / haze_distance, haze_curve));
-	vec3 mirror = mix(land_color, haze_color, max(murk, 0.35)) + line_color * line * 3.0 * (1.0 - murk);
+	vec3 mirror = mix(source_light(land_color), source_light(haze_color), max(murk, 0.35)) + source_light(line_color) * line * 3.0 * (1.0 - murk);
 	if (ring_half > 0.0) { // There is a sky, and the light is one point.
 		bounce += up * 2.0 * max(-dot(bounce, up), 0.0); // Off the back of a ripple: it goes up after all.
 		float off = distance(bounce, up);
-		mirror = ring_mirror(world_pos, bounce) + line_color * exp(-off * off / 0.003) * 2.0;
+		mirror = ring_mirror(world_pos, bounce) + source_light(line_color) * exp(-off * off / 0.003) * 2.0;
 	}
 	float shine = 0.02 + 0.98 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0);
 
@@ -73,8 +73,8 @@ void fragment() {
 	float alpha = mix(max(clear, shine), 1.0, cloud);
 	ALPHA = alpha * (1.0 - water_painted(far));
 	float shade = blob_shade(world_pos, up);
-	ALBEDO = mix(mix(shallow_color, deep_color, sqrt(d)) * shade * (1.0 - shine), far_cloud_color, cloud) * (1.0 - haze);
-	EMISSION = mirror * shine * shade / alpha * (1.0 - cloud) * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(mix(mix(source_light(shallow_color), source_light(deep_color), sqrt(d)) * shade * (1.0 - shine), source_light(far_cloud_color), cloud) * (1.0 - haze));
+	EMISSION = scene_colour(mirror * shine * shade / alpha * (1.0 - cloud) * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

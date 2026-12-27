@@ -22,6 +22,7 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 	&"cloud_height": 1000.0,
 	&"detail": Detail.MEDIUM,
 	&"render_scale": 1.0,
+	&"smooth_edges": true,
 	&"fullscreen": false,
 	&"glider_camera": 1,
 	&"look_sensitivity": 1.0,
@@ -48,6 +49,11 @@ static var last_start: Dictionary[StringName, Variant] = {}
 ## What the scene has for an option, shown until you touch it, where that can differ from DEFAULTS.
 static var in_scene: Dictionary[StringName, Variant] = {}
 
+## What the web build (see title.gd) starts with instead: these count until you choose something else on the options page, and are never saved.
+static var starting: Dictionary[StringName, Variant] = {}
+## The web build's light: see WayWorld.match_desktop_light. False = as the scene has it.
+static var match_desktop_light: bool = false
+
 static var _width: float = 0.0
 static var _wheel_width: float = 0.0
 static var _world: World = World.WAY
@@ -57,13 +63,13 @@ static var _loaded: bool = false
 
 static func read(key: StringName) -> Variant:
 	_load()
-	return _chosen.get(key, in_scene.get(key, DEFAULTS[key]))
+	return _chosen.get(key, starting.get(key, in_scene.get(key, DEFAULTS[key])))
 
 
-## Whether you have ever set it. If not, the scene decides.
+## Whether you have ever set it, or the web build does. If not, the scene decides.
 static func is_chosen(key: StringName) -> bool:
 	_load()
-	return _chosen.has(key)
+	return _chosen.has(key) or starting.has(key)
 
 
 static func choose(key: StringName, value: Variant) -> void:
@@ -174,12 +180,15 @@ static func _is_tool() -> bool:
 
 # ---------------------------------------------------------------- putting them to use
 
-## The options that need no Way: the overall loudness, fullscreen and the render scale.
+## The options that need no Way: the overall loudness, fullscreen, the render scale and smooth edges.
 static func apply_to_window(window: Window) -> void:
 	if is_chosen(&"master_volume"):
 		AudioServer.set_bus_volume_linear(0, read(&"master_volume"))
 	if is_chosen(&"render_scale"):
 		window.scaling_3d_scale = maxf(read(&"render_scale"), 0.25)
+	if is_chosen(&"smooth_edges"):
+		var usual: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
+		window.msaa_3d = maxi(usual, Viewport.MSAA_2X) as Viewport.MSAA if read(&"smooth_edges") else Viewport.MSAA_DISABLED
 	if is_chosen(&"fullscreen") and can_fill_screen() and is_fullscreen(window) != read(&"fullscreen"):
 		window.mode = Window.MODE_FULLSCREEN if read(&"fullscreen") else Window.MODE_WINDOWED
 

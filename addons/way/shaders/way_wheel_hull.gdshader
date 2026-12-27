@@ -39,10 +39,10 @@ void vertex() {
 
 // What a rough mirror shows of the sky in a direction.
 vec3 mirrored(vec3 ray, float rough) {
-	vec3 sky = mix(nebula_cool, nebula_warm, smoothstep(-0.8, 0.8, dot(ray, vec3(0.6, -0.3, 0.74)))) * 0.10 + vec3(0.09, 0.09, 0.11);
-	sky += planet_color * planet_brightness * smoothstep(0.55 - rough, 0.97, dot(ray, planet_direction)) * 1.4;
+	vec3 sky = mix(source_light(nebula_cool), source_light(nebula_warm), smoothstep(-0.8, 0.8, dot(ray, vec3(0.6, -0.3, 0.74)))) * 0.10 + vec3(0.09, 0.09, 0.11);
+	sky += source_light(planet_color) * planet_brightness * smoothstep(0.55 - rough, 0.97, dot(ray, planet_direction)) * 1.4;
 	float to_sun = max(dot(ray, sun_direction), 0.0);
-	sky += sun_color * sun_brightness * (pow(to_sun, mix(220.0, 24.0, rough)) * mix(6.0, 2.2, rough) + pow(to_sun, 4.0) * 0.55);
+	sky += source_light(sun_color) * sun_brightness * (pow(to_sun, mix(220.0, 24.0, rough)) * mix(6.0, 2.2, rough) + pow(to_sun, 4.0) * 0.55);
 	return sky;
 }
 
@@ -50,7 +50,7 @@ void fragment() {
 	vec3 n = normalize(world_normal);
 	vec3 ray = normalize(world_pos - CAMERA_POSITION_WORLD);
 	int kind = int(UV2.x + 0.5);
-	vec3 colour = white_color;
+	vec3 colour = source_light(white_color);
 	float metal = 0.12;
 	float rough = 0.7;
 	vec3 glow = vec3(0.0);
@@ -62,8 +62,8 @@ void fragment() {
 		float seen_fine = 1.0 - clamp(max(grain.x * 4.0, grain.y * 3.0) * 1.5 - 0.25, 0.0, 1.0);
 		float which = random(floor(large) + 0.5);
 		float which_fine = random(floor(fine) + 7.5);
-		colour = metal_color * (1.0 + (which - 0.5) * 0.22 * seen + (which_fine - 0.5) * 0.09 * seen_fine);
-		colour = mix(colour, trim_color * (0.8 + 0.4 * which_fine), mix(trim_share, step(1.0 - trim_share, random(floor(large) + 31.5)), seen) * 0.6);
+		colour = source_light(metal_color) * (1.0 + (which - 0.5) * 0.22 * seen + (which_fine - 0.5) * 0.09 * seen_fine);
+		colour = mix(colour, source_light(trim_color) * (0.8 + 0.4 * which_fine), mix(trim_share, step(1.0 - trim_share, random(floor(large) + 31.5)), seen) * 0.6);
 		float seam = max(stripes(UV.x, plate_size.x, 0.7), stripes(UV.y, plate_size.y, 0.7));
 		seam = max(seam, 0.45 * max(stripes(UV.x, plate_size.x / 4.0, 0.25), stripes(UV.y, plate_size.y / 3.0, 0.25)));
 		colour *= 1.0 - 0.6 * seam;
@@ -75,11 +75,11 @@ void fragment() {
 	} else if (kind == 1) {
 		colour *= 1.0 - 0.25 * stripes(UV.x, plate_size.x, 0.5) * step(1e-4, abs(UV.x) + abs(UV.y));
 	} else if (kind == 2) {
-		glow = window_color * lamp_brightness;
+		glow = source_light(window_color) * lamp_brightness;
 	} else {
 		// Every so often a dark stretch, and not every room is lit.
 		float room = mix(0.75, step(0.25, random(vec2(floor(UV.x / 6.0), 3.0))), 1.0 - clamp(fwidth(UV.x) / 6.0, 0.0, 1.0));
-		glow = window_color * window_brightness * stripes(UV.x, 6.0, 4.2) * room * (1.0 - 0.7 * stripes(UV.y, 5.0, 0.8));
+		glow = source_light(window_color) * window_brightness * stripes(UV.x, 6.0, 4.2) * room * (1.0 - 0.7 * stripes(UV.y, 5.0, 0.8));
 		colour = vec3(0.10);
 		metal = 0.5;
 		rough = 0.2;
@@ -88,10 +88,10 @@ void fragment() {
 	float planet = (0.5 + 0.5 * dot(n, planet_direction)) * planet_brightness;
 	float hub = max(dot(n, to_hub(world_pos)), 0.0) * hub_brightness;
 	float glowing = land_brightness * smoothstep(1.0, 0.97, length(way_out(world_pos)) / max(inner_radius, 1.0)) * (0.7 - 0.3 * dot(n, to_hub(world_pos)));
-	vec3 light = land_glow * glowing + sun_color * sun + planet_color * planet * 0.45 + line_color * hub + mix(nebula_cool, nebula_warm, 0.5 + 0.5 * n.x) * 0.06 + vec3(0.07, 0.07, 0.09);
+	vec3 light = source_light(land_glow) * glowing + source_light(sun_color) * sun + source_light(planet_color) * planet * 0.45 + source_light(line_color) * hub + mix(source_light(nebula_cool), source_light(nebula_warm), 0.5 + 0.5 * n.x) * 0.06 + vec3(0.07, 0.07, 0.09);
 	float slant = pow(1.0 - clamp(-dot(n, ray), 0.0, 1.0), 5.0);
 	vec3 mirror = mirrored(reflect(ray, n), rough) * shine;
 	vec3 seen_colour = colour * light * (1.0 - metal * 0.75) + mirror * mix(colour * metal, vec3(1.0), slant * 0.4) + glow;
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = seen_colour * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(seen_colour * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 }

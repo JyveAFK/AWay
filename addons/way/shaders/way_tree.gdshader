@@ -38,13 +38,13 @@ void fragment() {
 	if (alpha_scissor >= 0.0 && tex.a * albedo_color.a < alpha_scissor) {
 		discard;
 	}
-	vec3 colour = albedo_color.rgb * tex.rgb;
+	vec3 colour = source_light(albedo_color.rgb) * source_light(tex.rgb);
 	if (use_vertex_color) {
 		colour *= COLOR.rgb;
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = tree_colour(colour, dot(NORMAL, normalize(light_from))) * (1.0 - haze);
-	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(tree_colour(colour, dot(NORMAL, normalize(light_from))) * (1.0 - haze));
+	EMISSION = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = roughness_value;
 	SPECULAR = 0.1;
 }

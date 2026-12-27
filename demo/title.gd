@@ -18,6 +18,23 @@ extends Control
 ## And metres across the wheel station.
 @export var wheel_sizes: Dictionary[String, float] = {"Small": 4000.0, "Medium": 8000.0, "Large": 16000.0, "Extra large": 32000.0}
 
+## The web build: lighter settings to start with, and the desktop's light. AUTO = on by itself in a browser. ON = on the desktop too, to
+## try it there. OFF = browsers get the same as the desktop. Players can still change the options, and what they pick is kept.
+enum WebBuild { AUTO, ON, OFF }
+@export_group("Web build")
+@export var web_build: WebBuild = WebBuild.AUTO
+## Off also saves making the sounds while loading. They are made when a player switches them on.
+@export var web_sound: bool = false
+## The light and colours of Forward+ in the Compatibility renderer, which browsers use. With ON on the desktop, it only shows if you
+## run with --rendering-method gl_compatibility.
+@export var web_match_desktop_light: bool = true
+@export var web_cloud_quality: WayClouds.Quality = WayClouds.Quality.LOW
+## How far you see, how far off the land is fine, and how many trees.
+@export var web_detail: WayOptions.Detail = WayOptions.Detail.LOW
+@export_range(0.3, 1.0, 0.05) var web_render_scale: float = 0.8
+## Smoothing the edges of things (MSAA) costs more than anything else here.
+@export var web_smooth_edges: bool = false
+
 @onready var _name: Label = %Name
 @onready var _world: OptionButton = %World
 @onready var _seed: SpinBox = %Seed
@@ -37,6 +54,7 @@ var _wheel_width: float = 8000.0 # and for the wheel station.
 
 func _ready() -> void:
 	WayControls.add_menu_buttons()
+	_use_web_build()
 	_name.text = ProjectSettings.get_setting("application/config/name")
 	if settings != null:
 		_seed.value = settings.seed
@@ -73,6 +91,16 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_start.grab_focus()
+
+
+func _use_web_build() -> void:
+	var on: bool = web_build == WebBuild.ON or (web_build == WebBuild.AUTO and OS.has_feature("web"))
+	WayOptions.starting.clear()
+	WayOptions.match_desktop_light = on and web_match_desktop_light
+	WayTimings.forced = on
+	if on:
+		WayOptions.starting = {&"sound": web_sound, &"cloud_quality": web_cloud_quality, &"detail": web_detail,
+			&"render_scale": web_render_scale, &"smooth_edges": web_smooth_edges}
 
 
 ## Each world has its own choices: the Ringworld has one size so far, the wheel station has a roof and a low orbit to choose.
@@ -116,6 +144,7 @@ func start() -> void:
 	WayOptions.last_start = {&"seed": int(_seed.value), &"width": _find_sizes().values()[_size.selected],
 		&"clouds": _clouds.button_pressed, &"trees": _trees.button_pressed,
 		&"end_cap": _end_cap.button_pressed, &"roof": _roof.button_pressed, &"low_orbit": _low_orbit.button_pressed, &"world": _world.selected}
+	WayTimings.start("Start pressed")
 	var path: String = [main_scene, ring_scene, wheel_scene][_world.selected]
 	var loading: WayLoadingScreen = loading_scene.instantiate()
 	loading.standby = true

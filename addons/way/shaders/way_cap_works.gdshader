@@ -46,10 +46,10 @@ void fragment() {
 	float in_passage = step(0.5, COLOR.b);
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	vec3 colour = mix(stone_color, passage_color, in_passage) * shade * COLOR.a;
-	ALBEDO = mix(colour, vec3(0.08, 0.1, 0.12), glass) * (1.0 - strip) * (1.0 - haze);
-	EMISSION = (window_color * window_glow * glass * lit + strip_color * strip_glow * strip) * (1.0 - haze)
-			+ haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	vec3 colour = mix(source_light(stone_color), source_light(passage_color), in_passage) * shade * COLOR.a;
+	ALBEDO = scene_colour(mix(colour, vec3(0.08, 0.1, 0.12), glass) * (1.0 - strip) * (1.0 - haze));
+	EMISSION = scene_colour((source_light(window_color) * window_glow * glass * lit + source_light(strip_color) * strip_glow * strip) * (1.0 - haze)
+			+ haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0;
 	// The line runs down the passage too, so it is lit from the middle all the way along.

@@ -28,13 +28,13 @@ void fragment() {
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
 	bool glass = COLOR.a < 0.75;
-	ALBEDO = COLOR.rgb * blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (1.0 - haze);
-	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(COLOR.rgb * blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (1.0 - haze));
+	EMISSION = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	if (glass) { // The land across the wheel, seen in the windows.
 		vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 view = normalize(world_pos - CAMERA_POSITION_WORLD);
 		float shine = 0.12 + 0.6 * pow(1.0 - clamp(-dot(view, normal), 0.0, 1.0), 4.0);
-		EMISSION += haze_color * shine * 0.55 * (1.0 - haze);
+		EMISSION += scene_colour(source_light(haze_color) * shine * 0.55 * (1.0 - haze));
 	}
 	ROUGHNESS = glass ? 0.25 : 0.85;
 	SPECULAR = glass ? 0.5 : 0.1;

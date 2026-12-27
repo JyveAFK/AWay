@@ -9,6 +9,9 @@ extends CanvasLayer
 ## first one kind of thing at a time, because each brings shaders to compile and all at once would freeze
 ## a web page for seconds, and then whole for a moment, so trees fade in and the clouds settle out of sight.
 ##
+## In the Compatibility renderer, which web pages use, one of everything is drawn there first, tiny, also what you only meet later (the glider,
+## trees close by), so that their shaders don't hold up the game, and the cover stays until the frames are steady.
+##
 ## To show it before there is a world (see demo/world_opener.gd), set `standby`, and call begin() later.
 ##
 ## With a `tunnel` it is the way through a gate instead: the light closes round the view of the other world, which then waits
@@ -27,6 +30,10 @@ signal finished
 ## Frames of the finished scene drawn behind the screen before it goes.
 @export_range(1, 300) var settle_frames: int = 40
 
+## In the Compatibility renderer: seconds without a frame that stands out before the screen goes, and the most it waits for that.
+@export_range(0.0, 5.0, 0.1) var steady_time: float = 1.0
+@export_range(0.0, 20.0, 0.5) var steady_most: float = 5.0
+
 ## A material with way_tunnel.gdshader, to show that instead of the picture and the bar. Set it before adding this to the scene.
 var tunnel: ShaderMaterial
 ## The fewest seconds it stays.
@@ -35,6 +42,7 @@ var least_time: float = 0.0
 var standby: bool = false
 
 const _SETTLE_TIME: float = 0.6 # Seconds, at least: new trees take 0.35 to fade in.
+const _SLOWEST: int = 8 # How many of the slowest to show are printed.
 const _CATCH_UP: float = 8.0 # How quickly the bar moves to where it should be.
 const CLOSE_TIME: float = 0.7 ## Seconds in which the tunnel closes round the view.
 const OPEN_TIME: float = 1.1 ## And opens again.
@@ -57,6 +65,17 @@ var _parts: Array = [] # What is left to show for the first time: [how to show i
 var _part_count: int = -1 # Below 0 = not sorted out yet.
 var _settled: int = 0 # Frames of the finished scene so far, and seconds.
 var _settled_time: float = 0.0
+var _steady: float = 0.0 # Seconds without a long frame, and seconds waited for that.
+var _steady_waited: float = 0.0
+var _usual: float = 0.0 # Seconds a frame takes.
+var _careful: bool = false # The Compatibility renderer: shaders are only made when they are first drawn.
+var _stand_ins: Array[Node3D] = [] # What is drawn tiny.
+var _doing: String = "" # The step that is on, when it began, and how long each kind of thing took to show: [seconds, kind].
+var _doing_since: int = 0
+var _took: Array[Array] = []
+var _painting: String = "" # The kind that was shown last, and since when.
+var _painting_since: int = 0
+var _part_names: Array[String] = [] # For each of _parts.
 var _holding: bool = false # The game is held back.
 var _was_paused: bool = false
 var _was_3d_off: bool = false
@@ -91,6 +110,7 @@ func begin(world: WayWorld) -> void:
 			_clouds = child
 		elif child is WayWheelSky:
 			_sky = child
+	_careful = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	_hold()
 
 
@@ -126,6 +146,7 @@ func _release() -> void:
 	_holding = false
 	while not _parts.is_empty():
 		_show_part()
+	_drop_stand_ins()
 	get_tree().paused = _was_paused
 	get_viewport().disable_3d = _was_3d_off
 	if is_instance_valid(way):
@@ -158,15 +179,141 @@ func _sort_parts() -> void:
 	if _clouds != null and _clouds.enabled and _clouds.visible: # Last to come back: they are drawn over the rest.
 		_clouds.visible = false
 		_parts.append([_clouds.set.bind(&"visible", true)])
+		_part_names.append("clouds")
 	_parts.append_array(kinds.values())
+	for kind: String in kinds:
+		_part_names.append(_name_of(kind))
+	if _careful:
+		_add_stand_ins()
 	_part_count = _parts.size()
 
 
+## Adds a tiny one of everything that has a shader of its own: also what does not show from here. That is what is hidden, such as
+## the glider, what is behind the camera, and materials that the world's own nodes have ready, such as those of trees close by.
+func _add_stand_ins() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var seen: Dictionary[String, bool] = {}
+	for node: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if _clouds != null and _clouds.is_ancestor_of(node):
+			continue
+		var mesh: Mesh = null
+		var many: MultiMesh = null
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D and node.multimesh != null:
+			many = node.multimesh
+			mesh = many.mesh
+		if node.material_override != null:
+			_add_stand_in(camera, seen, node.material_override, node is MultiMeshInstance3D, many)
+		elif mesh != null:
+			for i: int in mesh.get_surface_count():
+				var own: Material = node.get_active_material(i) if node is MeshInstance3D else null
+				_add_stand_in(camera, seen, own if own != null else mesh.surface_get_material(i), many != null, many)
+	if _towns is WayTowns: # There may be no town near yet.
+		_add_stand_in(camera, seen, _towns.building_material, true)
+		_add_stand_in(camera, seen, _towns.plinth_material, false)
+	if _trees != null:
+		for material: ShaderMaterial in _trees.get_materials():
+			_add_stand_in(camera, seen, material, true)
+
+
+## many = drawn by a MultiMesh, which needs shaders of its own, also for what it holds: as `like` does.
+func _add_stand_in(camera: Camera3D, seen: Dictionary[String, bool], material: Material, many: bool, like: MultiMesh = null) -> void:
+	if material == null:
+		return
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3.ONE * 0.02
+	var thing: GeometryInstance3D
+	var says: String = "one"
+	if many:
+		var one: MultiMesh = MultiMesh.new()
+		one.transform_format = MultiMesh.TRANSFORM_3D
+		one.use_colors = like == null or like.use_colors
+		one.use_custom_data = like == null or like.use_custom_data
+		one.mesh = box
+		one.instance_count = 1
+		one.set_instance_transform(0, Transform3D.IDENTITY)
+		if one.use_colors:
+			one.set_instance_color(0, Color.WHITE)
+		thing = MultiMeshInstance3D.new()
+		(thing as MultiMeshInstance3D).multimesh = one
+		says = "many %s %s" % [one.use_colors, one.use_custom_data]
+	else:
+		thing = MeshInstance3D.new()
+		(thing as MeshInstance3D).mesh = box
+	thing.material_override = material
+	var kind: String = _kind_of(thing)
+	if seen.has(kind + says):
+		thing.free()
+		return
+	seen[kind + says] = true
+	thing.position = Vector3(0.0, 0.0, -camera.near * 2.0 - 1.0)
+	thing.custom_aabb = AABB(Vector3.ONE * -1.0, Vector3.ONE * 2.0) # The shader may move its points.
+	_stand_ins.append(thing)
+	_parts.append([camera.add_child.bind(thing)])
+	_part_names.append(_name_of(kind))
+
+
+func _drop_stand_ins() -> void:
+	for thing: Node3D in _stand_ins:
+		if is_instance_valid(thing):
+			thing.free()
+	_stand_ins.clear()
+
+
 func _show_part() -> void:
+	_note_painted()
+	_painting = _part_names.pop_back()
 	@warning_ignore("shadowed_variable_base_class")
 	for show: Callable in _parts.pop_back():
 		if show.is_valid():
 			show.call()
+
+
+## What a kind is called in the timings.
+static func _name_of(kind: String) -> String:
+	var says: PackedStringArray = []
+	for part: String in kind.split(" ", false):
+		var shader: Shader = instance_from_id(int(part)) as Shader if part.is_valid_int() else null
+		says.append(shader.resource_path.get_file() if shader != null else ("a plain material" if part.contains("-") else part))
+	return " ".join(says)
+
+
+## Keeps how long the kind of thing that was shown last took, up to now.
+func _note_painted() -> void:
+	var now: int = Time.get_ticks_usec()
+	if _painting != "":
+		_took.append([float(now - _painting_since) / 1000.0, _painting])
+	_painting = ""
+	_painting_since = now
+
+
+## Prints the step that has just ended.
+func _note_step(doing: String) -> void:
+	if doing == _doing:
+		return
+	if _doing != "":
+		WayTimings.note_step(_doing, _doing_since)
+	if _doing == "Painting the scene":
+		_took.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for one: Array in _took.slice(0, _SLOWEST):
+			WayTimings.note("  slow to show: %s, %.0f ms" % [one[1], one[0]])
+	_doing = doing
+	_doing_since = Time.get_ticks_usec()
+
+
+## Whether no frame has stood out for a while, or that takes too long. Against the usual frame, so that a slow machine is not kept waiting.
+func _is_steady(delta: float) -> bool:
+	if not _careful or steady_time <= 0.0:
+		return true
+	_steady_waited += delta
+	if _usual <= 0.0:
+		_usual = delta
+	_steady = 0.0 if delta > _usual * 2.0 + 0.02 else _steady + delta
+	_usual = lerpf(_usual, delta, 0.1)
+	return _steady >= steady_time or _steady_waited >= steady_most
 
 
 static func _kind_of(thing: GeometryInstance3D) -> String:
@@ -209,7 +356,7 @@ func _process(delta: float) -> void:
 	_progress = maxf(_progress, _measure(delta))
 	_shown = lerpf(_shown, _progress, 1.0 - exp(-delta * _CATCH_UP))
 	_bar.anchor_right = lerpf(_track.anchor_left, _track.anchor_right, _shown)
-	if _settled >= settle_frames and _settled_time >= _SETTLE_TIME and _time >= least_time:
+	if _settled >= settle_frames and _settled_time >= _SETTLE_TIME and _is_steady(delta) and _time >= least_time:
 		_finish()
 
 
@@ -229,6 +376,9 @@ func _measure(delta: float) -> float:
 		elif not _parts.is_empty():
 			_show_part()
 		else:
+			if _settled == 0:
+				_note_painted()
+				_drop_stand_ins()
 			_settled += 1
 			_settled_time += delta
 			settled = minf(float(_settled) / float(settle_frames), 1.0)
@@ -248,6 +398,7 @@ func _measure(delta: float) -> float:
 		doing = "Painting the scene"
 	elif _clouds != null and _clouds.enabled:
 		doing = "Gathering the clouds"
+	_note_step(doing)
 	# Shares of the bar, by roughly how long each takes. What is left out takes no share.
 	var parts: Array[Vector2] = [Vector2(land, 0.4), Vector2(painted, 0.15), Vector2(settled, 0.05)]
 	if _trees != null and _trees.get_placer() != null:
@@ -264,6 +415,8 @@ func _measure(delta: float) -> float:
 
 
 func _finish() -> void:
+	_note_step("")
+	WayTimings.play(get_tree())
 	_release()
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	finished.emit()

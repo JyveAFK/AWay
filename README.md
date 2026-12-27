@@ -485,9 +485,13 @@ and a coarser one at the rear, which is what you see first from the end cap. The
 It also runs in the Compatibility renderer, which web exports use. To see it on the desktop:
 `godot --path . --rendering-method gl_compatibility`.
 
-- Colours are darker and stronger there than in Forward+, and the haze is thinner, because that renderer
-  adds up light differently.
-- Shaders compile a few at a time behind the loading screen, and the distant trees are baked in small steps, because a web
+- **Web build**, on the title page's root node in the inspector (`demo/title.tscn`): Auto switches it on by itself in a browser, On does so on
+  the desktop too, to try it, and Off never. It starts with sound off, low cloud quality and detail, a render scale of 80% and no smooth
+  edges, each of which you can change there. Players can still change them on the options page, and what they pick is kept.
+- It also gives Compatibility the light of Forward+ (`match_desktop_light` on the `Way` node, for use without the web build). Without that, colours are
+  darker and stronger, and the haze is thinner, because that renderer adds up light differently.
+- In a browser, lines that start with `[Timing]` in the developer tools' console say how long each step of loading took, and which frames in play were long.
+- Shaders compile a few at a time behind the loading screen, also those of what you only meet later, and it stays until the frames are steady. And and the distant trees are baked in small steps, because a web
   page freezes while it works on one thing for long.
 - Without Thread Support everything runs on one thread, so new land is built there for a few milliseconds a frame while you fly. On Halcyon that is done in small steps,
   which leaves no hitches; very fast flights only see the finest land a little later. In the other worlds a cell is still made in one go.

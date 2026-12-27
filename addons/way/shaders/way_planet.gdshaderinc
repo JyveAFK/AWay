@@ -2,6 +2,8 @@
 // their shadows, and a thin bright line of air. Where things are comes from two maps (way_planet_bake), and finer detail from a small one that repeats. Distances are in radii of the
 // planet. WayWheelSky sets all of this.
 
+#include "way_colour.gdshaderinc"
+
 uniform sampler2D planet_land_map : filter_linear_mipmap, repeat_enable, hint_default_black; // As way_planet_bake makes it,
 uniform sampler2D planet_cloud_map : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2D planet_detail : filter_linear_mipmap, repeat_enable, hint_default_black; // for all, and for what is finer.
@@ -94,7 +96,7 @@ vec3 paint_planet(vec3 sky, vec3 ray, vec3 towards, vec3 to_sun) {
 		float relief;
 		float cold = smoothstep(0.80, 0.95, abs(m.y) + rough * 0.12);
 		if (has_planet_picture) {
-			ground = textureGrad(planet_picture, at.uv, at.dx, at.dy).rgb;
+			ground = source_light(textureGrad(planet_picture, at.uv, at.dx, at.dy).rgb);
 			wet = smoothstep(0.0, 0.06, ground.b - max(ground.r, ground.g) * 0.98);
 			ground *= 1.0 + rough * 0.5 * (1.0 - wet);
 			relief = 0.8 * (1.0 - wet);
@@ -105,13 +107,13 @@ vec3 paint_planet(vec3 sky, vec3 ray, vec3 towards, vec3 to_sun) {
 			wet = 1.0 - smoothstep(-edge, edge, high);
 			float mountains = smoothstep(0.05, 0.8, kinds.b) * ridges;
 			float dry = kinds.g + rough * 0.55 - ridges * 0.12;
-			ground = mix(planet_green, planet_dry, smoothstep(0.40, 0.66, dry));
-			ground = mix(ground, planet_desert, smoothstep(0.62, 0.90, dry));
-			ground = mix(ground, planet_rock, smoothstep(0.10, 0.45, mountains) * 0.7);
+			ground = mix(source_light(planet_green), source_light(planet_dry), smoothstep(0.40, 0.66, dry));
+			ground = mix(ground, source_light(planet_desert), smoothstep(0.62, 0.90, dry));
+			ground = mix(ground, source_light(planet_rock), smoothstep(0.10, 0.45, mountains) * 0.7);
 			ground *= 0.92 + large.r * 0.35 + finer.r * 0.45;
 			ground = mix(ground, vec3(0.92), max(cold, smoothstep(0.60, 0.80, mountains + finer.g * 0.25 + abs(m.y) * 0.12)));
 			relief = 0.35 + 1.4 * smoothstep(0.05, 0.6, kinds.b);
-			vec3 sea = mix(planet_water, planet_shallows, smoothstep(-0.045, 0.005, high) * 0.7);
+			vec3 sea = mix(source_light(planet_water), source_light(planet_shallows), smoothstep(-0.045, 0.005, high) * 0.7);
 			sea *= 1.0 + large.r * 0.2;
 			ground = mix(ground, mix(sea, vec3(0.85, 0.90, 0.94), cold), wet);
 			wet *= 1.0 - cold;
@@ -135,13 +137,13 @@ vec3 paint_planet(vec3 sky, vec3 ray, vec3 towards, vec3 to_sun) {
 		colour = mix(colour, white, max(thick * 0.97, veil));
 		// The air in front of it: blue, and nearly white where you look along the ground.
 		float through = 1.0 - exp(-0.05 / max(facing, 0.02));
-		vec3 air = mix(planet_blue, vec3(0.80, 0.91, 1.0), smoothstep(0.35, 0.03, facing)) * sunlight * 0.62;
+		vec3 air = mix(source_light(planet_blue), vec3(0.80, 0.91, 1.0), smoothstep(0.35, 0.03, facing)) * sunlight * 0.62;
 		sky = mix(sky, mix(colour, air, through), clamp((1.0 - near) / pixel + 0.5, 0.0, 1.0));
 	}
 	// The line of air over the horizon.
 	float over = max(near - 1.0, 0.0) / planet_air_height;
 	float glow = exp(-over) * clamp((near - 1.0) / pixel + 0.5, 0.0, 1.0);
 	float high_glow = exp(-over * 0.28 + min(middle, 0.0) * 8.0) * 0.22 * step(1.0, near);
-	vec3 low_air = mix(planet_blue, vec3(0.80, 0.91, 1.0), exp(-over * 0.9));
-	return sky * (1.0 - glow * 0.9) + (low_air * glow * 0.75 + planet_blue * planet_blue * high_glow) * sunlight;
+	vec3 low_air = mix(source_light(planet_blue), vec3(0.80, 0.91, 1.0), exp(-over * 0.9));
+	return sky * (1.0 - glow * 0.9) + (low_air * glow * 0.75 + source_light(planet_blue) * source_light(planet_blue) * high_glow) * sunlight;
 }

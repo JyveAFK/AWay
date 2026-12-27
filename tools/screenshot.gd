@@ -6,6 +6,7 @@ extends SceneTree
 ## degrees up and degrees turned (0 = down the Way, 180 = back to the start).
 ## "--width=90" renders a tube that many kilometres across, "--open" one without the end cap, and "--clouds=2000"
 ## clouds that many metres up. "--ring" renders the Ringworld instead, where 90 degrees turned looks ahead round it; with "--roof", its roof too.
+## "--light" gives the Compatibility renderer the desktop's light, as the web build has it.
 ## "--wheel" renders the wheel station, also with "--width=4" to 32, "--roof", and "--orbit" or "--orbit=400" for a low orbit, that
 ## many kilometres up ("--over=120,18" for where over the planet, in degrees). There, heights are above the river banks and along is metres across.
 
@@ -99,6 +100,8 @@ func _run() -> void:
 			way.get_node("Sky").orbit_start = Vector2(float(at[0]), float(at[1]))
 		elif a == "--open" and not is_ring and not is_wheel:
 			way.end_cap = false
+		elif a == "--light":
+			way.match_desktop_light = true
 		elif a.begins_with("--clouds="):
 			way.get_node("Clouds").cloud_height = float(a.trim_prefix("--clouds="))
 	root.add_child(scene)

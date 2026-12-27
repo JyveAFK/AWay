@@ -36,6 +36,12 @@ signal progress(done: int, total: int)
 ## 1 = haze builds up evenly from the camera, higher = clear nearby, then thicker.
 @export_range(0.5, 4.0) var haze_curve: float = 1.4
 @export var haze_color: Color = Color(0.62, 0.74, 0.86)
+## Only in the Compatibility renderer, which web pages and phones use: ON = colours, light and haze as Forward+ has them on the
+## desktop. OFF = darker and harsher, with less haze. The web build switches it on by itself (see demo/title.gd).
+@export var match_desktop_light: bool = false:
+	set(value):
+		match_desktop_light = value
+		push_look()
 ## How much further you see in tubes wider than 10 km: view_distance, haze_distance, the softness of the glow round
 ## the line and how far away clouds are drawn all grow with the width. 1 = as much as the width, so the far side
 ## looks as hazy as it does at 10 km. 0 = not at all: the same metres of haze in any tube. Distances up to it are
@@ -498,6 +504,7 @@ func push_look() -> void:
 		m.set_shader_parameter("haze_color", haze_color)
 		m.set_shader_parameter("haze_distance", haze_distance * get_look_scale())
 		m.set_shader_parameter("haze_curve", haze_curve)
+		m.set_shader_parameter("match_desktop", match_desktop_light)
 		m.set_shader_parameter("glow_softness", get_look_scale())
 		m.set_shader_parameter("view_distance", get_view_distance())
 		m.set_shader_parameter("line_gap", get_line_gap())

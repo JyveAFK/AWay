@@ -26,22 +26,22 @@ void vertex() {
 void fragment() {
 	vec3 up = to_hub(world_pos);
 	vec3 n = normalize(world_normal);
-	vec3 colour = rib_color;
+	vec3 colour = source_light(rib_color);
 	vec3 glow = vec3(0.0);
 	if (UV2.x >= 0.0) {
 		vec2 panel = vec2(UV.x / 64.0, UV2.x / 16.0);
 		float small = clamp(max(fwidth(panel.x), fwidth(panel.y)) * 2.0, 0.0, 1.0);
-		colour = panel_color * (1.0 + mix(random(floor(panel)) - 0.5, 0.0, small) * 0.12);
-		colour = mix(colour, seam_color, 0.55 * max(stripes(UV.x, 64.0, 0.8), stripes(UV2.x, 16.0, 0.5)));
-		colour = mix(foot_color * 0.9, colour, smoothstep(0.02, 0.10, UV2.x / wall_height));
+		colour = source_light(panel_color) * (1.0 + mix(random(floor(panel)) - 0.5, 0.0, small) * 0.12);
+		colour = mix(colour, source_light(seam_color), 0.55 * max(stripes(UV.x, 64.0, 0.8), stripes(UV2.x, 16.0, 0.5)));
+		colour = mix(source_light(foot_color) * 0.9, colour, smoothstep(0.02, 0.10, UV2.x / wall_height));
 		float share = UV2.x / wall_height;
 		float gallery = (1.0 - below(share, 0.72)) * below(share, 0.76);
-		glow = window_color * window_brightness * gallery * mix(0.15, 1.0, stripes(UV.x, 8.0, 5.0));
+		glow = source_light(window_color) * window_brightness * gallery * mix(0.15, 1.0, stripes(UV.x, 8.0, 5.0));
 		colour = mix(colour, vec3(0.12), gallery);
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = colour * (1.0 - haze);
-	EMISSION = glow * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(colour * (1.0 - haze));
+	EMISSION = scene_colour(glow * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

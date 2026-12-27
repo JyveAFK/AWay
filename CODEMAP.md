@@ -41,7 +41,8 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
   `model_placeholders.cfg` (for the Models dock); keep the two in step.
 - `WayLoadingScreen` sits beside the world, not under it. It asks the world, trees, towns and end cap how far they
   are (`get_load_progress()`, `is_loading()`), and until they are done it pauses the game and switches 3D off. Then it
-  shows one kind of thing at a time behind its cover, so that shaders compile a few at a time.
+  shows one kind of thing at a time behind its cover, so that shaders compile a few at a time. In Compatibility it first draws a tiny one of
+  everything (`_add_stand_ins()`), so that no shader is left to compile in play, and waits for steady frames.
 - The project opens on `demo/title.tscn`, which is small. Start puts up the loading screen (`standby`), loads
   `demo/demo.tscn`, sets the choices on it and calls `begin()`.
 - `WayOptions` (static) keeps the options and saves them. `WayOptionsPage` changes them, on the title page and in the Escape
@@ -106,6 +107,7 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_sound.gd` | Wind, centre line hum, lake water, the gates and the way through them: how loud, and from which side. | World (how near the light is, a wheel's river), settings (where the lakes are) |
 | `way_sound_maker.gd` | Makes the built-in loops at the start, those for gates only if there are any. Runs on worker threads. | Used by the sound |
 | `way_loading_screen.gd` | The picture, progress bar and what is being made, until the start is finished. Then it fades and removes itself. | World, trees, towns, end cap, clouds |
+| `way_timings.gd` | The `[Timing]` lines in the browser console: each loading step from Start or a gate, then long frames and a summary. | Told by the loading screen, `demo/title.gd`, `demo/world_opener.gd`, `demo/gate_travel.gd` |
 | `way_hash.gd` | Repeatable random numbers from a place. | Trees, towns, settings |
 | `way_pacer.gd` | Holds `target_fps` by slowing the builders. Copied from NoisyTerrain. | Used by the world |
 | `way_light.gd` | The glowing line, the glow's settings, and turning the scene's light. | World, `way_line.gdshader` |
@@ -153,6 +155,8 @@ Its light at the hub is `ring/way_ring_light.gd`.
 
 **`shaders/`**
 
+- `way_colour.gdshaderinc`: colours turned into light and back, for the Compatibility renderer with `match_desktop_light` on. Put `source_light()` round every
+  `source_color` uniform or texture, and `scene_colour()` round what goes into ALBEDO and EMISSION. Included by `way_light.gdshaderinc`.
 - `way_light.gdshaderinc`: light from the centre line, haze, glow, straight out from the line (`way_out()`), the gap for the city, where the ground paints far lakes in Compatibility (`water_painted()`), and the round shadow below the glider (`WayWorld.set_blob_shadow()`). Included by all the others.
 - `way_fields.gdshaderinc` (fields) and `way_tree_fade.gdshaderinc` (which trees show at a distance) are
   included by the ground too, so it paints what is too far away to be drawn.
@@ -194,6 +198,7 @@ again. It adds the Models dock to the editor.
 
 ## `demo/`
 
+- The web build's settings (sound off, lighter, the desktop's light) are on `title.gd`, group "Web build". They go into `WayOptions.starting`, which a player's own choices win from.
 - `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options.
 - `world_opener.gd` (`WayOpener`): opens a world behind a loading screen with the title page's choices. Used by the title page and the gates.
 - `gate_travel.gd` (`WayGateTravel`): what happens when you go through a gate, and which gate leads back.
@@ -251,13 +256,14 @@ again. It adds the Models dock to the editor.
 | `impostor_cache_test.gd` | Baked impostors kept on disk: the same ones come back, changes bake again, damaged files are not used. Needs a display |
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `gate_test.gd` | Gates: nothing changes while they are off; level, dry, clear ground, also in Halcyon; rings that stop the camera, the glider and the walker, and plinths to walk on; going through and back between all three worlds, coming out as you went in, flying, walking or gliding. pictures that are kept, and gates that stay unknown. `--only=land`, `solid`, `own`, `views` or `trip` |
+| `web_build_test.gd` | The web build's settings: off on the desktop by themselves, what On starts with, a player's choices winning, sounds only made once wanted, nothing left from preparing the shaders (that last with a display and `--rendering-method gl_compatibility`) |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
-The twenty-four tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-five tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs

@@ -36,12 +36,12 @@ void fragment() {
 		vec3 bent = ray + 0.35 * vec3(cloudy(ray * 3.0), cloudy(ray * 3.0 + 7.0), cloudy(ray * 3.0 + 13.0));
 		float veil = smoothstep(0.46, 0.82, layered(bent * 2.6 + 4.0));
 		float hue = smoothstep(0.35, 0.65, cloudy(bent * 1.7 + 21.0));
-		sky += mix(nebula_cool, nebula_warm, hue) * veil * nebula_brightness;
+		sky += mix(source_light(nebula_cool), source_light(nebula_warm), hue) * veil * nebula_brightness;
 	}
 	if (sun_size > 0.0) {
 		float off = length(cross(ray, planet_light)) / sun_size;
 		if (dot(ray, planet_light) > 0.0) {
-			sky += sun_color * (6.0 * smoothstep(1.1, 0.9, off) + 0.9 / (1.0 + off * off * 0.12) * smoothstep(40.0, 5.0, off));
+			sky += source_light(sun_color) * (6.0 * smoothstep(1.1, 0.9, off) + 0.9 / (1.0 + off * off * 0.12) * smoothstep(40.0, 5.0, off));
 		}
 	}
 	if (planet_size > 0.0) {
@@ -54,17 +54,17 @@ void fragment() {
 			vec3 n = normalize(side / planet_size - planet_direction * sqrt(max(1.0 - off * off, 0.0)));
 			float lit = smoothstep(-0.12, 0.35, dot(n, planet_light));
 			float ground = smoothstep(0.50, 0.55, layered(n * 2.3 + 30.0));
-			vec3 colour = mix(planet_sea, planet_land, ground);
-			colour = mix(colour, planet_cloud, smoothstep(0.50, 0.72, layered(n * vec3(3.0, 7.0, 3.0) + 60.0)));
+			vec3 colour = mix(source_light(planet_sea), source_light(planet_land), ground);
+			colour = mix(colour, source_light(planet_cloud), smoothstep(0.50, 0.72, layered(n * vec3(3.0, 7.0, 3.0) + 60.0)));
 			float rim = pow(clamp(off, 0.0, 1.0), 6.0);
-			colour = mix(colour, planet_air, rim * 0.7) * lit;
+			colour = mix(colour, source_light(planet_air), rim * 0.7) * lit;
 			sky = mix(sky, colour, disc);
-			sky += planet_air * (1.0 - disc) * smoothstep(1.12, 1.0, off) * 0.35 * smoothstep(-0.4, 0.5, dot(side / max(length(side), 1e-4), planet_light));
+			sky += source_light(planet_air) * (1.0 - disc) * smoothstep(1.12, 1.0, off) * 0.35 * smoothstep(-0.4, 0.5, dot(side / max(length(side), 1e-4), planet_light));
 		}
 	}
 	if (orbit_distance > 0.0) {
 		sky = paint_planet(sky, ray, planet_direction, planet_light);
 	}
 	float hidden = ring_sky(CAMERA_POSITION_WORLD, ray);
-	ALBEDO = sky * (1.0 - hidden) + ring_haze(hidden);
+	ALBEDO = scene_colour(sky * (1.0 - hidden) + ring_haze(hidden));
 }

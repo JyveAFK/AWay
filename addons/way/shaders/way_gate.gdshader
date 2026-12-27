@@ -21,8 +21,8 @@ void vertex() {
 void fragment() {
 	float glow = 1.0 - step(0.5, COLOR.a);
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = COLOR.rgb * (1.0 - glow) * blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (1.0 - haze);
-	EMISSION = rim_color * rim_glow * glow * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(COLOR.rgb * (1.0 - glow) * blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (1.0 - haze));
+	EMISSION = scene_colour(source_light(rim_color) * rim_glow * glow * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.1;
 }

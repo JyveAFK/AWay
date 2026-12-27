@@ -1,6 +1,8 @@
 // Light from the centre line, and the haze, shared by everything drawn in the Way.
 // WayWorld fills these in for every material given to WayWorld.add_material().
 
+#include "way_colour.gdshaderinc"
+
 uniform float way_radius = 5000.0;
 uniform float way_start = 0.0; // Scene z of the start of the Way.
 uniform float way_begins = 0.0; // Scene z where the light, clouds and water begin: the same, or endlessly far back without an end cap.
@@ -97,7 +99,7 @@ float ring_air(vec3 from, vec3 ray, float reach) {
 
 // The colour of a ring's haze: blue where it is thin, haze_color where it is thick.
 vec3 ring_haze(float amount) {
-	return haze_color * mix(thin_air_color, vec3(1.0), amount) * amount;
+	return source_light(haze_color) * mix(source_light(thin_air_color), vec3(1.0), amount) * amount;
 }
 
 // How much of the stars the air hides, looking up at the sky from inside a ring.
@@ -162,7 +164,7 @@ vec3 haze_glow(vec3 world, vec3 camera) {
 		float beside = atan(a * to * q, q * q + b * (a * to + b)) - atan(a * from * q, q * q + b * (a * from + b));
 		glow -= line_gap.w * beside / q;
 	}
-	return line_color * glow * glow_strength * way_radius * 0.05;
+	return source_light(line_color) * glow * glow_strength * way_radius * 0.05;
 }
 
 // The haze colour at a point with its glow, to add on top of a colour already dimmed by (1 - haze_amount).
@@ -170,7 +172,7 @@ vec3 haze_light(vec3 world, vec3 camera, float amount) {
 	if (ring_half > 0.0) {
 		return ring_haze(amount);
 	}
-	return haze_color * amount + haze_glow(world, camera);
+	return source_light(haze_color) * amount + haze_glow(world, camera);
 }
 
 // What the round shadow leaves of the light at a point, on a surface facing this way in the scene:

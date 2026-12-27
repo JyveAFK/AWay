@@ -24,11 +24,11 @@ void fragment() {
 	float n_mid = texture(detail_noise, p / 1500.0).r;
 	float n_big = texture(detail_noise, p / 7000.0).r;
 	float band = 0.5 + 0.5 * sin((p.y + p.x * 0.18 + n_big * 700.0 + n_mid * 120.0) / band_width * TAU);
-	vec3 colour = mix(rock_color, band_color, smoothstep(0.1, 0.9, band) * 0.6) * (0.5 + 0.6 * n_fine + 0.4 * n_mid);
+	vec3 colour = mix(source_light(rock_color), source_light(band_color), smoothstep(0.1, 0.9, band) * 0.6) * (0.5 + 0.6 * n_fine + 0.4 * n_mid);
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = colour * (1.0 - haze);
-	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(colour * (1.0 - haze));
+	EMISSION = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(world_normal), 0.0)).xyz);

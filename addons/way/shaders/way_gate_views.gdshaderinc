@@ -26,7 +26,7 @@ vec3 gate_view(sampler2D views, vec3 to, float spread) {
 
 // Godot's filmic curve, backwards. white = tonemap_white of the scene's environment.
 vec3 gate_light(vec3 shown, float white) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY // Its shaders read and write a screen's colours, and only the curve works in light.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY // Its shaders read a screen's colours.
 	shown = mix(pow((shown + 0.055) / 1.055, vec3(2.4)), shown / 12.92, lessThan(shown, vec3(0.04045)));
 #endif
 	const float ka = 0.88;
@@ -40,9 +40,5 @@ vec3 gate_light(vec3 shown, float white) {
 	vec3 a = ka * (1.0 - y);
 	vec3 b = kb * (kc - y);
 	vec3 c = kd * (ke - y * kf);
-	vec3 light = max((-b + sqrt(max(b * b - 4.0 * a * c, 0.0))) / (2.0 * a), vec3(0.0));
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	light = mix(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, light * 12.92, lessThan(light, vec3(0.0031308)));
-#endif
-	return light;
+	return max((-b + sqrt(max(b * b - 4.0 * a * c, 0.0))) / (2.0 * a), vec3(0.0));
 }
