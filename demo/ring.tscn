@@ -68,6 +68,7 @@ script = ExtResource("8_tf0w4")
 [node name="Clouds" type="Node3D" parent="Way" unique_id=213846344]
 script = ExtResource("9_h1kqb")
 variety = 0.7
+draw_distance = 15000.0
 paint_far = true
 drift = 0.0
 spin = 8.0

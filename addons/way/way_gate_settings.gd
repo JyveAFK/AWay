@@ -6,7 +6,7 @@ extends Resource
 ## OFF = no gates: nothing is made, loaded or levelled for them.
 @export var enabled: bool = false
 ## Metres across the opening. The smallest Halcyon has no room for more than 242.
-@export_range(100.0, 500.0, 10.0) var opening: float = 300.0
+@export_range(10.0, 500.0, 1.0) var opening: float = 30.0
 ## About how many metres apart they are along the Way. On the Ringworld they come in pairs, four times this apart. Halcyon always has two.
 @export_range(10000.0, 200000.0, 1000.0) var spacing: float = 25000.0
 ## Show the other world in the opening of a gate that you have come out of, as it was when you left it. OFF = every gate has the swirl of light, and no pictures are taken.
@@ -17,7 +17,7 @@ extends Resource
 @export var solid: bool = true
 ## The fewest seconds that going from one world to the other takes. It takes longer if the world is not ready by then.
 @export_range(1.0, 20.0, 0.5) var trip_time: float = 3.0
-## Your own gate instead of the built-in ring (or of the one for "gate" in the Models dock), without anything in the opening. Its meshes are made solid, unless it has bodies of its own. Its origin is the middle of the opening, Y is up and the opening faces along Z.
+## Your own gate instead of the built-in one, addons/way/gate/way_gate.tscn (or of the one for "gate" in the Models dock), without anything in the opening. Its meshes are made solid, unless it has bodies of its own. Its origin is the middle of the opening, Y is up and the opening faces along Z.
 ## 1 unit = 1 metre. The ground is 0.47 of the opening below the origin. The script on its root can have any of these functions, which are called for each gate:
 ## fit_gate(opening: float) with the metres across; set_destination(world: StringName, color: Color) with "way", "ring" or "wheel" and the rim colour below;
 ## going_in(ahead: bool) as someone goes into it, and coming_out(ahead: bool) as someone comes out of it. ahead = towards its -Z.

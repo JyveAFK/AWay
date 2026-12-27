@@ -54,6 +54,7 @@ func _init() -> void:
 
 	var clouds: WayClouds = WayClouds.new()
 	clouds.name = "Clouds"
+	clouds.draw_distance = 15000.0
 	clouds.paint_far = true
 	clouds.variety = 0.7
 	clouds.drift = 0.0 # Round the ring, not from wall to wall.

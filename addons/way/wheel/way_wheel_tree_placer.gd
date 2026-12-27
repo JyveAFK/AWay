@@ -69,7 +69,7 @@ func plant_rows(s: WayWheelSettings, key: Vector3i, fit: float, plans: Dictionar
 					var at: Vector2 = Vector2(texture + tree.x, (float(j) + 0.5) * SPOT - grounds[k] + tree.y)
 					if at.y < WayWheelPlan.PATH + 1.0 or at.y > wide - 2.5 or plan.is_taken(frame, side, k, at, 2.0):
 						continue
-					if k == 0 and from_gate < INF and Vector2(from_gate, profile.starts[side][k] + at.y).length() < s.get_gate_room() + 6.0: # On a gate's plinth.
+					if k == 0 and from_gate < INF and Vector2(from_gate, (profile.starts[side][k] + at.y) * (1.0 if side == 1 else -1.0) - s.get_gate_across()).length() < s.get_gate_room() + 6.0: # On a gate's plinth.
 						continue
 					var kind: int = _choose_kind(s, region, i, which)
 					var off: float = (profile.starts[side][k] + at.y) * (1.0 if side == 1 else -1.0)

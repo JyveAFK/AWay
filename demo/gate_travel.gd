@@ -152,7 +152,7 @@ func _go(number: int, ahead: bool) -> void:
 	_leave(way, camera, trip, opener, {&"way": way_scene, &"ring": ring_scene, &"wheel": wheel_scene}[trip.to], choices, arrive)
 
 
-## The rush in the tunnel: it swells as the light closes, and dies away as it opens.
+## The hum in the tunnel: it swells as the light closes, and dies away as it opens.
 func _add_sound(loading: WayLoadingScreen) -> void:
 	var player: AudioStreamPlayer = way.sound.make_trip_player() if way.sound != null else null
 	if player == null:
@@ -162,9 +162,7 @@ func _add_sound(loading: WayLoadingScreen) -> void:
 	var loud: float = way.sound.trip_db
 	player.create_tween().tween_property(player, ^"volume_db", loud, WayLoadingScreen.CLOSE_TIME).from(loud - 40.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	loading.finished.connect(func() -> void:
-		var out: Tween = player.create_tween().set_parallel()
-		out.tween_property(player, ^"volume_db", loud - 40.0, WayLoadingScreen.OPEN_TIME)
-		out.tween_property(player, ^"pitch_scale", 1.5, WayLoadingScreen.OPEN_TIME))
+		player.create_tween().tween_property(player, ^"volume_db", loud - 40.0, WayLoadingScreen.OPEN_TIME))
 
 
 func _find_trip(number: int, ahead: bool) -> Trip:
@@ -232,14 +230,14 @@ static func _arrive(scene: Node, trip: Trip) -> void:
 	# The opening may be smaller there. You come out above the plinth, which is not under water or ground as other places may be.
 	var smaller: float = minf(gates.get_opening() / trip.opening, 1.0)
 	var at: Vector3 = Vector3(trip.at.x * smaller, trip.at.y * smaller, trip.at.z)
-	var deck: float = -gates.get_opening() * 0.5 * WayGates.SUNK + WayGateModel.DECK
+	var deck: float = -gates.get_opening() * 0.5 * WayGates.SUNK + WayGateModel.get_deck(gates.get_opening())
 	var place: Transform3D = gates.get_gate_transform(number)
 	eye.global_transform = (place * Transform3D(trip.view.basis, Vector3(at.x, maxf(at.y, deck + 5.0), at.z))).orthonormalized()
 	eye.speed = trip.speed
 	eye.feet_to_wall = trip.levelled
 	match trip.going:
 		Going.WALKING:
-			var up: float = trip.at.y + trip.opening * 0.5 * WayGates.SUNK - WayGateModel.DECK # In the middle of a jump, perhaps.
+			var up: float = trip.at.y + trip.opening * 0.5 * WayGates.SUNK - WayGateModel.get_deck(trip.opening) # In the middle of a jump, perhaps.
 			at.y = deck + maxf(up, 0.05) + at.z * at.z * 0.5 / there.get_radius() # (In Halcyon the plinth rises.)
 			eye.go_on_walking(place * at, place.basis * trip.velocity)
 		Going.GLIDING:

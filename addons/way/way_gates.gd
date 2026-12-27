@@ -31,21 +31,22 @@ var views: WayGateViews
 const _MADE_FOR: float = 300.0 # Metres across the opening that a gate for the Models dock is made for.
 const SUNK: float = 0.94 ## The ground is this share of the opening's radius below its middle.
 const _SHADERS: String = "res://addons/way/shaders/"
-const _SHOWN: float = 60000.0 # Metres. Further off they are too small to see.
+const _SHOWN: float = 200.0 # Times the opening. Further off they are too small to see.
+const _BUILT_IN: String = "res://addons/way/gate/way_gate.tscn"
+const _NOT_SOLID: StringName = &"not_solid" # The group of a gate's meshes that you go through.
 const _JUMP: float = 1000.0 # Metres in one frame that are not flying but being put somewhere else.
-const _KNOWN: Vector2 = Vector2(10000.0, 12000.0) # Metres away at which a gate's picture is loaded, and dropped again. (The shader shows it from 9000.)
+const _KNOWN: Vector2 = Vector2(33.0, 40.0) # Times the opening away at which a gate's picture is loaded, and dropped again.
+const _VIEWED: Vector2 = Vector2(15.0, 30.0) # The same, for where it is all there, and where there is only the swirl.
 const _FADE: float = 0.6 # Seconds in which it takes the swirl's place.
 const _LAYER: int = 1 << 31 # Of the solid gates only, for what flies through all else that is solid.
 
 var _way: WayWorld
 var _gates: Dictionary[int, Node3D] = {}
-var _frame: Mesh
 var _disc: Mesh
 var _pictures: Dictionary[int, Texture2D] = {} # Of the gates near by.
-var _frame_materials: Dictionary[StringName, ShaderMaterial] = {}
+var _rim_materials: Dictionary[StringName, ShaderMaterial] = {} # By the world they lead to and what they were made from.
 var _view_materials: Dictionary[int, ShaderMaterial] = {} # Each gate shown has its own,
 var _spare_views: Array[ShaderMaterial] = [] # and these are left over from gates that are gone.
-var _is_own: bool = false # The gates are your own model.
 var _models: WayModels = WayModels.new() # What a gate from the Models dock is drawn with.
 var _own_materials: Dictionary[ShaderMaterial, bool] = {}
 var _solid: Array[ConcavePolygonShape3D] = [] # Empty = you go through them. Shared by all the gates.
@@ -60,7 +61,7 @@ func make_plan() -> WayGatePlan:
 		return null
 	var plan: WayGatePlan = WayGatePlan.new()
 	plan.spacing = maxf(settings.spacing, 10000.0)
-	plan.opening = (get_parent() as WayWorld).settings.fit_gate(clampf(settings.opening, 100.0, 500.0))
+	plan.opening = (get_parent() as WayWorld).settings.fit_gate(clampf(settings.opening, 10.0, 500.0))
 	return plan
 
 
@@ -73,26 +74,7 @@ func _ready() -> void:
 		return
 	_way.gates = self
 	process_priority = 1 # After the camera and the world have moved.
-	var radius: float = get_opening() * 0.5
-	_disc = WayGateModel.make_disc(radius)
-	var bend: Vector2 = Vector2(1.0 / _way.get_radius(), 0.0)
-	var deep: float = 20.0
-	if absf(_way.ahead_at(0.0).z) < 0.5: # It faces round the world, not along it.
-		bend = Vector2(0.0, bend.x)
-	if _way is WayWheel: # Level enough, and the river goes on below.
-		deep = 1.2
-	_is_own = settings.gate_scene != null or ModelOverride.has_override("gate")
-	if not _is_own:
-		_frame = WayGateModel.make_frame(radius, bend, deep)
-	if settings.solid and not _is_own:
-		_make_solid([WayGateModel.make_frame(radius, bend, deep, false).get_faces()])
-	for there: StringName in leads_to:
-		var stone: ShaderMaterial = ShaderMaterial.new()
-		stone.shader = load(_SHADERS + "way_gate.gdshader")
-		stone.set_shader_parameter("rim_color", settings.color_of(there))
-		stone.set_shader_parameter("in_wheel", _way is WayWheel)
-		_way.add_material(stone)
-		_frame_materials[there] = stone
+	_disc = WayGateModel.make_disc(get_opening() * 0.5)
 	_way.origin_shifted.connect(func(_offset: Vector3) -> void: _place())
 	# Now, not with the first frame, so that a loading screen sees them.
 	_show_near(_way.settings.gate_near(0.0, 0.0))
@@ -106,6 +88,12 @@ func _exit_tree() -> void:
 ## Metres across the opening.
 func get_opening() -> float:
 	return _way.settings.gates.opening
+
+
+## 1 / metres from the ground to the centre line, along a gate's X and Z: how the land under it bends.
+func get_bend() -> Vector2:
+	var bend: float = 1.0 / _way.get_radius()
+	return Vector2(0.0, bend) if absf(_way.ahead_at(0.0).z) < 0.5 else Vector2(bend, 0.0) # In a ring it faces round the world, not along it.
 
 
 ## The world that a gate leads to.
@@ -147,9 +135,9 @@ func _show_openings(on: bool) -> void:
 func _show_pictures(p: Vector3, delta: float) -> void:
 	for n: int in _gates:
 		var away: float = _gates[n].global_position.distance_to(p)
-		if _pictures.has(n) and away > _KNOWN.y:
+		if _pictures.has(n) and away > _KNOWN.y * get_opening():
 			_drop_picture(n)
-		elif views != null and settings.view_through and not _pictures.has(n) and away < _KNOWN.x:
+		elif views != null and settings.view_through and not _pictures.has(n) and away < _KNOWN.x * get_opening():
 			var picture: Image = views.fetch(n, where_to(n), settings.picture_size)
 			if picture != null:
 				_pictures[n] = ImageTexture.create_from_image(picture)
@@ -208,7 +196,7 @@ func _process(delta: float) -> void:
 func _show_near(number: int) -> void:
 	var count: int = _way.settings.gate_count()
 	var apart: float = _way.settings.gates.spacing if count == 0 else PI * _way.settings.width / float(count)
-	var each_way: int = ceili(_SHOWN / apart)
+	var each_way: int = ceili(_SHOWN * get_opening() / apart)
 	var wanted: Dictionary[int, bool] = {}
 	for i: int in range(-each_way, each_way + 1):
 		wanted[fit_number(number + i)] = true
@@ -235,24 +223,22 @@ func _make_gate(number: int, place: Transform3D) -> Node3D:
 	var gate: Node3D = Node3D.new()
 	gate.transform = place
 	add_child(gate)
-	var own: Node = _make_own() if _is_own else null
-	if own != null:
-		gate.add_child(own)
-		if own.has_method(&"fit_gate"):
-			own.call(&"fit_gate", get_opening())
-		if own.has_method(&"set_destination"):
-			own.call(&"set_destination", there, settings.color_of(there))
-		var bodies: Array[Node] = own.find_children("*", "PhysicsBody3D", true, false)
-		if own is PhysicsBody3D:
-			bodies.append(own)
-		for body: PhysicsBody3D in bodies: # The camera has to find them too: see stop_move().
-			if settings.solid and body.collision_layer != 0:
-				body.collision_layer |= _LAYER
-				_has_bodies = true
-		if settings.solid and _solid.is_empty() and bodies.is_empty():
-			_make_solid(_find_faces(own, Transform3D.IDENTITY))
-	else:
-		gate.add_child(_make_part(_frame, _frame_materials[there]))
+	var own: Node = _make_own()
+	gate.add_child(own)
+	if own.has_method(&"fit_gate"):
+		own.call(&"fit_gate", get_opening())
+	if own.has_method(&"set_destination"):
+		own.call(&"set_destination", there, settings.color_of(there))
+	_light_rims(own, there)
+	var bodies: Array[Node] = own.find_children("*", "PhysicsBody3D", true, false)
+	if own is PhysicsBody3D:
+		bodies.append(own)
+	for body: PhysicsBody3D in bodies: # The camera has to find them too: see stop_move().
+		if settings.solid and body.collision_layer != 0:
+			body.collision_layer |= _LAYER
+			_has_bodies = true
+	if settings.solid and _solid.is_empty() and bodies.is_empty():
+		_make_solid(_find_faces(own, Transform3D.IDENTITY))
 	if not _solid.is_empty():
 		gate.add_child(_make_body())
 	var opening: MeshInstance3D = _make_part(_disc, _make_view(number))
@@ -261,10 +247,12 @@ func _make_gate(number: int, place: Transform3D) -> Node3D:
 	return gate
 
 
-## The gate of your own from the settings, or else the one from the Models dock, which gets this world's light and haze, as all of those do.
+## The gate of your own from the settings, or else the one from the Models dock, which gets this world's light and haze, as all of those do, or else the built-in one.
 func _make_own() -> Node:
 	if settings.gate_scene != null:
 		return settings.gate_scene.instantiate()
+	if not ModelOverride.has_override("gate"):
+		return (load(_BUILT_IN) as PackedScene).instantiate()
 	var own: Node3D = ModelOverride.instantiate_override("gate")
 	if own == null: # It does not load after all.
 		return Node3D.new()
@@ -278,6 +266,38 @@ func _make_own() -> Node:
 	return own
 
 
+## Whatever is drawn with way_gate.gdshader, as the built-in gate is, gets the rim colour of where the gate leads, and this world's light and haze.
+func _light_rims(own: Node, there: StringName) -> void:
+	var parts: Array[Node] = own.find_children("*", "MeshInstance3D", true, false)
+	if own is MeshInstance3D:
+		parts.append(own)
+	for part: MeshInstance3D in parts:
+		if _is_rim(part.material_override):
+			part.material_override = _get_rim(part.material_override, there)
+		for i: int in part.mesh.get_surface_count() if part.mesh != null else 0:
+			var material: Material = part.get_surface_override_material(i)
+			if material == null:
+				material = part.mesh.surface_get_material(i)
+			if _is_rim(material):
+				part.set_surface_override_material(i, _get_rim(material, there))
+
+
+static func _is_rim(material: Material) -> bool:
+	return material is ShaderMaterial and (material as ShaderMaterial).shader != null and (material as ShaderMaterial).shader.resource_path == _SHADERS + "way_gate.gdshader"
+
+
+## Made once for each world that gates lead to.
+func _get_rim(from: ShaderMaterial, there: StringName) -> ShaderMaterial:
+	var name_of_it: StringName = "%s %d" % [there, from.get_instance_id()]
+	if not _rim_materials.has(name_of_it):
+		var rim: ShaderMaterial = from.duplicate()
+		rim.set_shader_parameter("rim_color", settings.color_of(there))
+		rim.set_shader_parameter("in_wheel", _way is WayWheel)
+		_way.add_material(rim)
+		_rim_materials[name_of_it] = rim
+	return _rim_materials[name_of_it]
+
+
 func _make_view(number: int) -> ShaderMaterial:
 	var shown: ShaderMaterial
 	if _spare_views.is_empty():
@@ -285,6 +305,8 @@ func _make_view(number: int) -> ShaderMaterial:
 		shown.shader = load(_SHADERS + "way_gate_view.gdshader")
 		shown.set_shader_parameter("radius", get_opening() * 0.5)
 		shown.set_shader_parameter("known", 0.0)
+		shown.set_shader_parameter("view_from", get_opening() * _VIEWED.x)
+		shown.set_shader_parameter("view_to", get_opening() * _VIEWED.y)
 		_way.add_material(shown)
 	else:
 		shown = _spare_views.pop_back()
@@ -293,9 +315,9 @@ func _make_view(number: int) -> ShaderMaterial:
 	return shown
 
 
-## Tells a gate of your own that someone is &"going_in", or is &"coming_out" of it, by calling its function of that name if it has one.
+## Tells a gate that someone is &"going_in", or is &"coming_out" of it, by calling its function of that name if it has one.
 func tell(number: int, what: StringName, ahead: bool) -> void:
-	if not _is_own or not _gates.has(number):
+	if not _gates.has(number):
 		return
 	var own: Node = _gates[number].get_child(0)
 	if what == &"going_in":
@@ -314,12 +336,12 @@ func _make_solid(parts: Array[PackedVector3Array]) -> void:
 		_solid.append(shape)
 
 
-## The triangles of every mesh in a gate of your own, as seen from the gate.
+## The triangles of every mesh in a gate, as seen from the gate, but not of those in the group "not_solid".
 static func _find_faces(node: Node, place: Transform3D) -> Array[PackedVector3Array]:
 	var found: Array[PackedVector3Array] = []
 	if node is Node3D:
 		place *= (node as Node3D).transform
-	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null and not node.is_in_group(_NOT_SOLID):
 		found.append(place * (node as MeshInstance3D).mesh.get_faces())
 	for child: Node in node.get_children():
 		found.append_array(_find_faces(child, place))

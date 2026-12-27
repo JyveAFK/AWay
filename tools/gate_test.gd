@@ -34,13 +34,15 @@ func _run() -> void:
 		_test_land("the Way", load("res://demo/way_settings.tres"), 10000.0)
 		_test_land("the Way at 90 km", load("res://demo/way_settings.tres"), 90000.0)
 		_test_land("the Way with another seed", load("res://demo/way_settings.tres"), 10000.0, 7)
+		_test_land("the Way with large gates", load("res://demo/way_settings.tres"), 10000.0, 1, 300.0)
 		_test_land("the Ringworld", load("res://demo/ring_settings.tres"), 0.0)
-		for width: float in [4000.0, 8000.0, 32000.0]:
-			_test_wheel(width)
+		for width: float in [4000.0, 8000.0, 16000.0, 32000.0]:
+			for opening: float in [30.0, 300.0]:
+				_test_wheel(width, opening)
 	if only == "" or only == "solid":
-		await _test_solid("demo")
-		await _test_solid("ring")
-		await _test_solid("wheel")
+		for called: String in ["demo", "ring", "wheel"]:
+			for opening: float in [30.0, 300.0]:
+				await _test_solid(called, opening)
 	if only == "" or only == "own":
 		await _test_own()
 	if only == "" or only == "views":
@@ -85,6 +87,8 @@ func _press_m() -> void:
 	event.keycode = KEY_M
 	event.pressed = true
 	root.push_input(event)
+	for i: int in 2: # Drawn frames: on a slow machine there are several physics frames to each.
+		await process_frame
 
 
 func _test_compass() -> void:
@@ -103,17 +107,14 @@ func _test_compass() -> void:
 			var camera: Camera3D = scene.get_node("FlyCamera")
 			camera.set_process(false)
 			await process_frame
-			_press_m()
-			await _tick(2)
+			await _press_m()
 			_check(compass.visible == on, "%s: M shows the compass %s" % [called, "" if on else "nowhere without gates"])
 			if on:
 				await _check_compass(called, scene.get_node("Way"), camera, compass)
-				_press_m()
-				await _tick(2)
+				await _press_m()
 				_check(not compass.visible, "%s: M hides it" % called)
 				scene.get_node("Way").gates.compass = false
-				_press_m()
-				await _tick(2)
+				await _press_m()
 				_check(not compass.visible and not WayGateCompass.open, "%s: with compass off there is none" % called)
 			current_scene = null
 			scene.free()
@@ -226,7 +227,7 @@ func _test_off() -> void:
 	await process_frame
 
 
-func _test_land(called: String, shared: WaySettings, width: float, with_seed: int = 1) -> void:
+func _test_land(called: String, shared: WaySettings, width: float, with_seed: int = 1, opening: float = 30.0) -> void:
 	var s: WaySettings = shared.duplicate()
 	if width > 0.0:
 		s.width = width
@@ -234,6 +235,7 @@ func _test_land(called: String, shared: WaySettings, width: float, with_seed: in
 	var before: WaySettings = s.duplicate()
 	before.prepare()
 	s.gates = WayGatePlan.new()
+	s.gates.opening = opening
 	s.prepare()
 	var level: bool = true
 	var dry: bool = true
@@ -250,6 +252,7 @@ func _test_land(called: String, shared: WaySettings, width: float, with_seed: in
 		longest = maxi(longest, Time.get_ticks_usec() - began)
 		var other: WaySettings = s.duplicate() # Worked out afresh, it is the same.
 		other.gates = WayGatePlan.new()
+		other.gates.opening = opening
 		other.prepare()
 		var again: WayTown = other.gates.find(number, other)
 		same = same and again.around == gate.around and again.along == gate.along and again.height == gate.height
@@ -257,7 +260,7 @@ func _test_land(called: String, shared: WaySettings, width: float, with_seed: in
 		near = near and s.town_on(gate.site) == gate and Vector2(fposmod(gate.around - home.x + 5000.0, PI * s.width) - 5000.0, gate.along - home.y).length() < 2500.0
 		near = near and s.gate_near(gate.around, gate.along) == number
 		for k: int in 24:
-			var out: Vector2 = Vector2.from_angle(TAU * float(k) / 24.0) * 232.0 * (1.0 if k % 2 == 0 else 0.5)
+			var out: Vector2 = Vector2.from_angle(TAU * float(k) / 24.0) * gate.radius * 0.91 * (1.0 if k % 2 == 0 else 0.5)
 			var h: float = s.height((gate.around + out.x) / s.radius(), gate.along + out.y)
 			level = level and absf(h - gate.height) < 0.5
 			dry = dry and s.above_water(h) > 3.0
@@ -271,7 +274,7 @@ func _test_land(called: String, shared: WaySettings, width: float, with_seed: in
 				for buffer: PackedFloat32Array in trees.place(s, Vector3i(trees.max_lod, i, j), 4, PackedFloat32Array(), true):
 					for t: int in range(0, buffer.size(), trees.stride):
 						var place: Vector2 = Vector2((float(i) + 0.5) * size + buffer[t + 3] - gate.around, float(j) * size + buffer[t + 11] - gate.along)
-						clear = clear and place.length() > 232.0
+						clear = clear and place.length() > gate.radius * 0.91
 	var untouched: bool = true
 	for k: int in 200: # Away from gates the land is as it was.
 		var angle: float = TAU * float(k) / 200.0
@@ -285,29 +288,32 @@ func _test_land(called: String, shared: WaySettings, width: float, with_seed: in
 
 
 ## In Halcyon the ground is level and dry on both sides of the river, with nothing on it, and nothing changes further away.
-func _test_wheel(width: float) -> void:
+func _test_wheel(width: float, opening: float) -> void:
 	var s: WayWheelSettings = load("res://demo/wheel_settings.tres").duplicate()
 	s.width = width
 	var before: WayWheelSettings = s.duplicate()
 	before.prepare()
 	s.gates = WayGatePlan.new()
-	s.gates.opening = s.fit_gate(300.0)
+	s.gates.opening = s.fit_gate(opening)
 	s.prepare()
 	var level: bool = true
 	var clear: bool = true
 	var fits: bool = true
+	var dry: bool = true
+	var half: float = s.gates.opening * 0.5 * WayGatePlan.ROOM
 	for number: int in 2:
 		var gate: WayTown = s.gates.find(number, s)
-		fits = fits and s.gate_near(gate.around, 0.0) == number and s.gates.opening * 0.5 * WayGatePlan.ROOM < s.get_foot()
+		fits = fits and s.gate_near(gate.around, 0.0) == number and gate.along + half < s.get_foot()
 		for k: int in 48:
 			for share: float in [0.3, 0.6, 0.9, 0.99]:
-				var out: Vector2 = Vector2.from_angle(TAU * float(k) / 48.0) * s.get_gate_room() * share
+				var out: Vector2 = Vector2.from_angle(TAU * float(k) / 48.0) * half * share + Vector2(0.0, gate.along)
 				var profile: WayWheelProfile = WayWheelProfile.new(s, gate.around + out.x)
+				dry = dry and (absf(out.y) > profile.river + 1.0 or gate.along == 0.0)
 				level = level and (absf(out.y) < profile.river or absf(profile.height_at(out.y)) < 0.01)
 		for area: int in WayWheelPlan.count_areas(s, 1.0):
 			for item: WayWheelPlan.Item in WayWheelPlan.build(s, area, 1.0).items:
 				var off: float = angle_difference(item.around / s.radius(), gate.around / s.radius()) * s.radius()
-				clear = clear and Vector2(off, item.across).length() > s.get_gate_room() + 5.0
+				clear = clear and Vector2(off, item.across - gate.along).length() > half + 5.0
 	var untouched: bool = true
 	var tidy: bool = true
 	for k: int in 400:
@@ -318,8 +324,9 @@ func _test_wheel(width: float) -> void:
 				untouched = untouched and profile.starts[side] == WayWheelProfile.new(before, around).starts[side]
 			for i: int in profile.starts[side].size():
 				tidy = tidy and profile.ends[side][i] > profile.starts[side][i] and (i == 0 or profile.starts[side][i] > profile.ends[side][i - 1]) and profile.ends[side][i] <= s.get_foot() + 0.01
-	var called: String = "Halcyon at %d km" % roundi(width / 1000.0)
-	_check(fits, "%s: there is room for its gates, %d m across" % [called, roundi(s.gates.opening)])
+	var called: String = "Halcyon at %d km, gates of %d m" % [roundi(width / 1000.0), roundi(s.gates.opening)]
+	_check(fits, "%s: there is room for them" % called)
+	_check(dry and (opening > 100.0 or s.get_gate_across() > 0.0), "%s: %s the river" % [called, "beside" if s.get_gate_across() > 0.0 else "astride"])
 	_check(level, "%s: the ground is level under them" % called)
 	_check(clear, "%s: no houses or bridges there" % called)
 	_check(tidy, "%s: the terraces behind them are in order" % called)
@@ -395,6 +402,7 @@ func coming_out(ahead: bool) -> void: note(["out", ahead, get_parent().transform
 
 func _test_own() -> void:
 	_gates.enabled = true
+	_gates.opening = 300.0
 	for with_body: bool in [false, true]:
 		var called: String = "your own gate, solid by %s" % ("its bodies" if with_body else "its meshes")
 		_gates.gate_scene = _make_own(with_body)
@@ -433,6 +441,22 @@ func _test_own() -> void:
 		current_scene = null
 		scene.free()
 	_gates.gate_scene = null
+	_gates.opening = 30.0
+	# The built-in scene, here and in another world.
+	for called: String in ["demo", "wheel"]:
+		var scene: Node = load("res://demo/%s.tscn" % called).instantiate()
+		scene.get_node("Loading").free()
+		root.add_child(scene)
+		var way: WayWorld = scene.get_node("Way")
+		var own: Node3D = way.gates._gates[0].get_child(0)
+		var lit: bool = true
+		for part: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
+			var rim: ShaderMaterial = part.material_override
+			lit = lit and rim in way.get_materials() and rim.get_shader_parameter("rim_color") == _gates.color_of(way.gates.where_to(0)) and rim.get_shader_parameter("in_wheel") == (called == "wheel")
+		_check(own.scene_file_path.ends_with("way_gate.tscn") and is_equal_approx(own.scale.x, 1.0) and own.get_child_count() == 3, "%s: without one, the built-in scene stands there" % called)
+		_check(lit, "%s: with the world's light, and the colour of where it leads" % called)
+		_check(way.gates._solid.size() == 2, "%s: the ring and plinth are solid, the lights are not" % called)
+		scene.free()
 	_gates.enabled = false
 	WayOptions.last_start = {}
 	await process_frame
@@ -446,8 +470,9 @@ func _tick(count: int) -> void:
 		await physics_frame
 
 
-func _test_solid(called: String) -> void:
+func _test_solid(called: String, opening: float) -> void:
 	_gates.enabled = true
+	_gates.opening = opening
 	WayOptions.last_start = {}
 	var scene: Node = load("res://demo/%s.tscn" % called).instantiate()
 	for child: String in ["Loading", "Autoplay", "GateTravel"]:
@@ -460,6 +485,7 @@ func _test_solid(called: String) -> void:
 	var camera: Camera3D = scene.get_node("FlyCamera")
 	var walker: CharacterBody3D = camera.walker
 	var glider: CharacterBody3D = camera.glider
+	called = "%s, %d m" % [called, roundi(opening)]
 	var place: Transform3D = gates.get_gate_transform(0)
 	camera.global_transform = place * Transform3D(Basis.IDENTITY, Vector3(0.0, 20.0, 100.0))
 	await _tick(4)
@@ -470,12 +496,13 @@ func _test_solid(called: String) -> void:
 		var p: Vector3 = Vector3(0.0, r * 1.15, 40.0)
 		for i: int in ceili(100.0 / speed) + 2:
 			p = place.affine_inverse() * gates.stop_move(place * p, place * (p + Vector3(0.0, 0.0, -speed)), 3.0)
-		_check(p.z > r * 0.1 or absf(p.y - r * 1.15) > r * 0.1, "%s: the camera does not fly through the ring at %d m a frame (%s)" % [called, roundi(speed), p])
+		_check(p.z > r * 0.1 or Vector2(p.x, p.y - r * 1.15).length() > r * 0.1, "%s: the camera does not fly through the ring at %d m a frame (%s)" % [called, roundi(speed), p])
 	var free: Vector3 = place * Vector3(10.0, 0.0, -300.0)
 	_check(gates.stop_move(place * Vector3(10.0, 0.0, 300.0), free, 3.0) == free, "%s: it does fly through the opening" % called)
 	# Walking up the side of the plinth, onto it and through.
 	gates.entered.connect(func(_number: int, _ahead: bool) -> void: walker.set_meta(&"through", true))
-	camera.global_transform = place * Transform3D(Basis.IDENTITY, Vector3(55.0, -r * WayGates.SUNK + 12.0, r * 1.75))
+	camera.global_transform = place * Transform3D(Basis.IDENTITY, Vector3(r * 0.36, -r * WayGates.SUNK + 12.0, r * 1.75))
+	gates._last = Vector3.INF # Put there, not flown.
 	camera.set_walking(true)
 	walker.set_physics_process(false)
 	var from: Vector3 = place.affine_inverse() * walker.global_position
@@ -491,7 +518,7 @@ func _test_solid(called: String) -> void:
 			break
 	var there: Vector3 = gates.get_gate_transform(0).affine_inverse() * walker.global_position
 	_check(walker.has_meta(&"through"), "%s: you can walk up the plinth and through the gate (from %s to %s)" % [called, from, there])
-	_check(least > WayGateModel.DECK - 0.1 and least < WayGateModel.DECK + 1.5, "%s: on top of the plinth (%.2f m up)" % [called, least])
+	_check(least > WayGateModel.get_deck(r * 2.0) - 0.1 and least < WayGateModel.get_deck(r * 2.0) + 1.5, "%s: on top of the plinth (%.2f m up)" % [called, least])
 	camera.set_walking(false)
 	walker.set_physics_process(true)
 	# The glider bounces off the ring.
@@ -509,6 +536,7 @@ func _test_solid(called: String) -> void:
 	_check(nearest > r * 0.075, "%s: the glider does not go through the ring (%.1f m)" % [called, nearest])
 	camera.set_gliding(false)
 	_gates.enabled = false
+	_gates.opening = 30.0
 	current_scene = null
 	scene.free()
 	await process_frame
@@ -543,7 +571,7 @@ func _go_through(scene: Node, number: int, ahead: bool) -> Transform3D:
 	gates.entered.connect(func(_number: int, _ahead: bool) -> void: gone[0] = true)
 	var last: Transform3D = Transform3D.IDENTITY
 	for i: int in 60:
-		last = Transform3D(turn, Vector3(30.0, -20.0, -way_on * (120.0 - float(i) * 5.0)))
+		last = Transform3D(turn, Vector3(3.0, -2.0, -way_on * (120.0 - float(i) * 5.0)))
 		camera.global_transform = gates.get_gate_transform(number) * last
 		await process_frame
 		if gone[0]:
@@ -571,7 +599,7 @@ func _test_trip() -> void:
 	var on_missed: Callable = func(_number: int, _ahead: bool) -> void: missed[0] = false
 	gates.entered.connect(on_missed)
 	for i: int in 20:
-		camera.global_transform = gates.get_gate_transform(0) * Transform3D(Basis.IDENTITY, Vector3(190.0, 0.0, 50.0 - float(i) * 5.0))
+		camera.global_transform = gates.get_gate_transform(0) * Transform3D(Basis.IDENTITY, Vector3(19.0, 0.0, 50.0 - float(i) * 5.0))
 		await process_frame
 	_check(missed[0], "flying past beside one is not going through")
 	gates.entered.disconnect(on_missed)
@@ -656,7 +684,7 @@ func _carry_through(scene: Node, number: int, on_foot: bool) -> Dictionary:
 		camera.change_walking()
 	gates._last = Vector3.INF
 	var r: float = gates.get_opening() * 0.5
-	camera.global_transform = gates.get_gate_transform(number) * Transform3D(Basis.IDENTITY, Vector3(5.0, -r * WayGates.SUNK + 7.0, 12.0) if on_foot else Vector3(5.0, 10.0, 60.0))
+	camera.global_transform = gates.get_gate_transform(number) * Transform3D(Basis.IDENTITY, Vector3(5.0, -r * WayGates.SUNK + 4.0, 12.0) if on_foot else Vector3(5.0, 10.0, 60.0))
 	await _tick(3)
 	var place: Transform3D = gates.get_gate_transform(number)
 	var body: CharacterBody3D = camera.walker if on_foot else camera.glider
@@ -696,7 +724,7 @@ func _check_going(scene: Node, number: int, there: Dictionary, how: String) -> v
 	if on_foot:
 		await _tick(90)
 		var up: float = (place.affine_inverse() * body.global_position).y + way.gates.get_opening() * 0.5 * WayGates.SUNK
-		_check(body.is_on_floor() and absf(up - WayGateModel.DECK) < 0.6, "standing on its plinth (%.2f m up)" % up)
+		_check(body.is_on_floor() and absf(up - WayGateModel.get_deck(way.gates.get_opening())) < 0.6, "standing on its plinth (%.2f m up)" % up)
 	else:
 		_check(velocity.distance_to(there.velocity) < 6.0, "just as fast the same way (%s, was %s)" % [velocity, there.velocity])
 

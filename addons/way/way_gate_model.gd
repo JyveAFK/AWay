@@ -1,13 +1,13 @@
 class_name WayGateModel
 extends RefCounted
-## The built-in gate: a ring of pale stone blocks on a dark metal frame, two feet and a round plinth. The origin is the middle of the
-## opening, which faces along Z. What would be under the ground is left out, as a river may run through there. Vertex colours: the surface's own, and alpha 0 where it glows (see way_gate.gdshader).
+## Makes the meshes of the built-in gate, way_gate.tscn: a ring of pale stone blocks on a dark metal frame with two feet, a round plinth, and the
+## lights on both. tools/build_gate.gd saves them. The origin is the middle of the opening, which faces along Z. What would be under the ground is left out, as a river may run through there. Vertex colours: the surface's own, and alpha 0 where it glows (see way_gate.gdshader).
 
 const _STONE: Color = Color(0.6, 0.58, 0.55)
 const _METAL: Color = Color(0.13, 0.145, 0.17)
 const _GLOW: Color = Color(1.0, 1.0, 1.0, 0.0)
 const _GAP: float = 0.31 # Half the angle at the bottom of the ring that is under the ground.
-const DECK: float = 4.0 ## Metres from the ground up to the top of the plinth.
+const _DECK: float = 1.0 / 37.5 # Height of the plinth, times the opening's radius.
 const _EDGE: Vector2 = Vector2(1.48, 1.62) # The plinth slopes down to the ground between these two, times the opening's radius, so that you can walk up.
 
 
@@ -24,13 +24,14 @@ static func make_disc(radius: float) -> ArrayMesh:
 	return st.commit()
 
 
-## Everything round the opening. bend = 1 / metres from the ground to the centre line, along X and Z: the plinth bends with the land. deep = metres
-## that its edge goes down into the ground, for where that is not quite level. glow = with the lights, which a solid gate does without.
-static func make_frame(radius: float, bend: Vector2, deep: float, glow: bool = true) -> ArrayMesh:
-	var r: float = radius
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1) # Every edge is sharp.
+## Metres from the ground up to the top of the plinth of a gate with this opening.
+static func get_deck(opening: float) -> float:
+	return opening * 0.5 * _DECK
+
+
+## The stone blocks, the frame and the feet.
+static func make_ring(r: float) -> ArrayMesh:
+	var st: SurfaceTool = _begin()
 	for i: int in 24:
 		if i >= 16 and i < 20: # Under the ground.
 			continue
@@ -40,26 +41,54 @@ static func make_frame(radius: float, bend: Vector2, deep: float, glow: bool = t
 		if i == 8 or i == 9:
 			continue
 		_arc(st, _METAL, Vector2(r * 1.2, r * 1.33), Vector2(-r, r) * 0.06, TAU * (float(i) + 0.36) / 12.0, TAU * (float(i) + 0.64) / 12.0, 4)
-	if glow:
-		_arc(st, _GLOW, Vector2(r * 0.995, r * 1.014), Vector2(-r, r) * 0.03, -PI * 0.5 + _GAP, PI * 1.5 - _GAP, 116)
 	for side: float in [-1.0, 1.0]:
-		var face: float = side * r * 0.1
-		if glow:
-			_arc(st, _GLOW, Vector2(r * 1.145, r * 1.165), Vector2(face, face + side * r * 0.006), -PI * 0.5 + _GAP * 1.6, PI * 1.5 - _GAP * 1.6, 108)
 		for k: int in 3:
 			var size: Vector3 = Vector3(0.34 - 0.07 * float(k), 0.32, 0.5 - 0.1 * float(k)) * r
 			_box(st, _METAL if k == 1 else _STONE, Vector3(side * (0.86 + 0.07 * float(k)), -0.94 + 0.17 * float(k), 0.0) * r, size)
-	var ground: float = -r * WayGates.SUNK
-	var outs: Array[Vector2] = [] # Of the plinth: metres out, and up.
+	return _finish(st)
+
+
+## bend = 1 / metres from the ground to the centre line, along X and Z: the plinth bends with the land. deep = metres that its edge goes down into
+## the ground, for where that is not quite level.
+static func make_plinth(r: float, bend: Vector2, deep: float) -> ArrayMesh:
+	var st: SurfaceTool = _begin()
+	var outs: Array[Vector2] = [] # Metres out, and up.
 	for k: int in 6:
-		outs.append(Vector2(r * _EDGE.x * float(k) / 5.0, DECK))
+		outs.append(Vector2(r * _EDGE.x * float(k) / 5.0, r * _DECK))
 	outs.append(Vector2(r * _EDGE.y, 0.0))
 	outs.append(Vector2(r * _EDGE.y, -deep))
 	for i: int in outs.size() - 1:
-		_band(st, _STONE, outs[i], outs[i + 1], ground, bend, i + 1)
-	if glow:
-		_band(st, _GLOW, Vector2(r * 1.42, DECK + 0.3), Vector2(r * 1.44, DECK + 0.3), ground, bend)
+		_band(st, _STONE, outs[i], outs[i + 1], -r * WayGates.SUNK, bend, i + 1)
+	return _finish(st)
+
+
+## Round the opening, on both faces of the ring, and round the plinth.
+static func make_lights(r: float, bend: Vector2) -> ArrayMesh:
+	var st: SurfaceTool = _begin()
+	_arc(st, _GLOW, Vector2(r * 0.995, r * 1.014), Vector2(-r, r) * 0.03, -PI * 0.5 + _GAP, PI * 1.5 - _GAP, 116)
+	for side: float in [-1.0, 1.0]:
+		var face: float = side * r * 0.1
+		_arc(st, _GLOW, Vector2(r * 1.145, r * 1.165), Vector2(face, face + side * r * 0.006), -PI * 0.5 + _GAP * 1.6, PI * 1.5 - _GAP * 1.6, 108)
+	var up: float = r * (_DECK + 0.002)
+	_band(st, _GLOW, Vector2(r * 1.42, up), Vector2(r * 1.44, up), -r * WayGates.SUNK, bend)
+	return _finish(st)
+
+
+## How far the land rises from under a level plinth to its edge, as a share of the plinth's height.
+static func find_rise(r: float, bend: Vector2) -> float:
+	return r * _EDGE.y * _EDGE.y * maxf(bend.x, bend.y) * 0.5 / _DECK
+
+
+static func _begin() -> SurfaceTool:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1) # Every edge is sharp.
+	return st
+
+
+static func _finish(st: SurfaceTool) -> ArrayMesh:
 	st.generate_normals()
+	st.index()
 	return st.commit()
 
 

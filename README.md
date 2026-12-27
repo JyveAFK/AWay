@@ -71,7 +71,7 @@ run is slower while shaders compile, and spends a moment baking the distant tree
 Off to begin with. To turn them on, open `demo/demo.tscn`, `demo/ring.tscn` or `demo/wheel.tscn`, pick `Way/Gates`, open its `settings` and tick `enabled`. All the worlds share those
 settings (`demo/gates.tres`), so once is enough.
 
-Then great stone rings stand on level ground, with a swirl of light in the opening. Its colour tells where the gate leads: blue for the
+Then stone rings, 30 m across, stand in clearings on level ground, with a swirl of light in the opening. Its colour tells where the gate leads: blue for the
 Ringworld, gold for Halcyon, green for the Way. Fly, glide or walk in, and a tunnel of light takes you there. You come out of the gate there as you went into this one, just as fast, in the glider or on foot if that is how you went in. Going back brings you to the gate you
 left from, and through it you see the world you came from as it was when you left. The rings are solid, and you can walk up onto their plinths.
 
@@ -79,20 +79,20 @@ left from, and through it you see the world you came from as it was when you lef
 | --- | --- |
 | The Way | About every 25 km, a little to one side, by turns to the Ringworld (the first, about 5.5 km from the start) and to Halcyon (the second, at about 30 km) |
 | The Ringworld | In pairs 9 km apart, one to the Way and one to Halcyon. The first pair is near the start, then about every 100 km |
-| Halcyon | Two, astride the river: to the Way a little way on from the start, and to the Ringworld on the far side of the wheel |
+| Halcyon | Two, beside the river (astride it if you make them large): to the Way a little way on from the start, and to the Ringworld on the far side of the wheel |
 
 Each world keeps the size it had when you left it. If you have not been there yet, it has the size last picked on the title page.
 
 | Setting | What it does |
 | --- | --- |
 | `enabled` | Gates on or off |
-| `opening` | Metres across the opening. The smallest Halcyon has room for 242 at most |
+| `opening` | Metres across the opening, 30 to begin with. The smallest Halcyon has room for 242 at most |
 | `spacing` | About how far apart they are along the Way. On the Ringworld the pairs are four times this apart |
 | `view_through` | Off: the swirl in every gate, and no pictures are taken |
 | `picture_size` | How sharp the view through a gate is: 512, 1024 or 2048. Each gate near you that you have come out of takes 33 MB of graphics memory at 1024, and four times that at 2048 |
 | `solid` | Off: you go through the rings and plinths |
 | `trip_time` | The fewest seconds the tunnel lasts. It lasts longer if the world is not ready |
-| `gate_scene` | Your own gate instead of the ring. Its meshes are made solid, unless it has bodies of its own |
+| `gate_scene` | Your own gate instead of the built-in one. Its meshes are made solid, unless it has bodies of its own |
 | `way_color`, `ring_color`, `wheel_color` | The rim's colour, by where the gate leads |
 
 ### The compass
@@ -105,12 +105,20 @@ Untick `compass` on `Way/Gates` in a world's scene, and that world has none. Thi
 
 ### Your own gate
 
-Put your scene in `gate_scene`, or give the id `gate` in the Models dock a model. `gate_scene` goes first, and is used as it is. A model from the dock gets the world's own light and haze. With neither you get the built-in ring. Its origin is the middle of the opening, Y is up, you go through along Z, and 1 unit is 1 metre. The
-ground is 141 m below the origin with an opening of 300 m. Leave the opening empty: the view of the other world is drawn there. Your scene also takes the place of the
-plinth, so give it a floor, above all in Halcyon, where the river runs below.
+The built-in gate is a scene: `addons/way/gate/way_gate.tscn`, with a `Ring`, a `Plinth` and `Lights`. Open it and add your own animations, particles or lights, or change its parts,
+and every gate has them. Its script has the functions below, empty, for you to fill in.
 
-Its animations and particles play. Turn on `local_coords` for particles, as the world is moved back now and then. Without physics bodies
-of its own its meshes are made solid, as they are at the start. For parts that move, add bodies yourself.
+To replace it, put a scene of your own in `gate_scene` (a changed copy of the built-in one is a good start), or give the id `gate` in the Models dock a model. `gate_scene` goes first. In
+your own scene the origin is the middle of the opening, Y is up, you go through along Z, and 1 unit is 1 metre. The ground is 14 m below the origin with an opening of 30 m. Leave the
+opening empty: the view of the other world is drawn there. Your scene also takes the place of the plinth, so give it a floor.
+
+| In a gate's scene | What it does |
+| --- | --- |
+| The material `addons/way/gate/way_gate.tres` | Gives a mesh the world's light and haze. Where its vertex alpha is 0 it glows in the colour of where the gate leads. A model from the dock gets the light and haze by itself; other materials in a scene stay as they are |
+| The group `not_solid` | You go through the meshes in it, as through the built-in `Lights` |
+| Physics bodies | If there are any, the meshes are not made solid. Otherwise they are, as they stand at the start: for parts that move, add bodies yourself |
+
+Its animations and particles play. Turn on `local_coords` for particles, as the world is moved back now and then.
 
 The script on its root can have any of these functions:
 
@@ -119,7 +127,7 @@ extends Node3D
 
 ## Metres across the opening. Called once, first.
 func fit_gate(opening: float) -> void:
-	scale = Vector3.ONE * opening / 300.0
+	scale = Vector3.ONE * opening / 30.0
 
 ## Where it leads (&"way", &"ring" or &"wheel"), and that world's rim colour. Called once.
 func set_destination(world: StringName, color: Color) -> void:
@@ -461,7 +469,7 @@ and a coarser one at the rear, which is what you see first from the end cap. The
 
 ## Sound
 
-- With gates on, each hums from its side within 900 m (`gate_reach`), and there is a rush in the tunnel of light. The Hum and gates slider on the options page sets both.
+- With gates on, each hums from its side within 300 m (`gate_reach`), and there is a soft hum in the tunnel of light. The Hum and gates slider on the options page sets both.
 - You only hear wind while gliding, unless `wind_only_gliding` is off: then it follows the camera's own movement.
   Anything else that flies by itself can have wind too:
   while it flies, have it in the group `way_flyer`, with a method `get_airspeed() -> float` in metres per second.

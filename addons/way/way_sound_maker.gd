@@ -90,42 +90,27 @@ static func make_water() -> AudioStreamWAV:
 
 ## A gate's light: a glassy chord, each note of which comes and goes at its own pace. No join, like the hum.
 static func make_gate() -> AudioStreamWAV:
+	return _make_chord([Vector3(73.375, 0.26, 1.0), Vector3(110.125, 0.2, 2.0), Vector3(146.75, 0.15, 3.0), Vector3(220.25, 0.1, 5.0),
+			Vector3(293.625, 0.07, 4.0), Vector3(440.5, 0.045, 7.0), Vector3(659.25, 0.03, 6.0), Vector3(880.125, 0.02, 9.0)], 0.4)
+
+
+## The way through a gate: a soft hum, lower and calmer than the gates' own.
+static func make_trip() -> AudioStreamWAV:
+	return _make_chord([Vector3(73.375, 0.2, 1.0), Vector3(110.125, 0.22, 1.0), Vector3(146.75, 0.16, 2.0), Vector3(220.25, 0.07, 3.0), Vector3(293.625, 0.025, 2.0)], 0.2)
+
+
+## Notes that swell and fade, in a loop of 8 seconds. For each: pitch in Hz (eighths only), loudness, and how many times it swells in the loop.
+## swell = how much of the loudness comes and goes.
+static func _make_chord(notes: Array[Vector3], swell: float) -> AudioStreamWAV:
 	var n: int = RATE * 8
 	var samples: PackedFloat32Array = PackedFloat32Array()
 	samples.resize(n)
-	# Pitch in Hz (eighths only), loudness, and how many times it swells in the 8 seconds.
-	var notes: Array[Vector3] = [Vector3(73.375, 0.26, 1.0), Vector3(110.125, 0.2, 2.0), Vector3(146.75, 0.15, 3.0), Vector3(220.25, 0.1, 5.0),
-		Vector3(293.625, 0.07, 4.0), Vector3(440.5, 0.045, 7.0), Vector3(659.25, 0.03, 6.0), Vector3(880.125, 0.02, 9.0)]
 	for note: Vector3 in notes:
 		var step: float = TAU * note.x / RATE
-		var swell: float = TAU * note.z / n
+		var slow: float = TAU * note.z / n
 		for i: int in n:
-			samples[i] += sin(step * i) * note.y * (0.6 + 0.4 * sin(swell * i + note.x))
+			samples[i] += sin(step * i) * note.y * (1.0 - swell + swell * sin(slow * i + note.x))
 	return _to_loop(samples)
-
-
-## The way through a gate: a rush of air with tones in it that seem to rise for ever.
-static func make_trip() -> AudioStreamWAV:
-	var n: int = RATE * 6
-	var fade: int = RATE
-	var samples: PackedFloat32Array = PackedFloat32Array()
-	samples.resize(n + fade)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 29
-	var low: float = 0.0
-	var lower: float = 0.0
-	for i: int in n + fade:
-		var pulse: float = 0.75 + 0.25 * sin(TAU * 2.5 * i / RATE)
-		low += (rng.randf_range(-1.0, 1.0) - low) * 0.12
-		lower += (low - lower) * 0.03
-		samples[i] = (low - lower) * 0.45 * pulse
-	for k: int in 6: # Each goes up an octave in 6 seconds, to where the next one began. The lowest and highest can't be heard.
-		var turn: float = 0.0
-		for i: int in n + fade:
-			var octave: float = k + float(i) / n
-			turn += 55.0 * pow(2.0, octave) / RATE
-			samples[i] += sin(TAU * turn) * 0.13 * maxf(sin(PI * clampf(octave / 6.0, 0.0, 1.0)), 0.0) / (1.0 + octave * 0.25)
-	return _to_loop(_join_ends(samples, fade))
 
 
 ## Blends what runs on past the end into the start, so the loop has no join.

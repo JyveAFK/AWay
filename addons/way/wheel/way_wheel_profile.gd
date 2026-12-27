@@ -60,7 +60,7 @@ func _lay_out(side: int, around: float) -> void:
 	var squeeze: float = 1.0 # Of the terraces behind the first.
 	if _s.gates != null and count > 1: # The first makes room for a gate's plinth.
 		var level: float = _s.get_gate_room()
-		var needed: float = level * (1.0 - smoothstep(level * 0.35, level * 1.9, _s.from_gate(around)))
+		var needed: float = _s.get_gate_reach(side) * (1.0 - smoothstep(level * 0.35, level * 1.9, _s.from_gate(around)))
 		needed += _s.step_width + 1.0 - first
 		var soft: float = clampf(0.5 + 0.5 * (needed - first_wide) / 40.0, 0.0, 1.0) # The larger of the two, without a corner.
 		var wider: float = minf(lerpf(first_wide, needed, soft) + 40.0 * soft * (1.0 - soft), room * 0.95)
