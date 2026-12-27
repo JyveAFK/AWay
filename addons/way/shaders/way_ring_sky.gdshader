@@ -17,5 +17,5 @@ void fragment() {
 	float hidden = ring_sky(CAMERA_POSITION_WORLD, ray);
 	// Of the ray, as the face jumps from one side of the stars' cube to the next.
 	vec3 sky = starry_sky(ray, length(fwidth(ray)));
-	ALBEDO = sky * (1.0 - hidden) + ring_haze(hidden);
+	ALBEDO = scene_colour(sky * (1.0 - hidden) + ring_haze(hidden));
 }

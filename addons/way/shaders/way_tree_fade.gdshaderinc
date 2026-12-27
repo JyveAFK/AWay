@@ -70,7 +70,7 @@ float tree_fade_cover(float thin) {
 }
 
 vec3 tree_fade_colour(vec3 albedo, float thin) {
-	return mix(forest_floor_color, albedo, smoothstep(0.0, 0.85, thin));
+	return mix(source_light(forest_floor_color), albedo, smoothstep(0.0, 0.85, thin));
 }
 
 float tree_grow(float m) {

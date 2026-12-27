@@ -25,7 +25,7 @@ void fragment() {
 	float side = abs(eye.x * ray.y - eye.y * ray.x) / max(length(ray.xy), 1e-5);
 	float soft = 1.0 - smoothstep(0.35, 1.0, side / line_radius);
 	float d = distance(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = line_color * brightness;
+	ALBEDO = scene_colour(source_light(line_color) * brightness);
 	ALPHA = soft * line_lit(world_pos.z) * smoothstep(near_fade * 0.1, near_fade + 0.01, d) * (1.0 - haze_amount(world_pos, CAMERA_POSITION_WORLD));
 	vec2 cloud_uv = vec2(min(SCREEN_UV.x * cloud_image_share, cloud_image_share - 0.5 / float(textureSize(cloud_image, 0).x)), SCREEN_UV.y);
 	ALPHA *= 1.0 - clamp(textureLod(cloud_image, cloud_uv, 0.0).a, 0.0, 1.0);

@@ -125,31 +125,31 @@ vec3 farm_ground(vec2 p, vec2 near, float n_fine, float n_mid, vec3 canopy, floa
 	vec4 f = farm_field(p);
 	int kind = int(f.x + 0.5);
 	float shade = f.w;
-	vec3 crop = mix(pasture_color_a, pasture_color_b, shade);
+	vec3 crop = mix(source_light(pasture_color_a), source_light(pasture_color_b), shade);
 	if (kind == 1) {
-		crop = rapeseed_color * (0.92 + 0.12 * shade);
+		crop = source_light(rapeseed_color) * (0.92 + 0.12 * shade);
 	} else if (kind == 2) {
-		crop = hay_color * (0.85 + 0.25 * shade) * (0.94 + 0.12 * farm_stripes(near.y, 16.0));
+		crop = source_light(hay_color) * (0.85 + 0.25 * shade) * (0.94 + 0.12 * farm_stripes(near.y, 16.0));
 	} else if (kind == 3) {
-		crop = ploughed_color * (0.8 + 0.4 * shade) * (0.85 + 0.25 * farm_stripes(near.x, 4.0));
+		crop = source_light(ploughed_color) * (0.8 + 0.4 * shade) * (0.85 + 0.25 * farm_stripes(near.x, 4.0));
 	} else if (kind == 4) {
-		crop = young_crop_color * (0.8 + 0.25 * shade) * (0.88 + 0.2 * farm_stripes(near.x, 4.0));
+		crop = source_light(young_crop_color) * (0.8 + 0.25 * shade) * (0.88 + 0.2 * farm_stripes(near.x, 4.0));
 	} else if (kind == 5) {
-		crop = mix(pasture_color_a, pasture_color_b, 0.7) * (0.9 + 0.2 * farm_stripes(near.y, 32.0));
+		crop = mix(source_light(pasture_color_a), source_light(pasture_color_b), 0.7) * (0.9 + 0.2 * farm_stripes(near.y, 32.0));
 	}
 	crop *= 0.85 + 0.3 * n_mid;
-	vec3 under = mix(wood_floor_color * (0.8 + 0.4 * n_fine), canopy, trees);
+	vec3 under = mix(source_light(wood_floor_color) * (0.8 + 0.4 * n_fine), canopy, trees);
 	if (kind == 6) {
 		crop = under;
 	}
 	float pw = max(fwidth(p.x) + fwidth(p.y), 0.05);
 	// Fields smaller than a pixel or so turn into their average, so the far side of a wide tube does not sparkle.
-	vec3 all_crops = mix(pasture_color_a, pasture_color_b, 0.52) * 0.47 + rapeseed_color * 0.12 + hay_color * 0.16
-			+ ploughed_color * 0.12 + young_crop_color * 0.13;
+	vec3 all_crops = mix(source_light(pasture_color_a), source_light(pasture_color_b), 0.52) * 0.47 + source_light(rapeseed_color) * 0.12 + source_light(hay_color) * 0.16
+			+ source_light(ploughed_color) * 0.12 + source_light(young_crop_color) * 0.13;
 	crop = mix(crop, mix(all_crops * (0.85 + 0.3 * n_mid), under, field_shares.z), smoothstep(0.3, 1.0, pw / field_grid.x));
 	int ek = int(f.z + 0.5);
 	if (ek == 1) {
-		crop = mix(crop, hedge_color * (0.8 + 0.4 * n_fine), farm_strip(f.y, 2.0 + n_fine * 0.8, pw));
+		crop = mix(crop, source_light(hedge_color) * (0.8 + 0.4 * n_fine), farm_strip(f.y, 2.0 + n_fine * 0.8, pw));
 	} else if (ek == 2) {
 		crop = mix(crop, under, farm_strip(f.y, field_shares.w, pw) * 0.85);
 	}

@@ -146,22 +146,22 @@ void fragment() {
 	float warm = land.a + (n_big - 0.5) * 0.06 + (n_mid - 0.5) * 0.03;
 	float hot = smoothstep(0.52, 0.64, warm);
 
-	vec3 sand = mix(sand_color_a, sand_color_b, n_big);
-	vec3 lush = mix(grass_lush_color, jungle_color, hot);
-	vec3 grass = mix(grass_dry_color, lush, smoothstep(0.35, 0.65, moist));
-	grass = mix(mix(cool_grass_color, tundra_color, snow), grass, smoothstep(0.30, 0.42, warm)) * (0.6 + 0.4 * n_mid + 0.4 * n_big);
+	vec3 sand = mix(source_light(sand_color_a), source_light(sand_color_b), n_big);
+	vec3 lush = mix(source_light(grass_lush_color), source_light(jungle_color), hot);
+	vec3 grass = mix(source_light(grass_dry_color), lush, smoothstep(0.35, 0.65, moist));
+	grass = mix(mix(source_light(cool_grass_color), source_light(tundra_color), snow), grass, smoothstep(0.30, 0.42, warm)) * (0.6 + 0.4 * n_mid + 0.4 * n_big);
 	// Real desert only where it is hot: elsewhere dry land keeps some thin grass.
 	float bare = 1.0 - smoothstep(0.17, 0.29, moist - hot * 0.12);
 	vec3 colour = mix(grass, sand, bare * mix(0.55, 1.0, hot));
 
 	// Forest: the floor under trees that are drawn, the canopy of those that are not.
 	float tree_far = 1.0 - tree_drawn_share(tree_metric(world_pos));
-	vec3 canopy = mix(conifer_color, broadleaf_color, smoothstep(0.36, 0.41, warm));
-	canopy = mix(canopy, autumn_color, tree_autumn(land.a) * 0.75);
-	canopy = mix(canopy, palm_color, smoothstep(0.58, 0.63, warm)) * (0.4 + 0.7 * n_mid + 0.5 * n_big);
+	vec3 canopy = mix(source_light(conifer_color), source_light(broadleaf_color), smoothstep(0.36, 0.41, warm));
+	canopy = mix(canopy, source_light(autumn_color), tree_autumn(land.a) * 0.75);
+	canopy = mix(canopy, source_light(palm_color), smoothstep(0.58, 0.63, warm)) * (0.4 + 0.7 * n_mid + 0.5 * n_big);
 	// Broken forest edges and clearings, rather than a smooth blend.
 	float trees_here = smoothstep(0.35, 0.6, land.g + (n_big - 0.5) * 0.7 + (n_mid - 0.5) * 0.6);
-	vec3 wood_floor = forest_floor_color * (0.7 + 0.6 * n_mid);
+	vec3 wood_floor = source_light(forest_floor_color) * (0.7 + 0.6 * n_mid);
 	colour = mix(colour, mix(wood_floor, canopy, tree_far), trees_here * mix(0.75, 0.9, tree_far));
 
 	float farm = smoothstep(0.42, 0.52, land.b + (n_mid - 0.5) * 0.12);
@@ -170,7 +170,7 @@ void fragment() {
 		colour = mix(colour, farm_ground(field_at, ground, n_fine, n_mid, canopy, tree_far), farm);
 	}
 
-	vec3 rock = mix(rock_dry_color, rock_color, smoothstep(0.3, 0.5, moist)) * (0.65 + 0.7 * n_fine * n_mid * 2.0);
+	vec3 rock = mix(source_light(rock_dry_color), source_light(rock_color), smoothstep(0.3, 0.5, moist)) * (0.65 + 0.7 * n_fine * n_mid * 2.0);
 	colour = mix(colour, rock, smoothstep(0.14, 0.26, slope + (n_mid - 0.5) * 0.1));
 
 	// Without snow, the heights are bare.
@@ -179,17 +179,17 @@ void fragment() {
 
 	// Snow in the cold, and lower down the colder it is. It slides off the steepest rock.
 	float frost = snow * smoothstep(0.29, 0.22, warm - max(height - 150.0, 0.0) * 0.00035);
-	colour = mix(colour, snow_color * (0.88 + 0.2 * n_mid), frost * smoothstep(0.34, 0.2, slope) * (1.0 - trees_here * 0.75));
+	colour = mix(colour, source_light(snow_color) * (0.88 + 0.2 * n_mid), frost * smoothstep(0.34, 0.2, slope) * (1.0 - trees_here * 0.75));
 
 	// Shores: a strip of beach, then the lake bed.
 	float shore = above + (n_mid - 0.5) * 2.5;
-	colour = mix(beach_color * (0.85 + 0.3 * n_fine), colour, max(smoothstep(1.2, 3.0, shore + slope * 20.0), 1.0 - beach_share));
-	colour = mix(lake_bed_color, colour, smoothstep(-4.0, 0.0, shore));
+	colour = mix(source_light(beach_color) * (0.85 + 0.3 * n_fine), colour, max(smoothstep(1.2, 3.0, shore + slope * 20.0), 1.0 - beach_share));
+	colour = mix(source_light(lake_bed_color), colour, smoothstep(-4.0, 0.0, shore));
 
 	if (ring_half > 0.0 && ridge_width > 0.0 && arch_from < 0.0) {
 		float off = ring_half - abs(world_pos.z - ring_middle); // Metres from the wall.
 		float craggy = off / ridge_width + (n_big - 0.5) * 0.6 + (n_mid - 0.5) * 0.4;
-		vec3 crag = rock_color * (0.55 + 0.6 * n_fine + 0.5 * n_mid);
+		vec3 crag = source_light(rock_color) * (0.55 + 0.6 * n_fine + 0.5 * n_mid);
 		colour = mix(colour, crag, smoothstep(1.25, 0.95, craggy) * (1.0 - trees_here * 0.5) * smoothstep(0.0, 4.0, above));
 		float px = max(fwidth(off), 0.01);
 		float walk = 1.0 - smoothstep(-0.5, 0.5, (off - walkway_width) / px);
@@ -199,8 +199,8 @@ void fragment() {
 			vec2 joint = abs(fract(slab + 0.5) - 0.5) * 8.0;
 			float wide = max(fwidth(ground.x), px);
 			float joints = (1.0 - smoothstep(0.06, 0.06 + wide, min(joint.x, joint.y))) * smoothstep(2.0, 0.3, wide);
-			vec3 paving = walkway_color * (0.8 + 0.25 * n_fine + 0.15 * n_mid) * (1.0 - 0.4 * joints);
-			paving = mix(paving, walkway_edge_color, smoothstep(-0.5, 0.5, (off - walkway_width + 2.0) / px));
+			vec3 paving = source_light(walkway_color) * (0.8 + 0.25 * n_fine + 0.15 * n_mid) * (1.0 - 0.4 * joints);
+			paving = mix(paving, source_light(walkway_edge_color), smoothstep(-0.5, 0.5, (off - walkway_width + 2.0) / px));
 			colour = mix(colour, paving, walk);
 			n = normalize(mix(n, normalize(world_normal), walk));
 		}
@@ -213,34 +213,34 @@ void fragment() {
 		float px = max(fwidth(town_spot.x) + fwidth(town_spot.y), 0.05);
 		float street = 1.0 - smoothstep(-px, px, min(off.x, off.y) - town_grid.z * 0.5);
 		street = mix(street, 0.28, smoothstep(6.0, 25.0, px)); // Too small to see: their share of the ground.
-		vec3 town = garden_color * (0.75 + 0.5 * n_fine);
-		town = mix(town, roofs_color * (0.7 + 0.6 * n_fine), town_far(world_pos) * 0.5);
+		vec3 town = source_light(garden_color) * (0.75 + 0.5 * n_fine);
+		town = mix(town, source_light(roofs_color) * (0.7 + 0.6 * n_fine), town_far(world_pos) * 0.5);
 		if (max(abs(cell.x), abs(cell.y)) < 0.5) {
 			street = 1.0; // The square in the middle.
 		}
-		town = mix(town, street_color * (0.85 + 0.3 * n_fine), street);
+		town = mix(town, source_light(street_color) * (0.85 + 0.3 * n_fine), street);
 		colour = mix(colour, town, smoothstep(0.35, 0.65, town_spot.z + (n_mid - 0.5) * 0.5 + (n_big - 0.5) * 0.6));
 	}
 
 	if (town_spot.z < -0.01) {
 		// A ringed village: grass between the plinths, and from too far off to see those, some of their stone and roofs.
-		vec3 village = mix(garden_color, grass, 0.5) * (0.75 + 0.5 * n_fine);
-		village = mix(village, mix(street_color, roofs_color, 0.4) * (0.7 + 0.6 * n_fine), town_far(world_pos) * 0.6);
+		vec3 village = mix(source_light(garden_color), grass, 0.5) * (0.75 + 0.5 * n_fine);
+		village = mix(village, mix(source_light(street_color), source_light(roofs_color), 0.4) * (0.7 + 0.6 * n_fine), town_far(world_pos) * 0.6);
 		colour = mix(colour, village, smoothstep(0.35, 0.65, -town_spot.z + (n_mid - 0.5) * 0.5 + (n_big - 0.5) * 0.6));
 	}
 
 	if (tree_shade > 0.0) {
 		float eye = tree_metric(world_pos);
 		float shade = tree_shade * tree_shade_strength * smoothstep(tree_shade_distance, tree_shade_distance * 0.6, eye);
-		colour *= mix(vec3(1.0), tree_shade_color, shade);
+		colour *= mix(vec3(1.0), source_light(tree_shade_color), shade);
 	}
 
 	vec3 mirror = vec3(0.0); // What a far lake reflects: much the same as in way_water.gdshader.
 	float painted = water_painted(dist) * wet;
 	if (painted > 0.0) {
 		float shine = 0.02 + 0.98 * pow(1.0 - clamp(dot(normalize(CAMERA_POSITION_WORLD - world_pos), up), 0.0, 1.0), 5.0);
-		colour = mix(colour, water_color * (1.0 - shine), painted);
-		mirror = mix(vec3(0.30, 0.36, 0.22), haze_color, 0.6);
+		colour = mix(colour, source_light(water_color) * (1.0 - shine), painted);
+		mirror = mix(vec3(0.30, 0.36, 0.22), source_light(haze_color), 0.6);
 		if (ring_half > 0.0) {
 			mirror = ring_mirror(world_pos, reflect(normalize(world_pos - CAMERA_POSITION_WORLD), up));
 		}
@@ -248,13 +248,13 @@ void fragment() {
 		n = normalize(mix(n, up, painted));
 	}
 	float cloud = far_cloud_cover(world_pos, dist);
-	colour = mix(colour, far_cloud_color, cloud);
+	colour = mix(colour, source_light(far_cloud_color), cloud);
 	mirror *= 1.0 - cloud;
 	n = normalize(mix(n, up, cloud));
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = colour * blob_shade(world_pos, n) * (1.0 - haze);
-	EMISSION = mirror * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(colour * blob_shade(world_pos, n) * (1.0 - haze));
+	EMISSION = scene_colour(mirror * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

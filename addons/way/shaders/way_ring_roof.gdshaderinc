@@ -24,8 +24,8 @@ void fragment() {
 	float glass = sheen * (0.04 + 0.96 * slant * slant * slant * slant);
 	float alpha = 1.0 - (1.0 - solid) * (1.0 - glass);
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = mix(sheen_color, rib_color, solid / max(alpha, 1e-4)) * (1.0 - haze);
-	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(mix(source_light(sheen_color), source_light(rib_color), solid / max(alpha, 1e-4)) * (1.0 - haze));
+	EMISSION = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ALPHA = alpha;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

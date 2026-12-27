@@ -105,6 +105,7 @@ static func _find_width(world: StringName) -> float:
 
 
 func _go(number: int, ahead: bool) -> void:
+	WayTimings.start("Gate entered")
 	var gates: WayGates = way.gates
 	var trip: Trip = _find_trip(number, ahead)
 	var looking: bool = camera.is_looking()

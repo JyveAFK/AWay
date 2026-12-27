@@ -41,8 +41,8 @@ void fragment() {
 	float lit = mix(step(random(floor(p) + which * 7.0), lit_share), lit_share, blur);
 
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = mix(COLOR.rgb, glass_color, glass) * blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (1.0 - haze);
-	EMISSION = window_color * window_glow * glass * lit * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(mix(COLOR.rgb, source_light(glass_color), glass) * blob_shade(world_pos, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * (1.0 - haze));
+	EMISSION = scene_colour(source_light(window_color) * window_glow * glass * lit * (1.0 - haze) + haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.1;
 }

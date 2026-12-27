@@ -8,7 +8,7 @@ extends Node3D
 ## get_airspeed() -> float (metres per second) and, if you like, get_turbulence() -> float (0 to 1).
 ## With wind_only_gliding off there is wind at other times too, by the camera's own movement.
 
-## Off = everything fades to silence.
+## Off = everything fades to silence. The built-in sounds are only made once it is on.
 @export var enabled: bool = true
 ## The audio bus they all play on. Read at the start.
 @export var bus: StringName = &"Master"
@@ -66,6 +66,7 @@ var _water: AudioStreamPlayer3D
 var _gate: AudioStreamPlayer3D # Null = there are no gates.
 var _made: Array[AudioStream] = [null, null, null, null, null] # The built-in loops, filled in by the tasks.
 static var _kept: Dictionary[int, AudioStream] = {} # Those for the gates are made once for all the worlds.
+var _unmade: Dictionary[int, Callable] = {} # Those still to be made -> what makes them.
 var _tasks: Dictionary = {} # WorkerThreadPool id -> which loop it makes.
 var _camera: Camera3D
 var _camera_at: Vector3 = Vector3.ZERO
@@ -118,7 +119,17 @@ func _ready() -> void:
 		if own[i] != null:
 			_start(i, own[i])
 		else:
-			_tasks[WorkerThreadPool.add_task(func() -> void: _made[i] = makers[i].call(), false, "Way sounds")] = i
+			_unmade[i] = makers[i]
+	if enabled:
+		_make_all()
+
+
+## Without threads each takes its time here and now.
+func _make_all() -> void:
+	for i: int in _unmade:
+		var maker: Callable = _unmade[i]
+		_tasks[WorkerThreadPool.add_task(func() -> void: _made[i] = maker.call(), false, "Way sounds")] = i
+	_unmade.clear()
 
 
 func _exit_tree() -> void:
@@ -164,6 +175,8 @@ func _on_origin_shifted(offset: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if enabled and not _unmade.is_empty():
+		_make_all()
 	for id: int in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(id):
 			WorkerThreadPool.wait_for_task_completion(id)

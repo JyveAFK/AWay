@@ -35,22 +35,22 @@ float tone(vec2 at, vec2 size) {
 }
 
 void fragment() {
-	vec3 colour = rib_color;
+	vec3 colour = source_light(rib_color);
 	if (is_rib < 0.5) {
 		vec2 at = UV;
-		colour = wall_color * (1.0 + tone(at, panel_size) * 0.22 + tone(at, panel_size / 8.0) * 0.14);
+		colour = source_light(wall_color) * (1.0 + tone(at, panel_size) * 0.22 + tone(at, panel_size / 8.0) * 0.14);
 		float seams = max(lines(at.x, panel_size.x, 14.0), lines(at.y, panel_size.y, 14.0));
 		seams = max(seams, 0.5 * max(lines(at.x, panel_size.x / 8.0, 2.0), lines(at.y, panel_size.y / 8.0, 2.0)));
 		colour *= 1.0 - 0.45 * seams;
-		colour = mix(colour, rib_color, lines(at.x, rib_spacing, rib_width));
+		colour = mix(colour, source_light(rib_color), lines(at.x, rib_spacing, rib_width));
 	} else {
 		colour *= 1.0 - 0.3 * lines(UV.y, 1000.0, 15.0); // Joints.
 	}
 	// On the far arch the walls are thinner than a pixel: bright, they would sparkle.
 	colour *= mix(1.0, 0.45, smoothstep(150000.0, 500000.0, distance(world_pos, CAMERA_POSITION_WORLD)));
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = colour * (1.0 - haze);
-	EMISSION = haze_light(world_pos, CAMERA_POSITION_WORLD, haze);
+	ALBEDO = scene_colour(colour * (1.0 - haze));
+	EMISSION = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

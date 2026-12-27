@@ -1,5 +1,7 @@
 // Stars, and a band of faint light across them, for the skies of the Ringworld and the wheel station.
 
+#include "way_colour.gdshaderinc"
+
 uniform float star_brightness = 1.6;
 uniform float star_amount = 0.3;
 uniform float star_seed = 1.0;
@@ -51,7 +53,7 @@ vec3 starry_sky(vec3 ray, float pixel) {
 	sky *= star_brightness;
 	if (band_brightness > 0.0 && band > 0.02) {
 		float dust = cloudy(ray * 5.0) * 0.55 + cloudy(ray * 13.0) * 0.3 + cloudy(ray * 31.0) * 0.15;
-		sky += band_color * band * smoothstep(0.3, 0.8, dust) * band_brightness * 0.35;
+		sky += source_light(band_color) * band * smoothstep(0.3, 0.8, dust) * band_brightness * 0.35;
 	}
 	return sky;
 }

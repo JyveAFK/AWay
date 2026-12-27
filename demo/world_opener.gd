@@ -13,6 +13,7 @@ func open(path: String, choices: Dictionary[StringName, Variant], leaving: Node 
 	if leaving != null:
 		leaving.queue_free()
 		await tree.process_frame
+	var began: int = Time.get_ticks_usec()
 	ResourceLoader.load_threaded_request(path)
 	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await tree.process_frame
@@ -20,7 +21,9 @@ func open(path: String, choices: Dictionary[StringName, Variant], leaving: Node 
 	if packed == null:
 		push_error("WayOpener: could not open %s." % path)
 		return false
+	WayTimings.note_step("Scene loaded", began)
 	await tree.process_frame
+	began = Time.get_ticks_usec()
 	var scene: Node = packed.instantiate()
 	if scene.has_node("Loading"): # Its own, for when it is run by itself.
 		scene.get_node("Loading").free()
@@ -33,6 +36,7 @@ func open(path: String, choices: Dictionary[StringName, Variant], leaving: Node 
 		arrive.call(scene)
 	elif camera != null: # Another seed or size may have a hill there.
 		camera.global_position = way.keep_inside(camera.global_position, 100.0)
+	WayTimings.note_step("World put together", began)
 	loading.begin(way)
 	tree.current_scene = scene
 	return true
@@ -69,7 +73,11 @@ func _apply(choices: Dictionary[StringName, Variant], way: WayWorld, camera: Cam
 			if r > 0.0:
 				var moved: float = (r + way.settings.radius() - radius_before) / r
 				camera.position *= Vector3(moved, moved, 1.0)
+	if WayOptions.match_desktop_light:
+		way.match_desktop_light = true
 	for child: Node in way.get_children():
+		if child is WaySound and WayOptions.is_chosen(&"sound"): # Before it makes them.
+			child.enabled = WayOptions.read(&"sound")
 		if child is WayClouds:
 			child.enabled = choices[&"clouds"]
 		elif child is WayTrees and not choices[&"trees"]:

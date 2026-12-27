@@ -30,7 +30,7 @@ vec3 tree_tint(float roll) {
 	float hue = fract(roll * 61.7); // A second roll from the first.
 	float variety = tree_variety;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	variety *= 0.4; // Trees are darker there, and the darkest would be black.
+	variety *= match_desktop ? 1.0 : 0.4; // Trees are darker there without it, and the darkest would be black.
 #endif
 	float bright = mix(0.75 + 0.5 * roll, mix(0.25, 1.55, roll), variety);
 	return bright * mix(vec3(1.0), mix(vec3(1.18, 1.02, 0.82), vec3(0.82, 0.97, 1.15), hue), variety);
