@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks land made in small steps, for where there are no threads, as on most web pages, in the Way and on the Ringworld: a cell made
+## Checks land and towns made in small steps, for where there are no threads, as on most web pages, in the Way and on the Ringworld: a cell, town or village made
 ## that way is the same as one made in one go, no step takes long, and flying over new land that way leaves no holes, draws nothing twice and
 ## keeps the time a frame spends on it short. Run: godot --headless --path . -s tools/small_steps_test.gd
 
@@ -51,11 +51,14 @@ func _try_world(title: String, world: WayWorld, along: float) -> void:
 	await _wait()
 	_check(not _way.is_loading(), "the land is there")
 	_compare()
+	var village: Vector2i = _compare_towns()
 	WayWorld.has_threads = false
 	await _fly()
+	await _visit(village)
 	WayWorld.has_threads = true
-	_way.free()
-	_camera.free()
+	_way.queue_free()
+	_camera.queue_free()
+	await process_frame
 
 
 ## Cells of every size, made both ways. In between the steps the game asks about other places, which must not matter.
@@ -88,8 +91,64 @@ func _compare() -> void:
 	_check(long < 5.0, "a step takes %.1f ms at most" % long)
 
 
+## The first towns and villages, laid out both ways. Returns the site of a village.
+func _compare_towns() -> Vector2i:
+	var village: Vector2i = Vector2i(-1, 0)
+	var counts: Vector2i = Vector2i.ZERO # Towns, villages.
+	var different: int = 0
+	var times: PackedFloat32Array = PackedFloat32Array()
+	for number: int in 4000:
+		var site: Vector2i = Vector2i(number % _way.settings.town_sites_around(), 0)
+		@warning_ignore("integer_division")
+		site.y = number / _way.settings.town_sites_around() + (0 if _way is WayRing else 2)
+		var town: WayTown = _way.settings.town_on(site)
+		if town == null or town.is_gate or (counts.y if town.rings > 0 else counts.x) >= 5:
+			continue
+		counts += Vector2i(0, 1) if town.rings > 0 else Vector2i(1, 0)
+		if town.rings > 0:
+			village = site
+		var plans: Array[WayTownPlan] = [WayTownPlan.new(), WayTownPlan.new()]
+		for plan: WayTownPlan in plans:
+			for meshes: Array in _way.towns.get_library():
+				plan.kinds.append(meshes.size())
+		plans[0].build(_way.settings, site)
+		var began: int = Time.get_ticks_usec()
+		plans[1].begin(_way.settings, site)
+		times.append(float(Time.get_ticks_usec() - began) / 1000.0)
+		var done: bool = false
+		while not done:
+			began = Time.get_ticks_usec()
+			done = plans[1].step()
+			times.append(float(Time.get_ticks_usec() - began) / 1000.0)
+		different += int(plans[0].buffers != plans[1].buffers or plans[0].plinths != plans[1].plinths or plans[0].plinths_at != plans[1].plinths_at)
+	times.sort()
+	_check(different == 0 and counts.x > 2 and counts.y > 2, "%d towns and %d villages laid out in %d steps are the same as those laid out in one go" % [counts.x, counts.y, times.size()])
+	var long: float = times[floori(float(times.size()) * 0.995)]
+	_check(long < 5.0, "a step takes %.1f ms at most" % long)
+	return village
+
+
+## Without threads the buildings round a village come too, as many as with threads.
+func _visit(site: Vector2i) -> void:
+	var size: float = _way.settings.town_site_size()
+	var counts: PackedInt32Array = PackedInt32Array()
+	for threads: bool in [false, true]:
+		WayWorld.has_threads = threads
+		for far: bool in [true, false]: # Away first, so that all of it is made again.
+			var angle: float = (float(site.x) + 0.5) * size / _way.get_radius() + (PI if far else 0.0)
+			_camera.global_position = _way.point(angle, _way.get_radius() - 600.0, (float(site.y) + 0.5) * size - _way.get_origin())
+			for i: int in 3:
+				await process_frame
+			var began: int = Time.get_ticks_msec()
+			while _way.towns.is_loading() and Time.get_ticks_msec() - began < _LONGEST:
+				await process_frame
+		counts.append(_way.towns.get_building_count())
+	_check(counts[0] > 0 and counts[0] == counts[1], "without threads %d buildings are there round a village, and %d with" % [counts[0], counts[1]])
+
+
 func _fly() -> void:
-	_way.set_process(false) # Called from here, to time it.
+	_way.set_process(false) # Called from here, to time them.
+	_way.towns.set_process(false)
 	var began: int = _way.get_build_count()
 	var times: PackedFloat32Array = PackedFloat32Array()
 	var faults: int = 0
@@ -104,6 +163,7 @@ func _fly() -> void:
 			_camera.global_position = _way.point(angle, _way.get_radius() - 600.0, along + gone - _way.get_origin())
 		var now: int = Time.get_ticks_usec()
 		_way._process(1.0 / 60.0)
+		_way.towns._process(1.0 / 60.0)
 		times.append(float(Time.get_ticks_usec() - now) / 1000.0)
 		var found: Vector3i = Cover.find_faults(_way)
 		faults += found.x + found.y
@@ -116,5 +176,6 @@ func _fly() -> void:
 	var long: float = times[floori(float(times.size()) * 0.95)]
 	_check(long < 20.0, "and takes %.1f ms of a frame, or less, in 95 of 100" % long)
 	_way.set_process(true)
+	_way.towns.set_process(true)
 	await _wait()
 	_check(not _way.is_loading(), "once you stop, all of it gets made")

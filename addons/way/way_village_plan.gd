@@ -3,7 +3,7 @@ extends RefCounted
 ## Lays out a ringed village: rings of low stone plinths round a square, with the bare ground in the gaps between them,
 ## bridges from plinth to plinth and ramps down to the ground. The rings, the maze of bridges and the streets on
 ## each plinth come from the FloatingCity generator (addons/floating_city); the buildings are the towns' own.
-## Called by WayTownPlan, on its worker thread.
+## Called by WayTownPlan, on its worker thread, or in small steps where there are none.
 
 const _BLOCK_DEPTH: float = 36.0 # Metres across one ring of plinths.
 const _BLOCK_WIDTH: float = 36.0 # About how wide a plinth is, going round.
@@ -32,7 +32,22 @@ const _PLOTS: Dictionary[int, Vector2i] = {
 }
 const _SIDES: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 
-var _plan: WayTownPlan
+## The steps, in order. BLOCK, BUILDINGS and TOP are gone through once for every plinth.
+enum _Stage { SQUARE, BLOCK, BUILDINGS, TOP, BRIDGES, TANGENTS, MESH }
+
+const _CELLS: int = 4 # Cells looked at for a building in a step.
+const _ROWS: int = 2 # Rows of cells paved in a step.
+const _BRIDGES: int = 2
+
+var _plan: WayTownPlan # Only set during a step: it holds this one too, and neither would ever be freed.
+var _stage: _Stage = _Stage.SQUARE
+var _next: int = 0 # What the stage does next.
+var _block: int = 0 # The plinth being made,
+var _grid: CityBlockGrid # its cells,
+var _free: Array[Vector2i] = [] # and those to look at for buildings.
+var _keys: Array[Vector2i] = [] # Of all the plinths.
+var _rings: CityLayoutBlueprint
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _town: WayTown
 var _tall: float = 1.0 # Of the plinths, above the ground.
 var _turned: Basis = Basis.IDENTITY # As the town is.
@@ -48,24 +63,68 @@ static func radius_for(rings: int, gap: float, tall: float) -> float:
 	return edge / (WayTown.LEVEL_START - 0.02)
 
 
-func lay_out(plan: WayTownPlan, town: WayTown, settings: WaySettings) -> void:
+## Then call step() until it says it is done.
+func begin(plan: WayTownPlan, town: WayTown, settings: WaySettings) -> void:
 	_plan = plan
 	_town = town
 	_tall = settings.plinth_height
 	_turned = Basis(Vector3.UP, -town.turn)
 	_origin = _place(Vector3.ZERO).origin
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash([town.site, settings.seed, "village"])
-	var rings: CityLayoutBlueprint = make_rings(town, settings)
-	_add_square(rng.randf())
-	for key: Vector2i in rings.nodes:
-		_add_block(rings.nodes[key], rng)
-	for pair: Array in rings.links:
-		_add_bridge(rings.nodes[pair[0]], rings.nodes[pair[1]])
-	_st.generate_tangents()
-	plan.plinths = _st.commit_to_arrays()
-	plan.plinths_at = _origin
+	_rng.seed = hash([town.site, settings.seed, "village"])
+	_rings = make_rings(town, settings)
+	_keys.assign(_rings.nodes.keys())
+	_plan = null
+
+
+## Does a little more, for the plan given to begin(). True once it is done.
+func step(plan: WayTownPlan) -> bool:
+	_plan = plan
+	var done: bool = _do_step()
+	_plan = null
+	return done
+
+
+func _do_step() -> bool:
+	match _stage:
+		_Stage.SQUARE:
+			_add_square(_rng.randf())
+			_go_to(_Stage.BLOCK if not _keys.is_empty() else _Stage.BRIDGES)
+		_Stage.BLOCK:
+			_begin_block(_rings.nodes[_keys[_block]])
+			_go_to(_Stage.BUILDINGS)
+		_Stage.BUILDINGS:
+			_add_buildings(_rings.nodes[_keys[_block]], _next, mini(_next + _CELLS, _free.size()))
+			_next += _CELLS
+			if _next >= _free.size():
+				_add_walls(_rings.nodes[_keys[_block]])
+				_go_to(_Stage.TOP)
+		_Stage.TOP:
+			var rows: int = _grid.half_z * 2 + 1
+			_add_top(_rings.nodes[_keys[_block]], _next, mini(_next + _ROWS, rows))
+			_next += _ROWS
+			if _next >= rows:
+				_block += 1
+				_go_to(_Stage.BLOCK if _block < _keys.size() else _Stage.BRIDGES)
+		_Stage.BRIDGES:
+			for pair: Array in _rings.links.slice(_next, _next + _BRIDGES):
+				_add_bridge(_rings.nodes[pair[0]], _rings.nodes[pair[1]])
+			_next += _BRIDGES
+			if _next >= _rings.links.size():
+				_go_to(_Stage.TANGENTS)
+		_Stage.TANGENTS:
+			_st.generate_tangents()
+			_go_to(_Stage.MESH)
+		_Stage.MESH:
+			_plan.plinths = _st.commit_to_arrays()
+			_plan.plinths_at = _origin
+			return true
+	return false
+
+
+func _go_to(stage: _Stage) -> void:
+	_stage = stage
+	_next = 0
 
 
 ## The rings of plinths, which of them are joined by bridges, and where.
@@ -103,7 +162,8 @@ func _add_square(pick: float) -> void:
 	_plan.add_in_town(_town, Vector2.ZERO, 0.0, WayTownPlan.Kind.LANDMARK, pick, 1.0, _tall)
 
 
-func _add_block(node: CityNodeData, rng: RandomNumberGenerator) -> void:
+## Its streets and ramps, and the cells left for buildings.
+func _begin_block(node: CityNodeData) -> void:
 	var here: Transform3D = node.block_transform()
 	var half: float = node.plinth_depth * 0.5
 	var grid: CityBlockGrid = CityBlockGrid.new(node, _CELL, 0.0)
@@ -117,18 +177,24 @@ func _add_block(node: CityNodeData, rng: RandomNumberGenerator) -> void:
 	if node.ring == _town.rings - 1:
 		grid.mark_street_to(Vector3(0.0, 0.0, half))
 		_ramp(here, Vector3(0.0, 0.0, half), 1.0)
-	_add_buildings(node, grid, rng)
+	_grid = grid
+	_free = grid.free_cells()
+	CityLayoutBlueprint.shuffle(_free, _rng)
+
+
+func _add_walls(node: CityNodeData) -> void:
+	var here: Transform3D = node.block_transform()
 	for face: Dictionary in node.faces():
 		_wall(here, face["a"], face["b"], face["normal"])
-	_add_top(node, grid)
 
 
-## The top, a row of cells at a time: streets, gardens on the plots left over, and paving.
-func _add_top(node: CityNodeData, grid: CityBlockGrid) -> void:
+## Some of the top's rows of cells, from the first on: streets, gardens on the plots left over, and paving.
+func _add_top(node: CityNodeData, first_row: int, last_row: int) -> void:
+	var grid: CityBlockGrid = _grid
 	var here: Transform3D = node.block_transform()
 	var half: float = node.plinth_depth * 0.5
-	var from: float = -half
-	for row: int in range(-grid.half_z, grid.half_z + 1):
+	var from: float = -half if first_row == 0 else (float(first_row - grid.half_z) - 0.5) * _CELL
+	for row: int in range(first_row - grid.half_z, last_row - grid.half_z):
 		var start: float = (float(row) - 0.5) * _CELL
 		if start > from + 0.01:
 			_strip(node, from, start) # What the cells leave at the edge.
@@ -152,7 +218,7 @@ func _add_top(node: CityNodeData, grid: CityBlockGrid) -> void:
 					_quad(here, [Vector3(left, 0.0, start), Vector3(right, 0.0, start), Vector3(right, 0.0, to), Vector3(left, 0.0, to)], Vector3.UP, colour)
 					first = ix + 1
 		from = to
-	if half > from + 0.01:
+	if last_row > grid.half_z * 2 and half > from + 0.01:
 		_strip(node, from, half)
 
 
@@ -216,12 +282,13 @@ func _add_bridge(a: CityNodeData, b: CityNodeData) -> void:
 
 # ---------------------------------------------------------------- buildings
 
-## Fills the plots along the streets, each building facing one: taller ones near the square, cottages at the edge.
-func _add_buildings(node: CityNodeData, grid: CityBlockGrid, rng: RandomNumberGenerator) -> void:
+## Fills the plots along the streets, each building facing one: taller ones near the square, cottages at the edge. Looks at
+## some of the free cells, up to `last` but without it.
+func _add_buildings(node: CityNodeData, first: int, last: int) -> void:
+	var grid: CityBlockGrid = _grid
+	var rng: RandomNumberGenerator = _rng
 	var out: float = float(node.ring + 1) / float(_town.rings)
-	var free: Array[Vector2i] = grid.free_cells()
-	CityLayoutBlueprint.shuffle(free, rng)
-	for cell: Vector2i in free:
+	for cell: Vector2i in _free.slice(first, last):
 		if not grid.is_free(cell) or rng.randf() < _EMPTY:
 			continue
 		var kinds: Array[int] = [WayTownPlan.Kind.COTTAGE]

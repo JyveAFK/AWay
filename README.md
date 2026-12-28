@@ -499,7 +499,8 @@ It also runs in the Compatibility renderer, which web exports use. To see it on 
 - Shaders compile a few at a time behind the loading screen, also those of what you only meet later, and it stays until the frames are steady. And and the distant trees are baked in small steps, because a web
   page freezes while it works on one thing for long.
 - Without Thread Support everything runs on one thread, so new land is built there while you fly, in small steps, for 4 to 10 milliseconds a frame: more while
-  frames come on time. Very fast flights see the finest land a little later. The buildings of a town or village are still laid out in one go.
+  frames come on time. Very fast flights see the finest land a little later. Towns and villages
+  are laid out in small steps too, for 2 milliseconds a frame.
 - For the web, turn on Thread Support in the export options if your host sends the cross-origin isolation
   headers it needs. Without it the land is built on the main thread, which leaves less time for drawing.
 

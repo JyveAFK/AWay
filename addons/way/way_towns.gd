@@ -2,7 +2,7 @@ class_name WayTowns
 extends Node3D
 ## Towns and farmsteads. Put it under a WayWorld. Where towns are, and how big, is in the
 ## WaySettings (Towns), because the ground is levelled for them; this node draws the buildings near
-## the camera, one town site at a time, laid out by WayTownPlan on a worker thread.
+## the camera, one town site at a time, laid out by WayTownPlan on a worker thread, or in small steps where there are none.
 
 ## Your own buildings. Empty = the built-in placeholders.
 @export var prop_set: WayPropSet
@@ -29,6 +29,8 @@ extends Node3D
 @export var model_lods: bool = true
 
 const _MOVE: float = 150.0 # Metres flown before looking again at which sites are near.
+const _HERE_MS: float = 2.0 # Milliseconds a frame for laying out sites where there are no threads,
+const _HERE_MS_LOADING: float = 20.0 # and behind a loading screen.
 
 var _way: WayWorld
 var _library: Array[Array] = [] # Meshes for each WayTownPlan.Kind.
@@ -37,6 +39,7 @@ var _is_yours: Array[bool] = [] # For each WayTownPlan.Kind: from ModelOverride,
 var _sites: Dictionary = {} # Vector2i -> Node3D, or null for one with nothing on it.
 var _waiting: Array[Vector2i] = [] # Nearest last.
 var _task: int = -1
+var _in_steps: bool = false # A site is being laid out here, without threads.
 var _plan: WayTownPlan
 var _plan_site: Vector2i
 var _looked_from: Vector3 = Vector3(INF, INF, INF)
@@ -109,7 +112,7 @@ func get_building_count() -> int:
 
 ## True while sites near the camera are still to be laid out.
 func is_loading() -> bool:
-	return is_processing() and (_task >= 0 or not _waiting.is_empty() or _looked_from.x == INF)
+	return is_processing() and (_is_laying_out() or not _waiting.is_empty() or _looked_from.x == INF)
 
 
 ## How many of the sites last found are laid out, from 0 to 1.
@@ -118,8 +121,12 @@ func get_load_progress() -> float:
 		return 1.0
 	if _looked_from.x == INF:
 		return 0.0
-	var left: int = _waiting.size() + (1 if _task >= 0 else 0)
+	var left: int = _waiting.size() + (1 if _is_laying_out() else 0)
 	return clampf(1.0 - float(left) / float(maxi(_waiting_most, 1)), 0.0, 0.99)
+
+
+func _is_laying_out() -> bool:
+	return _task >= 0 or _in_steps
 
 
 func _process(_delta: float) -> void:
@@ -134,12 +141,33 @@ func _process(_delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_add_site()
-	if _task < 0 and not _waiting.is_empty():
-		_plan_site = _waiting.pop_back()
-		_plan = WayTownPlan.new()
-		_plan.kinds = _kinds
-		_plan.farms = farmsteads
+	if _in_steps or (_task < 0 and not WayWorld.has_threads):
+		_build_here()
+	elif _task < 0 and not _waiting.is_empty():
+		_next_plan()
 		_task = WorkerThreadPool.add_task(_plan.build.bind(_way.settings, _plan_site), false, "Way town")
+
+
+func _next_plan() -> void:
+	_plan_site = _waiting.pop_back()
+	_plan = WayTownPlan.new()
+	_plan.kinds = _kinds
+	_plan.farms = farmsteads
+
+
+## Without threads: a few milliseconds a frame. See WayWorld.has_threads.
+func _build_here() -> void:
+	var until: int = Time.get_ticks_usec() + roundi((_HERE_MS if _way.target_fps > 0 else _HERE_MS_LOADING) * 1000.0)
+	while Time.get_ticks_usec() < until:
+		if not _in_steps:
+			if _waiting.is_empty():
+				return
+			_next_plan()
+			_plan.begin(_way.settings, _plan_site)
+			_in_steps = true
+		elif _plan.step():
+			_in_steps = false
+			_add_site()
 
 
 func _on_origin_shifted(offset: Vector3) -> void:
@@ -181,7 +209,7 @@ func _look_around(p: Vector3) -> void:
 		for a: int in _find_columns(p, reach):
 			var site: Vector2i = Vector2i(a, l)
 			var distance: float = _site_middle(site).distance_to(p)
-			if distance < reach and not _sites.has(site) and not (_task >= 0 and site == _plan_site):
+			if distance < reach and not _sites.has(site) and not (_is_laying_out() and site == _plan_site):
 				distances[site] = distance
 				_waiting.append(site)
 	_waiting_most = _waiting.size()
