@@ -1,7 +1,7 @@
 class_name WayTownPlan
 extends RefCounted
 ## Lays out the buildings of one town site: its town, if it has one, and the farmsteads in the
-## fields around. Runs on worker threads: only reads. The streets the ground shader paints come
+## fields around. Runs on worker threads, or in steps (begin() and step()) where there are none: only reads. The streets the ground shader paints come
 ## from the same WayTown.spot() positions and WaySettings.town_block. A ringed village is laid out by
 ## WayVillagePlan, which also makes its plinths.
 
@@ -21,49 +21,77 @@ var plinths_at: Vector3 = Vector3.ZERO ## The village's middle, from the site's.
 var _s: WaySettings
 var _middle_around: float = 0.0 # Of the site, in metres. (Not a Vector2: too coarse so far round a Ringworld.)
 var _middle_along: float = 0.0
+var _site: Vector2i
+var _town: WayTown # On the site, or null.
+var _village: WayVillagePlan # While it is being laid out.
+var _next_row: int = 0 # Of the town's blocks,
+var _last_row: int = -1
+var _next_farm: int = 0 # and the next farmstead spot.
 
 
 func build(shared: WaySettings, site: Vector2i) -> void:
+	begin(shared, site)
+	while not step():
+		pass
+
+
+## For making it in small steps, where there are no threads, as on most web pages: call this, then step() until it says it is done.
+func begin(shared: WaySettings, site: Vector2i) -> void:
 	_s = shared.thread_copy()
 	var size: float = _s.town_site_size()
 	_middle_around = (float(site.x) + 0.5) * size
 	_middle_along = (float(site.y) + 0.5) * size
-	var town: WayTown = _s.town_on(site)
-	if town != null and town.rings > 0:
-		WayVillagePlan.new().lay_out(self, town, _s)
-	elif town != null and not town.is_gate:
-		_lay_out_town(town)
-	if farms and _s.farmland:
-		for j: int in _FARMS:
-			for i: int in _FARMS:
-				_lay_out_farm(site, i, j, size / float(_FARMS), town)
+	_site = site
+	_town = _s.town_on(site)
+	if _town != null and _town.rings > 0:
+		_village = WayVillagePlan.new()
+		_village.begin(self, _town, _s)
+	elif _town != null and not _town.is_gate:
+		_last_row = ceili(_town.radius / _s.town_block.y)
+		_next_row = -_last_row
+		add_in_town(_town, Vector2.ZERO, 0.0, Kind.LANDMARK, WayHash.unit(_town.site.x, _town.site.y, 60), 1.0)
 
 
-## Blocks of two rows of plots, back to back, each facing its own street. Tall buildings in the
+## Does a little more. True once it is done.
+func step() -> bool:
+	if _village != null:
+		if _village.step(self):
+			_village = null
+	elif _next_row <= _last_row:
+		_lay_out_row(_town, _next_row)
+		_next_row += 1
+	elif farms and _s.farmland and _next_farm < _FARMS * _FARMS:
+		@warning_ignore("integer_division")
+		_lay_out_farm(_site, _next_farm % _FARMS, _next_farm / _FARMS, _s.town_site_size() / float(_FARMS), _town)
+		_next_farm += 1
+	else:
+		return true
+	return false
+
+
+## One row of a town's blocks. A block has two rows of plots, back to back, each facing its own street. Tall buildings in the
 ## middle, then houses, then cottages, and gaps towards the edge.
-func _lay_out_town(town: WayTown) -> void:
+func _lay_out_row(town: WayTown, j: int) -> void:
 	var block: Vector2 = _s.town_block
-	var reach: Vector2i = Vector2i(ceili(town.radius / block.x), ceili(town.radius / block.y))
+	var reach: int = ceili(town.radius / block.x)
 	var depth: float = (block.y - _s.street_width) * 0.5 # Of one row of plots.
 	var plots: int = maxi(1, floori((block.x - _s.street_width) / 14.0))
 	var plot: float = (block.x - _s.street_width) / float(plots)
-	add_in_town(town, Vector2.ZERO, 0.0, Kind.LANDMARK, WayHash.unit(town.site.x, town.site.y, 60), 1.0)
-	for j: int in range(-reach.y, reach.y + 1):
-		for i: int in range(-reach.x, reach.x + 1):
-			if i == 0 and j == 0:
-				continue # The square.
-			for k: int in plots * 2:
-				var roll: int = (i + 64) * 1024 + (j + 64) * 16 + k
-				var side: float = 1.0 if k < plots else -1.0
-				var at: Vector2 = Vector2(
-						float(i) * block.x + (float(k % plots) - float(plots - 1) * 0.5) * plot,
-						float(j) * block.y + side * (depth - 7.0))
-				var out: float = at.length() / town.radius + (WayHash.unit(town.site.x, roll, 61) - 0.5) * 0.25
-				if at.length() > town.radius * 0.93 or WayHash.unit(town.site.x, roll, 62) < smoothstep(0.35, 1.1, out) * 0.6 + 0.06:
-					continue
-				var kind: int = Kind.BLOCK if out < 0.3 else (Kind.HOUSE if out < 0.62 else Kind.COTTAGE)
-				var stretch: float = lerpf(0.8, MOST_STRETCH, WayHash.unit(town.site.x, roll, 64)) if kind == Kind.BLOCK else 1.0
-				add_in_town(town, at, 0.0 if side > 0.0 else PI, kind, WayHash.unit(town.site.y, roll, 63), stretch)
+	for i: int in range(-reach, reach + 1):
+		if i == 0 and j == 0:
+			continue # The square.
+		for k: int in plots * 2:
+			var roll: int = (i + 64) * 1024 + (j + 64) * 16 + k
+			var side: float = 1.0 if k < plots else -1.0
+			var at: Vector2 = Vector2(
+					float(i) * block.x + (float(k % plots) - float(plots - 1) * 0.5) * plot,
+					float(j) * block.y + side * (depth - 7.0))
+			var out: float = at.length() / town.radius + (WayHash.unit(town.site.x, roll, 61) - 0.5) * 0.25
+			if at.length() > town.radius * 0.93 or WayHash.unit(town.site.x, roll, 62) < smoothstep(0.35, 1.1, out) * 0.6 + 0.06:
+				continue
+			var kind: int = Kind.BLOCK if out < 0.3 else (Kind.HOUSE if out < 0.62 else Kind.COTTAGE)
+			var stretch: float = lerpf(0.8, MOST_STRETCH, WayHash.unit(town.site.x, roll, 64)) if kind == Kind.BLOCK else 1.0
+			add_in_town(town, at, 0.0 if side > 0.0 else PI, kind, WayHash.unit(town.site.y, roll, 63), stretch)
 
 
 ## Adds a building at a place in the town, in metres from its middle, raised this far above its ground.

@@ -83,9 +83,9 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 | `way_tree_placer.gd` | Where trees grow, which kind, and how far each darkens the ground: all of a cell (`place()`) or some rows (`place_rows()`). Runs on worker threads. | Settings, fields |
 | `way_tree_models.gd` | The built-in conifer, broadleaf and palm, and simple solid shapes for any tree. | Used by trees |
 | `way_fields.gd` | The field pattern, for placing hedgerow trees. | Mirrors `way_fields.gdshaderinc`; keep in step |
-| `way_towns.gd` | Loads, shows and drops the buildings near the camera. | World, town plan, prop set |
-| `way_town_plan.gd` | Lays out one site's streets of buildings and farmsteads. Runs on worker threads. | Settings, `way_town.gd` |
-| `way_village_plan.gd` | Lays out a ringed village: plinths, streets, bridges, ramps, and which building goes where. The plinths and bridges are one mesh. Runs on worker threads. | Called by the town plan; `addons/floating_city/`; solid through `way_solids.gd` |
+| `way_towns.gd` | Loads, shows and drops the buildings near the camera. `_build_here()` where there are no threads. | World, town plan, prop set |
+| `way_town_plan.gd` | Lays out one site's streets of buildings and farmsteads. Runs on worker threads, or in steps (`begin()`, `step()`) where there are none. | Settings, `way_town.gd` |
+| `way_village_plan.gd` | Lays out a ringed village: plinths, streets, bridges, ramps, and which building goes where. The plinths and bridges are one mesh. Runs on worker threads, or in steps where there are none. | Called by the town plan; `addons/floating_city/`; solid through `way_solids.gd` |
 | `way_town.gd` | Where one town is, its size, the way its streets run, and how many rings (0 = ordinary streets). | Made by settings |
 | `way_prop_set.gd` | Slots for your own buildings. | Used by towns |
 | `way_models.gd` | Your own models: finding them by id, joining each into one mesh, carrying its materials over. | ModelOverride, `way_model.gdshader`; used by towns, trees, city, end cap |
@@ -235,7 +235,7 @@ again. It adds the Models dock to the editor.
 | `wheel_life_test.gd` | On Halcyon: land, houses, bridges and trees solid where they are drawn, walking on terraces, up ramps, over bridges, in the river and against the walls, the glider's launch, flight, landing, glass, hatches and spokes, going outside, thrown balls, the touch buttons, sound. `--width=16` for another size, `--only=walk` for one part |
 | `village_test.gd` | Ringed villages: on level ground, buildings clear of each other, the same every time, solid where drawn, and walking up ramps and over bridges |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
-| `small_steps_test.gd` | Land made in small steps, for where there are no threads, in the Way and on the Ringworld: the same as in one go, short steps, and flying over new land that way with none missing |
+| `small_steps_test.gd` | Land, towns and villages made in small steps, for where there are no threads, in the Way and on the Ringworld: the same as in one go, short steps, and flying over new land that way with none missing |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
 | `tree_wait_test.gd` | Trees near you show early in the countdown over new land, in the Way and on the Ringworld, with no land missing or drawn twice meanwhile. `--width=90` for another size (takes over 2 minutes) |
@@ -266,7 +266,7 @@ again. It adds the Models dock to the editor.
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
-The twenty-six tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-seven tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
