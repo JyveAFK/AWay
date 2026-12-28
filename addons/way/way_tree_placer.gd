@@ -57,6 +57,35 @@ static func autumn(warm: float) -> float:
 ## reach = over 0 also fills shade: for each tree, metres around and along from the cell's corner and how far
 ## it darkens the ground. That includes trees up to reach metres outside the cell, so neighbours agree.
 func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool, within: Rect2 = Rect2(), reach: float = 0.0, shade: PackedVector3Array = PackedVector3Array()) -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var counts: Array[int] = [0, 0, 0]
+	place_rows(s, key, n, heights, farmed, within, reach, shade, find_place_rows(s, key, reach), out, counts)
+	trim(out, counts)
+	return out
+
+
+## The rows of tree squares place() goes through, from x up to but not including y, for doing them a few at a time.
+func find_place_rows(s: WaySettings, key: Vector3i, reach: float) -> Vector2i:
+	var t: int = grid << (tree_level(key.x) - key.x)
+	var rim: int = _find_rim(s, key, reach)
+	return Vector2i(-rim if s.endless else -mini(rim, key.z * t), t + rim)
+
+
+## Squares looked at outside the cell.
+func _find_rim(s: WaySettings, key: Vector3i, reach: float) -> int:
+	var size: float = s.cell_size() / float(1 << key.x)
+	return ceili(reach / size * float(grid << (tree_level(key.x) - key.x)))
+
+
+## Takes off the room left over once all rows are done. counts = how many trees of each Kind there are.
+func trim(out: Array[PackedFloat32Array], counts: Array[int]) -> void:
+	for kind: int in 3:
+		out[kind].resize(counts[kind] * stride)
+
+
+## Some of the rows of place(), added to out, counts and shade. The rows have to come in order.
+func place_rows(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, farmed: bool, within: Rect2, reach: float, shade: PackedVector3Array,
+		rows: Vector2i, out: Array[PackedFloat32Array], counts: Array[int]) -> void:
 	var radius: float = s.radius()
 	var size: float = s.cell_size() / float(1 << key.x)
 	var step: float = size / float(n)
@@ -66,14 +95,9 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 	var level: int = tree_level(key.x)
 	var t: int = grid << (level - key.x)
 	var fine: float = s.cell_size() / float(1 << max_lod) / float(grid)
-	var out: Array[PackedFloat32Array] = []
-	var counts: Array[int] = [0, 0, 0]
-	for kind: int in 3:
-		var buffer: PackedFloat32Array = PackedFloat32Array()
-		out.append(buffer)
 	var all_around: int = (s.cells_around() << key.x) * t
-	var rim: int = ceili(reach / size * float(t)) # Squares looked at outside the cell.
-	for tj: int in range(-rim if s.endless else -mini(rim, key.z * t), t + rim):
+	var rim: int = _find_rim(s, key, reach)
+	for tj: int in range(rows.x, rows.y):
 		for ti: int in range(-rim, t + rim):
 			var outside: bool = ti < 0 or tj < 0 or ti >= t or tj >= t
 			var gx: int = key.y * t + ti
@@ -195,6 +219,3 @@ func place(s: WaySettings, key: Vector3i, n: int, heights: PackedFloat32Array, f
 			buffer[custom + 2] = autumn(warm) * (1.0 if WayHash.unit(fx, fz, 19) > 0.3 else 0.3) if kind == Kind.BROADLEAF else 0.0
 			buffer[custom + 3] = smoothstep(0.29, 0.22, warm - maxf(ground - 150.0, 0.0) * 0.00035) if s.snow else 0.0
 			counts[kind] += 1
-	for kind: int in 3:
-		out[kind].resize(counts[kind] * stride)
-	return out

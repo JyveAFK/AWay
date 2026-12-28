@@ -493,10 +493,10 @@ It also runs in the Compatibility renderer, which web exports use. To see it on 
 - In a browser, lines that start with `[Timing]` in the developer tools' console say how long each step of loading took, and which frames in play were long.
 - Shaders compile a few at a time behind the loading screen, also those of what you only meet later, and it stays until the frames are steady. And and the distant trees are baked in small steps, because a web
   page freezes while it works on one thing for long.
-- Without Thread Support everything runs on one thread, so new land is built there for a few milliseconds a frame while you fly. On Halcyon that is done in small steps,
-  which leaves no hitches; very fast flights only see the finest land a little later. In the other worlds a cell is still made in one go.
+- Without Thread Support everything runs on one thread, so new land is built there while you fly, in small steps, for 4 to 10 milliseconds a frame: more while
+  frames come on time. Very fast flights see the finest land a little later. The buildings of a town or village are still laid out in one go.
 - For the web, turn on Thread Support in the export options if your host sends the cross-origin isolation
-  headers it needs. Without it the land is built on the main thread, which can stutter.
+  headers it needs. Without it the land is built on the main thread, which leaves less time for drawing.
 
 ## Your own scripts and shaders
 

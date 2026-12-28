@@ -74,13 +74,13 @@ decisions and working rules, and what comes next: [HANDOVER.md](HANDOVER.md).
 
 | File | What it does | Connects to |
 | --- | --- | --- |
-| `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building (`_build_here()` where there are no threads, as on the web), materials and far haze. | Everything below |
+| `way_world.gd` | The main node, and the biggest file. In order: settings, public queries, per frame and moving the world back, cell choice, cache, build order, `_resolve()` (what is shown), building (`_build_here()` in small steps, `CellJob`, where there are no threads, as on the web), materials and far haze. | Everything below |
 | `way_frame.gd` | Which way is up, angles and points in the tube, round a centre line at 0, 0 or anywhere else. For scene positions use the functions of the same names on `WayWorld`. | Used by all |
 | `way_settings.gd` | Width, cell size and the land recipe (`land_at()`), lakes, biomes (`moisture_at()`, `temperature_at()`, `settled_at()`, `forest_cover()`, `farm_cover()`), how much is forest (`forest_amount`), how large the regions are (`get_land_scale()`), snow or not, and town sites (`town_on()`). | Read by all |
-| `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
+| `way_cell_builder.gd` | Builds one curved cell as a mesh, with skirts, edge stitching and the shade under trees. Runs on worker threads, or in steps (`Job`) where there are none. `build()` runs the same steps in one go. | Settings, tree placer; vertex data read by `way_ground.gdshader` |
 | `way_water.gd` | The lakes' one curved sheet. | World, `way_water.gdshader` |
 | `way_trees.gd` | Tree settings and mesh slots, baking impostors or loading them from disk, fade distances, and giving cells their trees. | World, tree placer, `impostor/` |
-| `way_tree_placer.gd` | Where trees grow, which kind, and how far each darkens the ground. Runs on worker threads. | Settings, fields |
+| `way_tree_placer.gd` | Where trees grow, which kind, and how far each darkens the ground: all of a cell (`place()`) or some rows (`place_rows()`). Runs on worker threads. | Settings, fields |
 | `way_tree_models.gd` | The built-in conifer, broadleaf and palm, and simple solid shapes for any tree. | Used by trees |
 | `way_fields.gd` | The field pattern, for placing hedgerow trees. | Mirrors `way_fields.gdshaderinc`; keep in step |
 | `way_towns.gd` | Loads, shows and drops the buildings near the camera. | World, town plan, prop set |
@@ -234,6 +234,7 @@ again. It adds the Models dock to the editor.
 | `wheel_life_test.gd` | On Halcyon: land, houses, bridges and trees solid where they are drawn, walking on terraces, up ramps, over bridges, in the river and against the walls, the glider's launch, flight, landing, glass, hatches and spokes, going outside, thrown balls, the touch buttons, sound. `--width=16` for another size, `--only=walk` for one part |
 | `village_test.gd` | Ringed villages: on level ground, buildings clear of each other, the same every time, solid where drawn, and walking up ramps and over bridges |
 | `stream_test.gd` | Holes, double draws, moving the world back, build time per cell |
+| `small_steps_test.gd` | Land made in small steps, for where there are no threads, in the Way and on the Ringworld: the same as in one go, short steps, and flying over new land that way with none missing |
 | `ring_test.gd` | The Ringworld: land everywhere once all the way round, cells meet, flying level round it, its walls, roof and slowing down near them, the ridge and walkway, moving the world, the lakes, and opening it from the title page |
 | `ring_life_test.gd` | On the Ringworld: towns and trees off the ridge and solid where they are drawn, walking on the land and the walkway, the glider's launch, walls and roof, the touch buttons, clouds. `--only=walk` for one part |
 | `tree_wait_test.gd` | Trees near you show early in the countdown over new land, in the Way and on the Ringworld, with no land missing or drawn twice meanwhile. `--width=90` for another size (takes over 2 minutes) |
@@ -263,7 +264,7 @@ again. It adds the Models dock to the editor.
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
-The twenty-five tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-six tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs
