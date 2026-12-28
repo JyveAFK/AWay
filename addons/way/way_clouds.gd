@@ -23,7 +23,7 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export_range(0.2, 1.0, 0.05) var resolution_scale: float = 0.5
 ## How much of each frame is kept from the one before. Lower = grainier, but nothing smears.
 @export_range(0.0, 0.97) var smoothing: float = 0.9
-## Clouds fade out before this many metres, and further in tubes wider than 10 km (haze_scaling on WayWorld).
+## Clouds and their shadows fade out before this many metres, and further in tubes wider than 10 km (haze_scaling on WayWorld).
 ## Shorter is faster.
 @export_range(5000.0, 80000.0, 1000.0) var draw_distance: float = 45000.0
 ## Beyond draw_distance, paint clouds on the land and lakes. For a Ringworld, whose land you see from very far away.
@@ -335,7 +335,7 @@ func _process(delta: float) -> void:
 
 	_sheet_material.set_shader_parameter("cloud_image", image)
 	_sheet_material.set_shader_parameter("color_size", color_size)
-	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance() if paint_far or _way is WayRing or _way is WayWheel else 1.0e9)
+	_sheet_material.set_shader_parameter("shadows_until", get_draw_distance())
 	_sheet_material.set_shader_parameter("shadows_down_to", -15.0 if _way is WayWheel else -1.0e9)
 	_sheet_material.set_shader_parameter("shadows", shadows)
 	_show_line(image, float(color_size.x) / float(image_size.x))
