@@ -111,7 +111,8 @@ var sound: WaySound
 const _SHADERS: String = "res://addons/way/shaders/"
 # Across each edge of a cell: the start, the far end, the two sides.
 const _ACROSS: Array[Vector3i] = [Vector3i(0, 0, -1), Vector3i(0, 0, 1), Vector3i(0, -1, 0), Vector3i(0, 1, 0)]
-const _HERE_MS: float = 4.0 # Milliseconds a frame for building cells where there are no threads,
+const _HERE_MS: float = 4.0 # Milliseconds a frame for building cells where there are no threads, at the least,
+const _HERE_MS_MOST: float = 10.0 # while frames come on time (see WayPacer),
 const _HERE_MS_LOADING: float = 40.0 # and behind a loading screen.
 const _MOST_CUTS: int = 4 # A piece is at least a sixteenth of its cell wide.
 const _BARE_LATER: float = 2.0 # Cells too big to have trees wait as if they were this many times further away.
@@ -1129,10 +1130,11 @@ func _start_jobs() -> void:
 		_tasks.append(WorkerThreadPool.add_task(_build_waiting, true, "Way cells"))
 
 
-## Without threads, as on most web pages: builds cells here, a few milliseconds a frame, so that flying stays smooth. The first ones, and
-## all of them behind a loading screen, get more, as there is nothing to look at yet.
+## Without threads, as on most web pages: builds cells here, a few milliseconds a frame, so that flying stays smooth: more while frames
+## come on time, or land would fall behind in fast flight. The first ones, and all of them behind a loading screen, get the most, as there is nothing to look at yet.
 func _build_here() -> void:
-	var until: int = Time.get_ticks_usec() + roundi((_HERE_MS if target_fps > 0 and _outline_built else _HERE_MS_LOADING) * 1000.0)
+	var most: float = lerpf(_HERE_MS, _HERE_MS_MOST, _pacer.effort) if target_fps > 0 and _outline_built else _HERE_MS_LOADING
+	var until: int = Time.get_ticks_usec() + roundi(most * 1000.0)
 	while Time.get_ticks_usec() < until:
 		if _job == null:
 			if _queue.is_empty():
@@ -1153,8 +1155,8 @@ func _build_here() -> void:
 
 
 ## Something that makes a cell in small steps, for _build_here(). null = _build_cell() makes it in one go.
-func _begin_cell(_key: Vector3i) -> CellJob:
-	return null
+func _begin_cell(key: Vector3i) -> CellJob:
+	return _LandJob.new(WayCellBuilder.Job.new(settings, key, cell_resolution, _indices, ground_material, _placer))
 
 
 ## A cell being made bit by bit. step() does a little more, and says true once `result` is what _build_cell() gives.
@@ -1164,6 +1166,19 @@ class CellJob:
 
 	func step() -> bool:
 		return true
+
+
+class _LandJob extends CellJob:
+	var _land: WayCellBuilder.Job
+
+	func _init(land: WayCellBuilder.Job) -> void:
+		_land = land
+
+	func step() -> bool:
+		if _land.step():
+			result = _land.result
+			return true
+		return false
 
 
 ## One builder, on a worker thread: builds the handed-over cells until there are none left, or

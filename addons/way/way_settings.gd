@@ -408,12 +408,20 @@ func town_near(around: float, along: float) -> WayTown:
 ## For a thread_copy() that only looks at one patch of land (metres around and along): if no town
 ## reaches it, stops looking for them at every point, which is a good part of the cost of the land.
 func keep_towns_near(patch: Rect2) -> void:
-	var size: float = town_site_size()
 	_townless = true
+	for site: Vector2i in town_sites_in(patch):
+		if town_on(site) != null:
+			_townless = false
+
+
+## The sites a patch of land touches (metres around and along), as town_on() wants them.
+func town_sites_in(patch: Rect2) -> Array[Vector2i]:
+	var size: float = town_site_size()
+	var sites: Array[Vector2i] = []
 	for l: int in range(floori(patch.position.y / size), floori(patch.end.y / size) + 1):
 		for a: int in range(floori(patch.position.x / size), floori(patch.end.x / size) + 1):
-			if town_on(Vector2i(posmod(a, town_sites_around()), l)) != null:
-				_townless = false
+			sites.append(Vector2i(posmod(a, town_sites_around()), l))
+	return sites
 
 
 ## False where there is no town, or gate, to look for.
