@@ -199,6 +199,7 @@ again. It adds the Models dock to the editor.
 ## `demo/`
 
 - The web build's settings (sound off, lighter, the desktop's light) are on `title.gd`, group "Web build". They go into `WayOptions.starting`, which a player's own choices win from.
+- `auto_quality.gd` (`WayAutoQuality`): changes cloud quality, render scale and smooth edges in the web build, by the frame rate. `title.gd` sets up its steps, `game_menu.gd` puts one in each world.
 - `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options.
 - `world_opener.gd` (`WayOpener`): opens a world behind a loading screen with the title page's choices. Used by the title page and the gates.
 - `gate_travel.gd` (`WayGateTravel`): what happens when you go through a gate, and which gate leads back.
@@ -258,6 +259,7 @@ again. It adds the Models dock to the editor.
 | `loading_test.gd` | The loading screen waits for everything, its progress never goes back, and it puts back what it changed; the title page's choices |
 | `gate_test.gd` | Gates: nothing changes while they are off; level, dry, clear ground, also in Halcyon; rings that stop the camera, the glider and the walker, and plinths to walk on; going through and back between all three worlds, coming out as you went in, flying, walking or gliding. pictures that are kept, and gates that stay unknown. `--only=land`, `solid`, `own`, `views` or `trip` |
 | `web_build_test.gd` | The web build's settings: off on the desktop by themselves, what On starts with, a player's choices winning, sounds only made once wanted, nothing left from preparing the shaders (that last with a display and `--rendering-method gl_compatibility`) |
+| `auto_quality_test.gd` | The web build's automatic quality on made-up slow and fast machines, a player's choices winning, and its switch |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |

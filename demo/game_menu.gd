@@ -52,6 +52,11 @@ func _ready() -> void:
 	for key: StringName in WayOptions.DEFAULTS:
 		if WayOptions.is_chosen(key):
 			_apply(key)
+	if WayAutoQuality.is_offered():
+		var auto: WayAutoQuality = WayAutoQuality.new()
+		auto.name = "AutoQuality"
+		auto.clouds = _clouds
+		add_child(auto)
 
 
 func _process(_delta: float) -> void:
@@ -112,8 +117,7 @@ func back_to_title() -> void:
 
 func _open_options() -> void:
 	if _clouds != null: # K changes it as well.
-		if _clouds.quality != WayOptions.read(&"cloud_quality"):
-			WayOptions.choose(&"cloud_quality", _clouds.quality)
+		WayOptions.notice_clouds(_clouds)
 	if way.sound != null: # So that you hear what the sliders do.
 		way.sound.process_mode = Node.PROCESS_MODE_ALWAYS
 	_card.hide()

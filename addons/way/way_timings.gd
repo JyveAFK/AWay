@@ -42,6 +42,12 @@ static func note(what: String) -> void:
 		print("[Timing] %6.2f s  %s" % [seconds_since(_started) if _started >= 0 else 0.0, what])
 
 
+## The same for something that happens in play.
+static func note_play(what: String) -> void:
+	if is_on():
+		print("[Timing] %s, %.0f s into play" % [what, seconds_since(_watcher._since) if is_instance_valid(_watcher) else 0.0])
+
+
 ## A step is done that began at this many microseconds.
 static func note_step(what: String, began: int) -> void:
 	note("%s: took %.2f s" % [what, seconds_since(began)])

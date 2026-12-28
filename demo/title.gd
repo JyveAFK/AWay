@@ -34,6 +34,13 @@ enum WebBuild { AUTO, ON, OFF }
 @export_range(0.3, 1.0, 0.05) var web_render_scale: float = 0.8
 ## Smoothing the edges of things (MSAA) costs more than anything else here.
 @export var web_smooth_edges: bool = false
+## Changes the cloud quality, render scale and smooth edges while you play: less when frames are slow, more when there is room. They are then only where it
+## starts. What a player picks on the options page stays as it is. Off = they stay as set here.
+@export var web_auto_quality: bool = true
+## The frame rate it tries to hold.
+@export_range(20, 120, 1, "suffix:fps") var web_target_fps: int = 60
+## It never goes below this render scale.
+@export_range(0.3, 1.0, 0.05) var web_lowest_render_scale: float = 0.5
 
 @onready var _name: Label = %Name
 @onready var _world: OptionButton = %World
@@ -96,11 +103,13 @@ func _ready() -> void:
 func _use_web_build() -> void:
 	var on: bool = web_build == WebBuild.ON or (web_build == WebBuild.AUTO and OS.has_feature("web"))
 	WayOptions.starting.clear()
+	WayAutoQuality.clear()
 	WayOptions.match_desktop_light = on and web_match_desktop_light
 	WayTimings.forced = on
 	if on:
 		WayOptions.starting = {&"sound": web_sound, &"cloud_quality": web_cloud_quality, &"detail": web_detail,
-			&"render_scale": web_render_scale, &"smooth_edges": web_smooth_edges}
+			&"render_scale": web_render_scale, &"smooth_edges": web_smooth_edges, &"auto_quality": web_auto_quality}
+		WayAutoQuality.set_up(float(web_target_fps), minf(web_lowest_render_scale, web_render_scale))
 
 
 ## Each world has its own choices: the Ringworld has one size so far, the wheel station has a roof and a low orbit to choose.

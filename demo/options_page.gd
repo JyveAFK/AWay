@@ -41,6 +41,8 @@ func _ready() -> void:
 	_add_switch(controls, "Glider: W up, S down", &"invert_pitch")
 
 	var view: GridContainer = _add_group(_add_column(), "View")
+	if WayAutoQuality.is_offered():
+		_add_switch(view, "Automatic quality", &"auto_quality")
 	_add_list(view, "Cloud quality", &"cloud_quality", ["Low", "Medium", "High"])
 	var heights: Vector2 = WayOptions.RANGES[&"cloud_height"]
 	_add_slider(view, "Cloud height", &"cloud_height", heights.x, heights.y, 100.0, "%d m", 1.0)
@@ -55,6 +57,9 @@ func _ready() -> void:
 
 	var note: Label = Label.new()
 	note.text = "Detail and autoplay count from the next Start.\nA lower render scale, or no smooth edges, is faster."
+	if WayAutoQuality.is_offered():
+		note.text = "Detail and autoplay count from the next Start. Automatic quality sets cloud quality, render scale and smooth edges, except those you pick. Switch it off and on again to hand them all back."
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.modulate.a = 0.7
 	rows.add_child(note)
@@ -82,12 +87,16 @@ func _process(delta: float) -> void:
 func open() -> void:
 	if WayOptions.is_chosen(&"fullscreen"): # The system has ways of its own to change it.
 		WayOptions.choose(&"fullscreen", WayOptions.is_fullscreen(get_window()))
+	_show_all()
+	show()
+	_back.grab_focus()
+
+
+func _show_all() -> void:
 	_refreshing = true
 	for show_now: Callable in _refresh:
 		show_now.call()
 	_refreshing = false
-	show()
-	_back.grab_focus()
 
 
 func close() -> void:
@@ -134,9 +143,15 @@ func _change(key: StringName, value: Variant) -> void:
 	if _refreshing:
 		return
 	WayOptions.choose(key, value)
+	if key == &"auto_quality":
+		WayAutoQuality.switch(value)
+		_show_all()
 	WayOptions.apply_to_window(get_window())
 	_unsaved = _SAVE_AFTER
 	changed.emit(key)
+	if key == &"auto_quality":
+		for other: StringName in WayAutoQuality.KEYS:
+			changed.emit(other)
 
 
 ## Sizes the writing to the window: two columns side by side, or one above the other in a narrow window.
@@ -144,7 +159,8 @@ func _fit() -> void:
 	var window: Vector2 = get_viewport_rect().size
 	_columns.vertical = window.x < window.y
 	var across: float = 0.036 if _columns.vertical else 0.018
-	var down: float = 0.02 if _columns.vertical else 0.03
+	var down: float = 0.0165 if _columns.vertical else 0.03 # So that Back still fits below it all.
+	_columns.add_theme_constant_override("separation", 16 if _columns.vertical else 40)
 	var size_now: int = maxi(roundi(minf(window.x * across, window.y * down)), 10)
 	theme.default_font_size = size_now
 	for control: Control in _controls:

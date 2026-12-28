@@ -164,6 +164,7 @@ in `options.cfg` in the project's user data folder (in the browser, for a web bu
 | Cloud quality | The same as K, without off |
 | Cloud height | Metres from the ground to the bottom of the clouds, the same at every size. Low down, hilltops reach into them |
 | Detail | How far you see, how fine the ground is far away, and how many trees there are. Medium is what is set in the scene. It counts from the next Start |
+| Automatic quality | Only in the web build. Changes cloud quality, render scale and smooth edges to keep the frame rate up, except those you pick yourself. Switch it off and on again to hand them all back |
 | Render scale | Draws the 3D view and the clouds with fewer pixels, and the menus as sharp as ever. Try it first if it runs slowly |
 | Glider camera | How far behind the glider the camera is. Medium is what is set on `Glider` |
 | Fullscreen | Not in a browser, which has its own |
@@ -488,6 +489,10 @@ It also runs in the Compatibility renderer, which web exports use. To see it on 
 - **Web build**, on the title page's root node in the inspector (`demo/title.tscn`): Auto switches it on by itself in a browser, On does so on
   the desktop too, to try it, and Off never. It starts with sound off, low cloud quality and detail, a render scale of 80% and no smooth
   edges, each of which you can change there. Players can still change them on the options page, and what they pick is kept.
+- **Automatic quality** (`web_auto_quality` there) then changes cloud quality, render scale and smooth edges while you play, to hold `web_target_fps`. A few
+  seconds of slow frames, and it draws less, down to `web_lowest_render_scale`. After a while of good ones it tries more, one step at a time, up to what the desktop
+  has, and takes back what turns out too slow. If drawing less does not help, it goes back to where it was. Detail only counts from a Start, so it leaves that alone.
+  `[Timing] Quality` lines in the browser's console say what it does and at what frame rate.
 - It also gives Compatibility the light of Forward+ (`match_desktop_light` on the `Way` node, for use without the web build). Without that, colours are
   darker and stronger, and the haze is thinner, because that renderer adds up light differently.
 - In a browser, lines that start with `[Timing]` in the developer tools' console say how long each step of loading took, and which frames in play were long.

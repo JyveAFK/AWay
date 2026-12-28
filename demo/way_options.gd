@@ -23,6 +23,7 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 	&"detail": Detail.MEDIUM,
 	&"render_scale": 1.0,
 	&"smooth_edges": true,
+	&"auto_quality": false,
 	&"fullscreen": false,
 	&"glider_camera": 1,
 	&"look_sensitivity": 1.0,
@@ -72,9 +73,27 @@ static func is_chosen(key: StringName) -> bool:
 	return _chosen.has(key) or starting.has(key)
 
 
+## Whether a player has set it, on the options page or with K.
+static func is_picked(key: StringName) -> bool:
+	_load()
+	return _chosen.has(key)
+
+
 static func choose(key: StringName, value: Variant) -> void:
 	_load()
 	_chosen[key] = value
+
+
+## As if it was never picked.
+static func forget(key: StringName) -> void:
+	_load()
+	_chosen.erase(key)
+
+
+## K changes the clouds too: that counts as picked.
+static func notice_clouds(clouds: WayClouds) -> void:
+	if clouds.quality != read(&"cloud_quality"):
+		choose(&"cloud_quality", clouds.quality)
 
 
 ## Metres across the tube last picked on the title page, also the time before. 0 = never.
@@ -184,13 +203,18 @@ static func _is_tool() -> bool:
 static func apply_to_window(window: Window) -> void:
 	if is_chosen(&"master_volume"):
 		AudioServer.set_bus_volume_linear(0, read(&"master_volume"))
+	apply_view(window)
+	if is_chosen(&"fullscreen") and can_fill_screen() and is_fullscreen(window) != read(&"fullscreen"):
+		window.mode = Window.MODE_FULLSCREEN if read(&"fullscreen") else Window.MODE_WINDOWED
+
+
+## Of those, only the render scale and smooth edges.
+static func apply_view(window: Window) -> void:
 	if is_chosen(&"render_scale"):
 		window.scaling_3d_scale = maxf(read(&"render_scale"), 0.25)
 	if is_chosen(&"smooth_edges"):
 		var usual: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
 		window.msaa_3d = maxi(usual, Viewport.MSAA_2X) as Viewport.MSAA if read(&"smooth_edges") else Viewport.MSAA_DISABLED
-	if is_chosen(&"fullscreen") and can_fill_screen() and is_fullscreen(window) != read(&"fullscreen"):
-		window.mode = Window.MODE_FULLSCREEN if read(&"fullscreen") else Window.MODE_WINDOWED
 
 
 ## In a browser, that is up to the browser.
