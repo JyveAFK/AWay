@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the clouds: whole blocks fit round tubes of any width, they are as high above the land in each and stay below the centre line,
 ## jumps through clear air never land in or beyond cloud once the block is rolled up, amount hides
-## about the right share, spin turns them, and the clouds stay put when the world moves back.
+## about the right share, spin turns them, their shadows end where they do, and the clouds stay put when the world moves back.
 ## Run: godot --headless --path . -s tools/cloud_test.gd
 
 var _failed: bool = false
@@ -142,6 +142,12 @@ func _run() -> void:
 	_clouds.cloud_height = 2000.0
 	_check("moved up to %.0f m while running" % _height_of(_value("cloud_base")), absf(_height_of(_value("cloud_base")) - 2000.0) < 0.1
 		and _value("cloud_top") < _value("cloud_base") and _clouds.get_base_radius() - _clouds.get_top_radius() < tall)
+	for distance: float in [5000.0, 7000.0]: # Both nearer than view_distance, which also limits them.
+		_clouds.draw_distance = distance
+		await process_frame
+		await process_frame
+		_check("drawn up to %.0f m, their shadows end there too" % distance, is_equal_approx(_value("draw_distance"), distance)
+			and is_equal_approx(_clouds._sheet_material.get_shader_parameter("shadows_until"), distance))
 	_clouds.enabled = false
 	await process_frame
 	_check("turned off, nothing is drawn", not _clouds._sheet.visible)
