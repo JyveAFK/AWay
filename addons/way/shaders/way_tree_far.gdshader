@@ -58,7 +58,7 @@ void fragment() {
 		NORMAL = imp_view_normal(imp_normal(local, cells, cell2, weights), axis_x, axis_y, VIEW_MATRIX);
 	}
 	float haze = haze_amount(world_pos, CAMERA_POSITION_WORLD);
-	ALBEDO = scene_colour(tree_colour(source_light(t.rgb / max(t.a, 0.001)), dot(NORMAL, normalize(light_from))) * (1.0 - haze));
+	ALBEDO = scene_colour(tree_colour(as_source(t.rgb / max(t.a, 0.001)), dot(NORMAL, normalize(light_from))) * (1.0 - haze));
 	EMISSION = scene_colour(haze_light(world_pos, CAMERA_POSITION_WORLD, haze));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;

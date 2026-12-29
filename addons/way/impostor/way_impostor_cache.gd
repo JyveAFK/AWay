@@ -6,7 +6,7 @@ extends RefCounted
 ## the name no longer matches, so the tree is baked afresh. A damaged file counts as missing.
 
 ## Raise this after changing how an impostor is baked: older files are then ignored.
-const VERSION: int = 2
+const VERSION: int = 3
 const _MAGIC: String = "WAYB"
 const _ENDING: String = ".bake"
 # What is kept of a WayImpostor just as it is.
