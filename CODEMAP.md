@@ -151,7 +151,8 @@ Its light at the hub is `ring/way_ring_light.gd`.
 
 **`impostor/`** (distant trees, from NoisyTerrain): `way_impostor_baker.gd` renders a tree from many views,
 `way_impostor.gd` is the result, `way_impostor_cache.gd` keeps it in `user://way_cache` for the next start (raise its
-`VERSION` after changing how impostors are baked), `way_impostor.gdshaderinc` draws it, `way_impostor_normals*` are for the bake.
+`VERSION` after changing how impostors are baked), `way_impostor.gdshaderinc` draws it, `way_impostor_normals*` and
+`way_impostor_mips` (the smaller copies seen far away, averaged as light) are for the bake.
 
 **`shaders/`**
 

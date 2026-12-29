@@ -329,7 +329,7 @@ func _bake(kind: int, source: Mesh) -> void:
 	if cache_impostors:
 		cache_key = _cache.key(source, {"views": impostor_views, "tile": impostor_tile_size, "layout": impostor_layout,
 			"slices": impostor_slices, "triangles": impostor_triangles, "collapse": impostor_collapse_empty,
-			"blend": impostor_blend, "normals": impostor_normal_map})
+			"blend": impostor_blend, "normals": impostor_normal_map, "desktop_light": _bakes_as_light()})
 		if cache_key.is_empty():
 			print("[Way] tree cache: tree %d has a material that can't be checked for changes, so it is baked at every start" % kind)
 	var baked: WayImpostor = _cache.load_impostor(cache_key)
@@ -360,7 +360,32 @@ func _render_impostor(kind: int, source: Mesh) -> WayImpostor:
 	baker.progress.connect(func(stage: String, done: int, total: int) -> void:
 		var stages: Array[String] = ["rendering views", "rendering normals", "fitting layouts", "done"]
 		_baked[kind] = minf((float(stages.find(stage)) + float(done) / float(total)) / 3.0, 1.0))
-	return await baker.bake(source, self)
+	return await baker.bake(_bake_model(source) if _bakes_as_light() else source, self)
+
+
+## With WayWorld.match_desktop_light the shaders in the Compatibility renderer take vertex colours as light, as Forward+ does.
+func _bakes_as_light() -> bool:
+	return _way != null and _way.match_desktop_light and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+## The tree to bake then. The renderer itself still takes vertex colours as a screen shows them, so they are turned into
+## that first. Otherwise far trees would come out too dark.
+static func _bake_model(source: Mesh) -> Mesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	for i: int in source.get_surface_count():
+		var arrays: Array = source.surface_get_arrays(i)
+		var original: Material = source.surface_get_material(i)
+		if original == null and source is PrimitiveMesh:
+			original = (source as PrimitiveMesh).material
+		var painted: BaseMaterial3D = original as BaseMaterial3D
+		if painted != null and painted.vertex_color_use_as_albedo and not painted.vertex_color_is_srgb and arrays[Mesh.ARRAY_COLOR] != null:
+			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for v: int in colours.size():
+				colours[v] = colours[v].linear_to_srgb()
+			arrays[Mesh.ARRAY_COLOR] = colours
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(i, original)
+	return mesh
 
 
 ## A copy of a tree mesh where every surface draws with the fading tree shader, filled in from
