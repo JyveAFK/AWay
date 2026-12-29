@@ -15,14 +15,14 @@ or starting to walk or glide. Looking about does not stop it, and the menu only 
 Pick **Ringworld** under World on the title page for a ring about 1,000 km across instead: see [The Ringworld](#the-ringworld). Pick **Halcyon** for a
 wheel-shaped space station 4 to 32 km across: see [Halcyon](#halcyon-the-wheel-station).
 
-Escape pauses, with a menu to go on, change the options, or go back to the title page for another seed or size. It
+Escape pauses, with a menu to go on, change the options, see the licenses (About), or go back to the title page for another seed or size. It
 still has the ones you used last, until you close the game.
 
 To skip the title page, open `demo/demo.tscn` and run that scene (F6), `demo/ring.tscn` for the Ringworld, or `demo/wheel.tscn` for Halcyon.
 
 | Key | Does |
 | --- | --- |
-| Escape | The menu: pause, options, back to the title page |
+| Escape | The menu: pause, options, about, back to the title page |
 | Right mouse button, or Tab | Look around |
 | W A S D, Q E | Fly, down and up |
 | Shift, mouse wheel | Go 8 times faster, change speed |
@@ -524,3 +524,11 @@ and in tubes more than 16 km across sideways as well. So the centre line is not 
 - The land is lit by the `Sun`'s colour and energy, but from the centre line. Ordinary materials get the
   light as it is, which is only right near the camera.
 - Noise is read with 32-bit numbers, so the finest detail gets coarser after thousands of kilometres.
+
+## Licenses
+
+The Way is under the [MIT license](LICENSE). About, on the title page and in the Escape menu, shows it in the game, with the
+licenses of Godot, of the parts inside Godot, and of the Godot logo in the loading picture. Whoever gives the game to others has to
+include these, and the page does that.
+
+If you add something made by others, such as a model, sound or font, add it to `CREDITS` at the top of `demo/about_page.gd`.

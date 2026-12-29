@@ -201,13 +201,14 @@ again. It adds the Models dock to the editor.
 
 - The web build's settings (sound off, lighter, the desktop's light) are on `title.gd`, group "Web build". They go into `WayOptions.starting`, which a player's own choices win from.
 - `auto_quality.gd` (`WayAutoQuality`): changes cloud quality, render scale and smooth edges in the web build, by the frame rate. `title.gd` sets up its steps, `game_menu.gd` puts one in each world.
-- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options.
+- `title.tscn`, `title.gd`: the title page, which the project opens on. Name, the Way, the Ringworld or Halcyon, seed, size, what each has to turn on or off, Start, Options, About.
 - `world_opener.gd` (`WayOpener`): opens a world behind a loading screen with the title page's choices. Used by the title page and the gates.
 - `gate_travel.gd` (`WayGateTravel`): what happens when you go through a gate, and which gate leads back.
 - `gate_compass.gd` (`WayGateCompass`): the strip with the nearest gates (M), in the HUD.
 - `gates.tres`: the gates' settings.
-- `game_menu.gd`: the Escape menu: pausing, options, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
+- `game_menu.gd`: the Escape menu: pausing, options, about, back to the title page. A browser takes Escape to let go of the mouse, so that opens it too.
 - `options_page.gd` (`WayOptionsPage`), `way_options.gd` (`WayOptions`): the options page, and what is kept (also which world, and the sizes of the tube and the wheel), with its defaults and the three levels of detail.
+- `about_page.gd` (`WayAboutPage`): the About page, with the licenses of the Way, Godot and the parts inside Godot (those come from the engine). Opened by `title.gd` and `game_menu.gd`. Credit for anything made by others goes in its `CREDITS`; its `LICENSE` repeats the file of that name.
 - `loading.tscn`: the loading screen and its settings, used by the title page and by `demo.tscn`.
 - `demo.tscn` (the Way itself) and `way_settings.tres` were made by `tools/build_demo.gd`, which
   replaces both, losing any changes made in the editor.
@@ -262,12 +263,13 @@ again. It adds the Models dock to the editor.
 | `web_build_test.gd` | The web build's settings: off on the desktop by themselves, what On starts with, a player's choices winning, sounds only made once wanted, nothing left from preparing the shaders (that last with a display and `--rendering-method gl_compatibility`) |
 | `auto_quality_test.gd` | The web build's automatic quality on made-up slow and fast machines, a player's choices winning, and its switch |
 | `menu_test.gd` | The Escape menu pauses and goes on, every option reaches what it is for, saving, and going back to the title page and starting again |
+| `about_test.gd` | The About page: every license is on it, opening and closing it from both menus, scrolling with keys and a gamepad, fitting the window |
 | `models_test.gd` | Your own models take the place of each placeholder, at the right size, with their textures |
 | `warning_check.gd` | Lists every warning Godot has about the scripts, integer division included, also in `addons/way`, where Godot hides them. Needs `-d`: the full command is at its top. Run it before every pull request |
 | `bake_clouds.gd` | Bakes the built-in block of cloud, or one of your own |
 | `screenshot.gd` | Demo shots (needs a display). `--width=90` for another size, `--open` without the end cap, `--clouds=2000` for their height, `--ring` for the Ringworld (`--roof` adds its roof), `--wheel` for Halcyon (also with `--width=4` to 32, `--roof`, and `--orbit` or `--orbit=400` for a low orbit, kilometres up, and `--over=120,18` for where over the planet) |
 
-The twenty-seven tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
+The twenty-eight tests fail with an exit code. Untick "Use my models" in the Models dock before running them: all but
 `models_test.gd` expect the placeholders.
 
 ## Where to start for common jobs

@@ -1,6 +1,6 @@
 extends Control
 ## The title page: the project's name, which world, the seed, the size, what is on or off,
-## Start and the options. It is small, so it shows almost at once. Start puts the loading screen up, and WayOpener opens the
+## Start, the options and the About page. It is small, so it shows almost at once. Start puts the loading screen up, and WayOpener opens the
 ## scene with these choices.
 
 ## The scene to open. It needs a WayWorld called Way. A camera called FlyCamera is kept as high above the
@@ -55,6 +55,7 @@ enum WebBuild { AUTO, ON, OFF }
 @onready var _middle: Control = $Middle
 
 var _options: WayOptionsPage
+var _about: WayAboutPage
 var _width: float = 0.0 # The size picked for the Way,
 var _wheel_width: float = 8000.0 # and for the wheel station.
 
@@ -94,7 +95,7 @@ func _ready() -> void:
 	_show_choices()
 	_start.pressed.connect(start)
 	WayOptions.apply_to_window(get_window())
-	_make_options()
+	_make_pages()
 	resized.connect(_fit)
 	_fit()
 	_start.grab_focus()
@@ -170,23 +171,32 @@ func start() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and _options.visible:
-		_options.close()
+	if event.is_action_pressed("ui_cancel"):
+		if _options.visible:
+			_options.close()
+		elif _about.visible:
+			_about.close()
 
 
-## The options page, which takes the place of the rest while it is open.
-func _make_options() -> void:
+## The options and the About page. Either takes the place of the rest while it is open.
+func _make_pages() -> void:
 	var holder: CenterContainer = CenterContainer.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
 	_options = WayOptionsPage.new()
 	holder.add_child(_options)
-	var button: Button = %Options
+	_about = WayAboutPage.new()
+	holder.add_child(_about)
+	_link_page(%Options, _options.open, _options.closed)
+	_link_page(%About, _about.open, _about.closed)
+
+
+func _link_page(button: Button, open: Callable, closed: Signal) -> void:
 	button.pressed.connect(func() -> void:
 		_middle.hide()
-		_options.open())
-	_options.closed.connect(func() -> void:
+		open.call())
+	closed.connect(func() -> void:
 		_middle.show()
 		button.grab_focus())
 

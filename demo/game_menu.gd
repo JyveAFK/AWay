@@ -1,6 +1,6 @@
 extends CanvasLayer
-## The menu on Escape, or Start on a gamepad: pauses the game, and offers to go on, the options, and the title page for another
-## seed or size. It also puts the options (WayOptions) to use on the Way and what flies in it.
+## The menu on Escape, or Start on a gamepad: pauses the game, and offers to go on, the options, the About page, and the title page for
+## another seed or size. It also puts the options (WayOptions) to use on the Way and what flies in it.
 ##
 ## A browser keeps Escape to itself while the mouse is held for looking about, and lets go of the mouse.
 ## So that opens the menu too.
@@ -17,6 +17,7 @@ var _root: Control
 var _card: PanelContainer
 var _resume: Button
 var _options: WayOptionsPage
+var _about: WayAboutPage
 var _clouds: WayClouds
 var _held: bool = false # The mouse was held by the window a frame ago.
 var _lost_at: int = -_SAME_PRESS # When the mouse was let go of.
@@ -78,6 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _options.visible:
 		_options.close()
+	elif _about.visible:
+		_about.close()
 	elif is_open():
 		resume()
 	else:
@@ -122,6 +125,11 @@ func _open_options() -> void:
 		way.sound.process_mode = Node.PROCESS_MODE_ALWAYS
 	_card.hide()
 	_options.open()
+
+
+func _open_about() -> void:
+	_card.hide()
+	_about.open()
 
 
 func _show_card() -> void:
@@ -200,11 +208,15 @@ func _make_menu() -> void:
 	rows.add_child(heading)
 	_resume = _add_button(rows, "Resume", resume)
 	_add_button(rows, "Options", _open_options)
+	_add_button(rows, "About", _open_about)
 	_add_button(rows, "Back to title page", back_to_title)
 	_options = WayOptionsPage.new()
 	middle.add_child(_options)
 	_options.changed.connect(_on_changed)
 	_options.closed.connect(_show_card)
+	_about = WayAboutPage.new()
+	middle.add_child(_about)
+	_about.closed.connect(_show_card)
 	_root.resized.connect(_fit)
 	_fit()
 	_root.hide()
